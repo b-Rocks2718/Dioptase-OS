@@ -155,6 +155,13 @@ void vme_change_perms(struct VME* vme, unsigned new_flags);
 
 extern void tlb_miss_handler_(void);
 
+// How many TLB misses and permission faults have reached the C handler,
+// tlb_miss_handler(), on any core since boot. A miss that the assembly fast
+// path at the top of tlb_miss_handler_ refills never gets there and is not
+// counted, which is how a test tells the two paths apart. Updated with
+// sequentially consistent atomic adds; read it with __atomic_load_n.
+extern int tlb_c_handler_entries;
+
 extern void ipi_handler_(void);
 
 extern void mark_ipi_handled(void);

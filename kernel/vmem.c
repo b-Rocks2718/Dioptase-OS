@@ -112,6 +112,11 @@ static unsigned vmem_pte_permissions(unsigned mmap_flags){
 
 // Initialize global VM synchronization and the shared zero page.
 void vmem_global_init(void){
+  // tlb_miss_handler_'s assembly fast path (vmem.s) walks the page tables
+  // with its own copies of these constants.
+  assert_always(VMEM_VALID == 0x20 && PAGE_DIR_SHIFT == 22 &&
+    PAGE_TABLE_SHIFT == 12 && PAGE_INDEX_MASK == 0x3FF && FRAME_SIZE == 4096,
+    "vmem: page-table layout no longer matches the TLB_FAST_* constants in vmem.s\n");
   register_handler(tlb_miss_handler_, (void*)TLB_MISS_IVT_ENTRY);
 
   page_cache_init(&page_cache);
@@ -807,8 +812,12 @@ void vme_change_perms(struct VME* vme, unsigned new_flags){
   tlb_invalidate_range(vme->start, vme->end);
 }
 
+int tlb_c_handler_entries = 0;
+
 // Resolve a user page fault by materializing the mapped page or report failure.
 int tlb_miss_handler(void* vpn, unsigned flags, unsigned* epc_ptr, bool* return_to_user){
+  __atomic_fetch_add(&tlb_c_handler_entries, 1);
+
   // look up the VME corresponding to this faulting address
   struct TCB* tcb = get_current_tcb();
 

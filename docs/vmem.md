@@ -332,9 +332,31 @@ never pass those physical pages to the `physmem` allocator.
 ### Fault Handling
 
 The ISA provides TLB-miss vector at `0x82` / `0x208`, and the kernel
-registers it to `tlb_miss_handler()`.
+registers it to `tlb_miss_handler_` (`kernel/vmem.s`), the assembly entry
+that ends in the C function `tlb_miss_handler()`.
 
-For a tlb miss, it:
+`tlb_miss_handler_` first tries a fast path in assembly. A
+true miss (`TLBF == 0`) from a thread that has a page directory (`PID != 0`)
+walks that directory and, if both the PDE and the PTE are valid, writes the PTE
+to the TLB with `tlbw` and returns with `rfe`. This is the common miss: the
+page is resident and was only evicted from the 16-entry TLB. A valid PTE
+always lies inside a live VME and carries that VME's permissions, because
+`munmap()`, `vme_change_perms()`, and address-space teardown update the page
+tables before they return, so the refill installs the same translation the C
+handler would. The fast path keeps interrupts disabled, uses two registers
+saved on the kernel stack, and costs about 25 instructions; the C path costs
+several hundred. It does not process pending signals (see `signals.md`).
+
+Both paths end in `rfe`, which enables interrupts whatever the mask was when
+the miss was taken. A miss must therefore not be taken with interrupts
+disabled: code that runs that way may touch only memory that cannot miss
+(kernel code, data, stacks, and page tables, all below the translation
+cutoff). `tlb_c_handler_entries` counts the misses and faults that reach the
+C handler, so a test can tell that a resident miss did not.
+
+Every other miss (a page that is not resident, a missing page table, a
+permission fault, or a thread with no page directory) falls through to
+`tlb_miss_handler()`. For a tlb miss, it:
 
 - finds the containing VME in the current thread's `vme_list`
 - allocates a page table if the enclosing PDE is still invalid
@@ -468,6 +490,7 @@ fallible results; public callers translate `NULL` to the syscall's `-1` result.
 
 VM functionality is currently exercised by:
 
+- `vmem_tlb_refill.c` (the resident-page fast path)
 - `vmem_simple.c`
 - `vmem_private_anonymous.c`
 - `vmem_private_file.c`
