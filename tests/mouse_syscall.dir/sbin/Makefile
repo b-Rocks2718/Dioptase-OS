@@ -36,6 +36,8 @@ init: $(LINK_ASM_SRCS) Makefile | $(BUILD_DIR)
 $(BUILD_DIR)/%.s: %.c Makefile | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
+$(BUILD_DIR)/init.s: $(CRT_DIR)/mouse.h
+
 $(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
