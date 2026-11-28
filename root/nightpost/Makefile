@@ -24,6 +24,8 @@ $(PROGRAM): $(ASSEMBLY) Makefile | ../sbin
 $(BUILD)/%.s: %.c $(wildcard *.h) Makefile $(CC) $(BUILD)/flags | $(BUILD)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 
+$(BUILD)/main.s: $(CRT)/mouse.h
+
 $(BUILD)/crt_%.s: $(CRT)/%.c $(wildcard $(CRT)/*.h) Makefile $(CC) $(BUILD)/flags | $(BUILD)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 

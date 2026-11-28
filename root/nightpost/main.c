@@ -220,12 +220,6 @@ static int clamp_position(int x, int limit) {
   return x;
 }
 
-/* Interpret a PS/2 delta byte as a signed value without signed shifts. */
-static int mouse_delta(unsigned word, int shift) {
-  int byte = (word >> shift) & 255;
-  return byte >= 128 ? byte - 256 : byte;
-}
-
 /* A click selects the closest lever, including closely spaced sidings. */
 static void click_lever(int x, int y) {
   const struct RailShift *shift = desk.rail.shift;
@@ -275,9 +269,9 @@ static void poll_mouse(void) {
     unsigned event = getmouse();
     if (!event) return;
     desk.mouse_visible = 1;
-    desk.mouse_x = clamp_position(desk.mouse_x + mouse_delta(event, 8),
+    desk.mouse_x = clamp_position(desk.mouse_x + MOUSE_DX(event),
                                   DESK_WIDTH * 2);
-    desk.mouse_y = clamp_position(desk.mouse_y + mouse_delta(event, 16),
+    desk.mouse_y = clamp_position(desk.mouse_y + MOUSE_DY(event),
                                   DESK_HEIGHT * 2);
     int buttons = MOUSE_BUTTONS(event);
     if ((buttons & MOUSE_BUTTON_LEFT) && !(mouse_buttons & MOUSE_BUTTON_LEFT)) {

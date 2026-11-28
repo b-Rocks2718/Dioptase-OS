@@ -534,7 +534,7 @@ static void route_labels(const struct Desk *desk) {
   field(240, 172, 17, "SPACE  /  HOLD", TEXT_AMBER);
   const char *message = shift->brief;
   int message_color = TEXT_PAPER;
-  const char *controls = "1-9 SWITCH   SIGNAL LETTER   . STEP   X SPEED   R RETRY   H HELP  ESC BACK";
+  const char *controls = "1-9 SWITCH  SIGNAL LETTER   . STEP   X SPEED   R RETRY   H HELP  ESC BACK";
   if (!shift->signal_count) {
     controls = "1 SWITCH    SPACE RUN / HOLD    . STEP    R RETRY    H HELP    ESC BACK";
   }
