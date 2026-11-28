@@ -6,6 +6,11 @@
 #define RAIL_MAX_JUNCTIONS 8
 #define RAIL_MAX_SIGNALS 8
 #define RAIL_MAX_TRAINS 12
+#define RAIL_MAX_JOBS 16
+#define RAIL_YARDS 4
+
+/* Each terminal accepts the mail whose waybill names its color. */
+enum DepotColor { SCARLET, AMBER, TEAL, LILAC };
 
 /* Every delivery clears the shift. An incident stops the timetable. */
 enum RailStatus {
@@ -38,11 +43,13 @@ struct RailEdge {
   int ticks;
 };
 
-/* A train entering at an outer depot with mail for the given terminal color. */
+/* A departure and its waybill. A zero due tick gives the mail no deadline. */
 struct RailJob {
   int tick;
   int start;
   int color;
+  int due;
+  int express;
 };
 
 /* A facing train chooses a branch. A trailing train takes the common stem. */
@@ -80,6 +87,8 @@ struct RailTrain {
   int color;
   int waiting;
   int edge;
+  int job;
+  int motion;
 };
 
 /* A single dispatcher's simulation. Each tick considers all trains together. */
@@ -87,6 +96,9 @@ struct RailState {
   const struct RailShift *shift;
   int ticks;
   int delivered;
+  int on_time;
+  unsigned delivered_jobs;
+  unsigned late_jobs;
   int status;
   int junctions[RAIL_MAX_JUNCTIONS];
   int signals[RAIL_MAX_SIGNALS];
@@ -104,6 +116,15 @@ int rail_branch(const struct RailState *state, int node);
 
 /* Reset the timetable with all junctions on branch A and signals green. */
 void rail_start(struct RailState *state, int chapter);
+
+/* Borrow a generated shift until the dispatcher and its snapshots are reset. */
+void rail_begin(struct RailState *state, const struct RailShift *shift);
+
+/* Express services cover a block in three quarters of the usual time. */
+int rail_block_ticks(const struct RailEdge *edge, int express);
+
+/* Read the next block at a junction with the current points, or return -1. */
+int rail_exit_edge(const struct RailState *state, int from, int node);
 
 /* Advance all trains one tick and report the events that occurred. */
 int rail_step(struct RailState *state);

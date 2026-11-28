@@ -5,8 +5,10 @@
 enum SoundCue {
   SOUND_SWITCH,
   SOUND_SIGNAL,
+  SOUND_DEPARTURE,
   SOUND_DELIVERY,
   SOUND_FAULT,
+  SOUND_RECALL,
   SOUND_CLEAR
 };
 
@@ -15,6 +17,12 @@ void sound_start(void);
 
 /* Feed a bounded amount of PCM from the foreground loop without blocking. */
 void sound_update(void);
+
+/* Fill a deeper buffer just before a new scene takes over the foreground. */
+void sound_prime(void);
+
+/* Choose the district theme and wheel rhythm. A zero pace idles the engine. */
+void sound_context(int district, int pace);
 
 /* Stop playback immediately and release the process's device claim. */
 void sound_stop(void);

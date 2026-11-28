@@ -495,7 +495,7 @@ static void viaduct(unsigned short *pixels) {
 }
 
 /* Stage a little silhouette in the clearing between the title and the viaduct. */
-static void mail_train(unsigned short *pixels) {
+void paint_postcard_train(unsigned short *pixels) {
   unsigned short body = RAIL_RGB(5, 2, 3);
   unsigned short edge = RAIL_RGB(9, 4, 3);
   unsigned short axle = RAIL_RGB(1, 1, 3);
@@ -585,12 +585,11 @@ static void title_scene(unsigned short *pixels) {
   range(pixels, far_ridge, 141, RAIL_RGB(4, 4, 7), RAIL_RGB(6, 5, 8));
   range(pixels, near_ridge, 143, RAIL_RGB(3, 4, 6), RAIL_RGB(4, 5, 7));
   viaduct(pixels);
-  mail_train(pixels);
   near_bank(pixels, &seed);
 }
 
 /* The small chapter dispatch keeps scenery independent from simulation and input. */
-void paint_landscape(unsigned short *pixels, int chapter) {
+void paint_landscape(unsigned short *pixels, int chapter, unsigned variation) {
   const struct DistrictInk *ink;
   unsigned int seed;
 
@@ -601,7 +600,7 @@ void paint_landscape(unsigned short *pixels, int chapter) {
   if (chapter >= DISTRICT_COUNT) chapter = 0;
 
   ink = &district_ink[chapter];
-  seed = 0xbda73611u + (unsigned int)chapter;
+  seed = (0xbda73611u + (unsigned int)chapter) ^ variation;
   paper(pixels, ink, &seed);
   switch (chapter) {
     case 0: meadow(pixels, &seed, ink); break;

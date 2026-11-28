@@ -2,6 +2,9 @@
 #define NIGHTPOST_H
 
 #include "rail.h"
+#include "dispatch.h"
+#include "run.h"
+#include "records.h"
 
 #define DESK_WIDTH 320
 #define DESK_HEIGHT 236
@@ -11,24 +14,67 @@
 #define MENU_TOP 50
 #define MENU_ROW 18
 #define MENU_WIDTH 112
+#define RUN_BUTTON_Y 162
+#define RUN_BUTTON_H 18
+#define SEED_BUTTON_X 192
+#define SEED_BUTTON_Y 70
+#define SEED_BUTTON_W 106
+#define SEED_BUTTON_H 24
+#define RUN_START_X 192
+#define RUN_START_Y 125
+#define RUN_WATCH_Y 150
+#define RUN_RESUME_Y 175
+#define RUN_ACTION_H 21
+#define RECORD_TOP 86
+#define RECORD_ROW 16
+#define RECORD_LEFT 28
+#define RECORD_WIDTH 138
 #define CLOCK_X 232
 #define CLOCK_Y 164
 #define CLOCK_WIDTH 82
 #define CLOCK_HEIGHT 22
+#define FOCUS_Y 112
+#define FOCUS_H 21
+#define TAPE_LEFT 67
+#define TAPE_WIDTH 237
+#define TAPE_TOP 204
+#define TAPE_HEIGHT 12
+#define MANIFEST_TOP 64
+#define MANIFEST_ROW 10
 
-/* The title ledger, route board, and controls card share one VGA display. */
-enum DeskScene { DESK_TITLE, DESK_ROUTE, DESK_MANUAL };
+/* The desk views share one foreground display and one input loop. */
+enum DeskScene { DESK_TITLE, DESK_ROUTE, DESK_MANUAL, DESK_RUN, DESK_REPORT, DESK_MANIFEST };
 
 /* The desk owns one shift, its playback clock, and the physical pointer. */
 struct Desk {
   struct RailState rail;
+  struct Forecast forecast;
+  struct Ledger ledger;
+  struct Receipt receipt;
   unsigned stamps;
+  unsigned terrain;
   unsigned visual_frame;
   int chapter;
+  int district;
   int scene;
   int paused;
   int speed;
   int tick_phase;
+  int focus;
+  int manifest_job;
+  int cab;
+  int forecast_on;
+  int time_span;
+  int tape_first;
+  int recalled;
+  int code;
+  int code_digits;
+  int run_leg;
+  int leg_grade[RUN_LEGS];
+  int rehearsal;
+  int suspended;
+  int run_error;
+  int record_status;
   int mouse_x;
   int mouse_y;
   int mouse_visible;

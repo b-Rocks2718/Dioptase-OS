@@ -1,6 +1,6 @@
 /* NIGHT POST runs in user mode. The terminal owns keyboard translation and
  * restores its display after exec returns. Mouse and VGA access use the CRT
- * traps. No privileged I/O, threads, TLS, or manual register use is needed. */
+ * traps. All saves, observations, and dispatch actions run on one thread. */
 #include "nightpost.h"
 #include "sound.h"
 #include "../crt/fcntl.h"
@@ -12,6 +12,7 @@
 #include "../crt/vga.h"
 
 #define KEY_ESCAPE 27
+#define KEY_TAB 9
 #define RAW_RELEASE_FLAG 0x100
 #define VGA_PROBE_JIFFIES 3000
 #define MAX_FRAME_CATCHUP (2 * TICK_FRAMES)
@@ -19,12 +20,21 @@
 #define HIT_RADIUS 11
 #define ALL_STAMPS ((1u << RAIL_SHIFTS) - 1u)
 #define LOG_MARKER 0x80
+#define FORECAST_REFRESH 4
+#define TAPE_EXTENSION (10 * RAIL_HZ)
+#define CAMPAIGN_TAPE_MARGIN (30 * RAIL_HZ)
+#define RUN_TAPE_MARGIN (6 * RAIL_HZ)
+#define CODE_DIGITS 4
 
-static const char signal_keys[9] = "asdfgjkl";
 static char log_path[24] = "/nightpost/dispatch.log";
+static char run_path[19] = "/nightpost/run.log";
 static struct Desk desk;
+static struct RunRound round;
+static struct DispatchTape tape;
 static int manual_return;
 static int layout_changed = 1;
+static int forecast_tick = -1;
+static int forecast_dirty = 1;
 static int quitting;
 static int raw_keyboard;
 static int partial_key = -1;
@@ -52,6 +62,52 @@ static int save_log(void) {
   return written == 1 && closed == 0;
 }
 
+/* Read the complete records in the journal and skip damaged or partial receipts. */
+static void load_records(void) {
+  int fd = open_existing(run_path);
+  if (fd < 0) return;
+  unsigned char bytes[RECEIPT_BYTES];
+  int filled = 0;
+  for (;;) {
+    int count = read(fd, bytes + filled, RECEIPT_BYTES - filled);
+    if (count <= 0) break;
+    filled += count;
+    if (filled != RECEIPT_BYTES) continue;
+    struct Receipt receipt;
+    if (receipt_read(&receipt, bytes)) ledger_add(&desk.ledger, &receipt);
+    filled = 0;
+  }
+  close(fd);
+}
+
+/* The foreground desk is the sole writer. A short write leaves only a torn
+ * tail; the next write resumes at its record boundary and preserves the past. */
+static int append_record(const struct Receipt *receipt) {
+  int fd = open(run_path);
+  if (fd < 0) return 0;
+  unsigned char bytes[RECEIPT_BYTES];
+  receipt_write(bytes, receipt);
+  int end = seek(fd, 0, SEEK_END);
+  int aligned = end - end % RECEIPT_BYTES;
+  int written = -1;
+  if (end >= 0 && seek(fd, aligned, SEEK_SET) == aligned) written = write(fd, bytes, RECEIPT_BYTES);
+  int closed = close(fd);
+  return written == RECEIPT_BYTES && closed == 0;
+}
+
+/* Advertise a ledger placement only after the entire receipt has been written. */
+static void post_record(void) {
+  struct Ledger updated = desk.ledger;
+  if (!ledger_add(&updated, &desk.receipt)) {
+    desk.record_status = 0;
+  } else if (append_record(&desk.receipt)) {
+    desk.ledger = updated;
+    desk.record_status = 1;
+  } else {
+    desk.record_status = -1;
+  }
+}
+
 /* Pick an unfinished shift without locking any of the routes in the ledger. */
 static int next_unstamped(int start) {
   int chapter = start;
@@ -74,20 +130,106 @@ static int probe_vga(void) {
   return 1;
 }
 
-/* Start every shift on hold so the dispatcher can inspect the timetable. */
-static void open_shift(int chapter) {
-  desk.chapter = chapter;
-  rail_start(&desk.rail, chapter);
+/* Start every shift on hold so the dispatcher can inspect its timetable. */
+static void prepare_route(void) {
   desk.scene = DESK_ROUTE;
   desk.paused = 1;
   desk.speed = 1;
   desk.tick_phase = 0;
+  desk.focus = next_waybill(&desk.rail, -1);
+  desk.cab = 0;
+  desk.forecast_on = !desk.rehearsal;
+  desk.recalled = 0;
+  desk.tape_first = 0;
+  const struct RailShift *shift = desk.rail.shift;
+  desk.time_span = shift->jobs[shift->job_count - 1].tick + CAMPAIGN_TAPE_MARGIN;
+  if (desk.run_leg >= 0) {
+    int last_due = 0;
+    for (int i = 0; i < shift->job_count; ++i) {
+      if (shift->jobs[i].due > last_due) last_due = shift->jobs[i].due;
+    }
+    desk.time_span = last_due + RUN_TAPE_MARGIN;
+  }
+  tape_start(&tape, &desk.rail);
+  forecast_dirty = 1;
   layout_changed = 1;
 }
 
-/* Return to the ledger with the just-played route still selected. */
+/* Enter an authored shift from the original route ledger. */
+static void open_shift(int chapter) {
+  desk.chapter = chapter;
+  desk.district = chapter;
+  desk.terrain = 0;
+  desk.run_leg = -1;
+  desk.suspended = 0;
+  desk.rehearsal = 0;
+  rail_start(&desk.rail, chapter);
+  prepare_route();
+}
+
+/* Return to the title with the last authored route still selected. */
 static void open_ledger(void) {
   desk.scene = DESK_TITLE;
+  layout_changed = 1;
+}
+
+/* Open the Night Run desk without discarding a suspended contract. */
+static void open_run_desk(void) {
+  desk.scene = DESK_RUN;
+  desk.code_digits = 0;
+  layout_changed = 1;
+}
+
+/* Install a generated district, leaving its waybills in stable storage. */
+static void open_leg(int leg) {
+  desk.suspended = 0;
+  sound_prime();
+  desk.run_error = !run_generate(&round, desk.receipt.code, leg, sound_update);
+  if (desk.run_error) {
+    open_run_desk();
+    return;
+  }
+  desk.run_leg = leg;
+  desk.district = round.district;
+  desk.terrain = round.terrain;
+  rail_begin(&desk.rail, &round.shift);
+  prepare_route();
+}
+
+/* Start a new scored run or watch its booked dispatch as a rehearsal. */
+static void open_run(int rehearsal) {
+  struct Receipt fresh = {desk.code, 0, 0};
+  desk.receipt = fresh;
+  desk.record_status = 0;
+  desk.rehearsal = rehearsal;
+  for (int leg = 0; leg < RUN_LEGS; ++leg) desk.leg_grade[leg] = -1;
+  open_leg(0);
+  if (!desk.run_error && rehearsal) desk.paused = 0;
+}
+
+/* Give the player a new choice of code using the local frame and jiffy counters. */
+static void choose_code(void) {
+  unsigned mix = get_current_jiffies() ^ (desk.visual_frame * 0x9E3779B1u);
+  mix ^= mix >> 11;
+  int code = (int)(mix % RUN_CODE_COUNT);
+  desk.code = code == desk.code ? (code + 1) % RUN_CODE_COUNT : code;
+  desk.code_digits = 0;
+  desk.run_error = 0;
+}
+
+/* Reopen the same live tape and leave its clock on hold. */
+static void resume_run(void) {
+  if (!desk.suspended) return;
+  desk.suspended = 0;
+  desk.scene = DESK_ROUTE;
+  desk.paused = 1;
+  layout_changed = 1;
+}
+
+/* Return from the report to the dispatch desk with the same code visible. */
+static void open_report(void) {
+  desk.scene = DESK_REPORT;
+  desk.suspended = 0;
   layout_changed = 1;
 }
 
@@ -103,38 +245,195 @@ static void toggle_manual(void) {
   layout_changed = 1;
 }
 
-/* Stamp the route after the final scheduled delivery and announce outcomes. */
-static void advance_shift(void) {
-  int event = rail_step(&desk.rail);
-  if (event & RAIL_EVENT_CLEAR) {
+/* Completed legs contribute exactly once, before the dispatcher files the receipt. */
+static void finish_shift(void) {
+  if (desk.run_leg >= 0) {
+    desk.leg_grade[desk.run_leg] = desk.rail.on_time;
+    desk.receipt.on_time += desk.rail.on_time;
+    if (desk.run_leg + 1 == RUN_LEGS && !desk.rehearsal) post_record();
+  } else {
     desk.stamps |= 1u << desk.chapter;
     desk.save_failed = !save_log();
-    sound_cue(SOUND_CLEAR);
-  } else if (event & RAIL_EVENT_FAULT) {
-    sound_cue(SOUND_FAULT);
-  } else if (event & RAIL_EVENT_DELIVERY) {
-    sound_cue(SOUND_DELIVERY);
+  }
+  sound_cue(SOUND_CLEAR);
+}
+
+/* Record safe ticks, follow the next undelivered waybill, and announce outcomes. */
+static void advance_shift(void) {
+  if (desk.rehearsal) run_reference(&round, &desk.rail);
+  int event = rail_step(&desk.rail);
+  tape_capture(&tape, &desk.rail);
+  desk.tape_first = tape_floor(&tape);
+  if (desk.rail.ticks >= desk.time_span) desk.time_span += TAPE_EXTENSION;
+  if (desk.focus >= 0 && (desk.rail.delivered_jobs & (1u << desk.focus))) {
+    desk.focus = next_waybill(&desk.rail, desk.focus);
+    forecast_dirty = 1;
+  }
+  if (event & RAIL_EVENT_CLEAR) finish_shift();
+  else if (event & RAIL_EVENT_FAULT) sound_cue(SOUND_FAULT);
+  else if (event & RAIL_EVENT_DELIVERY) sound_cue(SOUND_DELIVERY);
+  else if (event & RAIL_EVENT_INCOMING) sound_cue(SOUND_DEPARTURE);
+}
+
+/* A scored run charges a recovery for each rewind or restart after departure. */
+static void count_recovery(void) {
+  if (desk.run_leg >= 0 && !desk.rehearsal && desk.receipt.recoveries < RECOVERY_LIMIT) {
+    ++desk.receipt.recoveries;
+  }
+}
+
+/* Jump to a safe tape position and wait for the dispatcher to try a new route. */
+static void recall(int tick) {
+  if (!tape_rewind(&tape, &desk.rail, tick)) return;
+  count_recovery();
+  desk.paused = 1;
+  desk.recalled = 1;
+  desk.tick_phase = 0;
+  desk.tape_first = tape_floor(&tape);
+  if (desk.focus < 0 || (desk.rail.delivered_jobs & (1u << desk.focus))) {
+    desk.focus = next_waybill(&desk.rail, -1);
+  }
+  forecast_dirty = 1;
+  sound_cue(SOUND_RECALL);
+}
+
+/* Restart the same timetable without awarding credit again for a filed leg. */
+static void replay_shift(void) {
+  if (desk.run_leg < 0) {
+    open_shift(desk.chapter);
+  } else if (desk.rail.status != RAIL_CLEAR) {
+    if (desk.rail.ticks) count_recovery();
+    rail_begin(&desk.rail, &round.shift);
+    prepare_route();
   }
 }
 
 /* Run, retry, or advance using the same action on the clock and Enter key. */
 static void route_confirm(void) {
   if (desk.rail.status == RAIL_CLEAR) {
-    if (desk.chapter + 1 < RAIL_SHIFTS) open_shift(desk.chapter + 1);
+    if (desk.run_leg >= 0) {
+      if (desk.run_leg + 1 < RUN_LEGS) open_leg(desk.run_leg + 1);
+      else open_report();
+    } else if (desk.chapter + 1 < RAIL_SHIFTS) open_shift(desk.chapter + 1);
     else open_ledger();
   } else if (desk.rail.status == RAIL_FAULT) {
-    open_shift(desk.chapter);
+    replay_shift();
   } else {
     desk.paused = !desk.paused;
+    desk.recalled = 0;
   }
 }
 
-/* Play the lever cue only if the selected switch or signal exists. */
+/* Preserve a partly played contract when its operator goes back to the desk. */
+static void leave_route(void) {
+  if (desk.run_leg < 0) {
+    open_ledger();
+  } else if (desk.run_leg + 1 == RUN_LEGS && desk.rail.status == RAIL_CLEAR) {
+    open_report();
+  } else {
+    desk.suspended = 1;
+    open_run_desk();
+  }
+}
+
+/* Only a conductor at the controls can move the levers during a scored shift. */
 static void toggle_lever(int junction, int signal) {
+  if (desk.rehearsal) return;
   if (junction >= 0 && rail_switch(&desk.rail, junction)) {
     sound_cue(SOUND_SWITCH);
+    forecast_dirty = 1;
   } else if (signal >= 0 && rail_signal(&desk.rail, signal)) {
     sound_cue(SOUND_SIGNAL);
+    forecast_dirty = 1;
+  }
+}
+
+/* The cab shares the current clock and follows the selected waybill. */
+static void toggle_cab(void) {
+  if (desk.focus < 0 && !desk.cab) return;
+  desk.cab = !desk.cab;
+  layout_changed = 1;
+}
+
+/* Show all departures and due times in one place while the railway waits. */
+static void open_manifest(void) {
+  desk.manifest_job = desk.focus >= 0 ? desk.focus : 0;
+  desk.scene = DESK_MANIFEST;
+  desk.paused = 1;
+  layout_changed = 1;
+}
+
+/* Return with the selected live or pending train under the map's sight. */
+static void close_manifest(int follow, int cab) {
+  if (follow && !(desk.rail.delivered_jobs & (1u << desk.manifest_job))) {
+    desk.focus = desk.manifest_job;
+    desk.cab = cab;
+    forecast_dirty = 1;
+  }
+  desk.scene = DESK_ROUTE;
+  layout_changed = 1;
+}
+
+/* Scroll the manifest even after the selected waybill has been stamped. */
+static void manifest_key(int key) {
+  int count = desk.rail.shift->job_count;
+  if (key == KEY_UP) desk.manifest_job = (desk.manifest_job + count - 1) % count;
+  else if (key == KEY_DOWN || key == KEY_TAB) desk.manifest_job = (desk.manifest_job + 1) % count;
+  else if (key == KEY_ENTER) close_manifest(1, 0);
+  else if (key == 'c') close_manifest(1, 1);
+  else if (key == KEY_ESCAPE || key == 'b') close_manifest(0, 0);
+}
+
+/* Enter a four-digit code or select one of the scored runs. */
+static void run_desk_key(int key) {
+  if (key == KEY_ESCAPE) open_ledger();
+  else if (key == KEY_ENTER || key == ' ') open_run(0);
+  else if (key == 'd') open_run(1);
+  else if (key == 'c') resume_run();
+  else if (key == 'n') choose_code();
+  else if (key == KEY_BACKSPACE) {
+    desk.code /= 10;
+    if (desk.code_digits > 0) --desk.code_digits;
+    else desk.code_digits = CODE_DIGITS - 1;
+  } else if (key >= '0' && key <= '9') {
+    if (!desk.code_digits || desk.code_digits == CODE_DIGITS) {
+      desk.code = 0;
+      desk.code_digits = 0;
+    }
+    desk.code = desk.code * 10 + key - '0';
+    ++desk.code_digits;
+    desk.run_error = 0;
+  }
+}
+
+/* Route controls also work while the player is looking out the cab window. */
+static void route_key(int key) {
+  if (key == KEY_ESCAPE && desk.cab) toggle_cab();
+  else if (key == KEY_ESCAPE) leave_route();
+  else if (key == 'r') replay_shift();
+  else if (key == 'u') recall(desk.rail.ticks - RECALL_TICKS);
+  else if (key == 'c') toggle_cab();
+  else if (key == 'b') open_manifest();
+  else if (key == KEY_TAB) {
+    desk.focus = next_waybill(&desk.rail, desk.focus);
+    forecast_dirty = 1;
+  } else if (key == 'v') {
+    desk.forecast_on = !desk.forecast_on;
+    forecast_dirty = 1;
+  } else if (key == KEY_ENTER || key == ' ') route_confirm();
+  else if (desk.rail.status == RAIL_RUNNING) {
+    if (key == 'x') desk.speed = 3 - desk.speed;
+    else if (key == '.' && desk.paused) {
+      desk.tick_phase = 0;
+      desk.recalled = 0;
+      advance_shift();
+    } else if (key >= '1' && key <= '9') {
+      toggle_lever(key - '1', -1);
+    } else {
+      for (int sig = 0; sig < desk.rail.shift->signal_count; ++sig) {
+        if (key == relay_key(sig)) toggle_lever(-1, sig);
+      }
+    }
   }
 }
 
@@ -153,33 +452,23 @@ static void handle_key(int key) {
     toggle_manual();
     return;
   }
-  if (desk.scene == DESK_MANUAL) return;
   if (desk.scene == DESK_TITLE) {
-    if (key == KEY_ENTER || key == ' ') open_shift(desk.chapter);
-    if (key == KEY_UP || key == KEY_LEFT) {
+    if (key == 'n') open_run_desk();
+    else if (key == KEY_ENTER || key == ' ') open_shift(desk.chapter);
+    else if (key == KEY_UP || key == KEY_LEFT) {
       desk.chapter = (desk.chapter + RAIL_SHIFTS - 1) % RAIL_SHIFTS;
-    }
-    if (key == KEY_DOWN || key == KEY_RIGHT) {
+    } else if (key == KEY_DOWN || key == KEY_RIGHT) {
       desk.chapter = (desk.chapter + 1) % RAIL_SHIFTS;
-    }
-    if (key >= '1' && key < '1' + RAIL_SHIFTS) open_shift(key - '1');
-    return;
-  }
-  if (key == KEY_ESCAPE) open_ledger();
-  else if (key == 'r') open_shift(desk.chapter);
-  else if (key == KEY_ENTER || key == ' ') route_confirm();
-  else if (desk.rail.status == RAIL_RUNNING) {
-    if (key == 'x') desk.speed = 3 - desk.speed;
-    else if (key == '.' && desk.paused) {
-      desk.tick_phase = 0;
-      advance_shift();
-    } else if (key >= '1' && key <= '9') {
-      toggle_lever(key - '1', -1);
-    } else {
-      for (int i = 0; i < desk.rail.shift->signal_count; ++i) {
-        if (key == signal_keys[i]) toggle_lever(-1, i);
-      }
-    }
+    } else if (key >= '1' && key < '1' + RAIL_SHIFTS) open_shift(key - '1');
+  } else if (desk.scene == DESK_RUN) {
+    run_desk_key(key);
+  } else if (desk.scene == DESK_REPORT) {
+    if (key == KEY_ENTER || key == KEY_ESCAPE || key == ' ') open_run_desk();
+    else if (key == 's' && desk.record_status < 0) post_record();
+  } else if (desk.scene == DESK_ROUTE) {
+    route_key(key);
+  } else if (desk.scene == DESK_MANIFEST) {
+    manifest_key(key);
   }
 }
 
@@ -242,6 +531,23 @@ static void click_lever(int x, int y) {
   }
 }
 
+/* A receipt can be clicked to bring its code back to the dispatch desk. */
+static void click_run_desk(int x, int y) {
+  if (x >= RECORD_LEFT && x < RECORD_LEFT + RECORD_WIDTH && y >= RECORD_TOP) {
+    int index = (y - RECORD_TOP) / RECORD_ROW;
+    if (index < desk.ledger.count) {
+      desk.code = desk.ledger.best[index].code;
+      desk.code_digits = 0;
+      desk.run_error = 0;
+    }
+  }
+  if (x < SEED_BUTTON_X || x >= SEED_BUTTON_X + SEED_BUTTON_W) return;
+  if (y >= SEED_BUTTON_Y && y < SEED_BUTTON_Y + SEED_BUTTON_H) choose_code();
+  else if (y >= RUN_START_Y && y < RUN_START_Y + RUN_ACTION_H) open_run(0);
+  else if (y >= RUN_WATCH_Y && y < RUN_WATCH_Y + RUN_ACTION_H) open_run(1);
+  else if (y >= RUN_RESUME_Y && y < RUN_RESUME_Y + RUN_ACTION_H) resume_run();
+}
+
 /* Dispatch clicks in the active scene using the same actions as the keys. */
 static void click_desk(int x, int y) {
   if (desk.scene == DESK_MANUAL) {
@@ -250,15 +556,39 @@ static void click_desk(int x, int y) {
     if (x >= MENU_X && x < MENU_X + MENU_WIDTH && y >= MENU_TOP &&
         y < MENU_TOP + MENU_ROW * RAIL_SHIFTS) {
       open_shift((y - MENU_TOP) / MENU_ROW);
+    } else if (x >= MENU_X && x < MENU_X + MENU_WIDTH && y >= RUN_BUTTON_Y &&
+               y < RUN_BUTTON_Y + RUN_BUTTON_H) {
+      open_run_desk();
     } else if (y >= 207 && x < 147) {
       open_shift(desk.chapter);
     } else if (y >= 207 && x >= MENU_X) {
       toggle_manual();
     }
+  } else if (desk.scene == DESK_RUN) {
+    click_run_desk(x, y);
+  } else if (desk.scene == DESK_REPORT) {
+    if (y >= 190) open_run_desk();
+  } else if (desk.scene == DESK_MANIFEST) {
+    if (x >= 23 && x <= 297 && y >= MANIFEST_TOP) {
+      int entry = (y - MANIFEST_TOP) / MANIFEST_ROW;
+      if (entry < desk.rail.shift->job_count) {
+        desk.manifest_job = entry;
+        close_manifest(1, 0);
+      } else if (y >= 193) close_manifest(0, 0);
+    }
   } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH &&
              y >= CLOCK_Y && y < CLOCK_Y + CLOCK_HEIGHT) {
     route_confirm();
-  } else if (desk.rail.status == RAIL_RUNNING) {
+  } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= FOCUS_Y && y < FOCUS_Y + FOCUS_H) {
+    toggle_cab();
+  } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= 39 && y < 61) {
+    open_manifest();
+  } else if (x >= TAPE_LEFT && x < TAPE_LEFT + TAPE_WIDTH &&
+             y >= TAPE_TOP && y < TAPE_TOP + TAPE_HEIGHT && (desk.paused || desk.rail.status == RAIL_FAULT)) {
+    int tick = (x - TAPE_LEFT) * desk.time_span / (TAPE_WIDTH - 1);
+    int oldest_x = desk.tape_first * (TAPE_WIDTH - 1) / desk.time_span;
+    if (x - TAPE_LEFT >= oldest_x) recall(tick);
+  } else if (!desk.cab && desk.rail.status == RAIL_RUNNING) {
     click_lever(x, y);
   }
 }
@@ -269,10 +599,8 @@ static void poll_mouse(void) {
     unsigned event = getmouse();
     if (!event) return;
     desk.mouse_visible = 1;
-    desk.mouse_x = clamp_position(desk.mouse_x + MOUSE_DX(event),
-                                  DESK_WIDTH * 2);
-    desk.mouse_y = clamp_position(desk.mouse_y + MOUSE_DY(event),
-                                  DESK_HEIGHT * 2);
+    desk.mouse_x = clamp_position(desk.mouse_x + MOUSE_DX(event), DESK_WIDTH * 2);
+    desk.mouse_y = clamp_position(desk.mouse_y + MOUSE_DY(event), DESK_HEIGHT * 2);
     int buttons = MOUSE_BUTTONS(event);
     if ((buttons & MOUSE_BUTTON_LEFT) && !(mouse_buttons & MOUSE_BUTTON_LEFT)) {
       click_desk(desk.mouse_x >> 1, desk.mouse_y >> 1);
@@ -284,8 +612,7 @@ static void poll_mouse(void) {
 /* Keep the timetable proportional to VGA frames, with bounded catch-up when
  * foreground rendering briefly misses a beat. Hold freezes even interpolation. */
 static void run_clock(unsigned frames) {
-  if (desk.scene != DESK_ROUTE || desk.paused ||
-      desk.rail.status != RAIL_RUNNING) return;
+  if (desk.scene != DESK_ROUTE || desk.paused || desk.rail.status != RAIL_RUNNING) return;
   if (frames > MAX_FRAME_CATCHUP) frames = MAX_FRAME_CATCHUP;
   desk.tick_phase += (int)frames * desk.speed;
   while (desk.tick_phase >= TICK_FRAMES && desk.rail.status == RAIL_RUNNING) {
@@ -293,6 +620,30 @@ static void run_clock(unsigned frames) {
     advance_shift();
   }
   if (desk.rail.status != RAIL_RUNNING) desk.tick_phase = 0;
+}
+
+/* Refresh immediately after a lever change and at a lower cadence in motion. */
+static void update_forecast(void) {
+  if (desk.scene != DESK_ROUTE || !desk.forecast_on || desk.rail.status != RAIL_RUNNING) return;
+  int elapsed = desk.rail.ticks - forecast_tick;
+  if (!forecast_dirty && elapsed < FORECAST_REFRESH && !(desk.paused && elapsed)) return;
+  forecast_make(&desk.forecast, &desk.rail, desk.focus);
+  forecast_tick = desk.rail.ticks;
+  forecast_dirty = 0;
+}
+
+/* Let the wheels go quiet in the cab on red, while holding, and at the platform. */
+static void update_sound_context(void) {
+  int pace = 0;
+  int district = -1;
+  if (desk.scene == DESK_ROUTE || desk.scene == DESK_MANIFEST) {
+    district = desk.district;
+    if (desk.cab && !desk.paused && desk.rail.status == RAIL_RUNNING) {
+      const struct RailTrain *train = train_for_job(&desk.rail, desk.focus);
+      if (train && !train->waiting) pace = desk.rail.shift->jobs[train->job].express ? 2 : 1;
+    }
+  }
+  sound_context(district, pace);
 }
 
 /* Enter the foreground desk, then hand keyboard, display, and PCM back on exit. */
@@ -308,10 +659,13 @@ int main(void) {
     return 1;
   }
   desk.stamps = load_log();
+  load_records();
   desk.chapter = next_unstamped(0);
+  desk.run_leg = -1;
   desk.mouse_x = TILE_ROW_WIDTH * TILE_HEIGHT / 2;
   desk.mouse_y = TILE_COL_HEIGHT * TILE_HEIGHT / 2;
   open_ledger();
+  choose_code();
   sound_start();
   unsigned frame = get_vga_frame_counter();
   while (!quitting) {
@@ -323,8 +677,11 @@ int main(void) {
     poll_mouse();
     desk.muted = sound_muted();
     if (quitting) break;
+    update_forecast();
+    update_sound_context();
     if (layout_changed) {
       layout_changed = 0;
+      sound_prime();
       desk_scene(&desk);
       frame = get_vga_frame_counter();
     }
@@ -338,6 +695,10 @@ int main(void) {
   if (raw_keyboard) set_keyboard_raw(0);
   if (desk.save_failed && !save_log()) {
     puts("nightpost: could not write /nightpost/dispatch.log; check SD1\n");
+  }
+  if (desk.record_status < 0) {
+    post_record();
+    if (desk.record_status < 0) puts("nightpost: could not write /nightpost/run.log; check SD1\n");
   }
   return 0;
 }

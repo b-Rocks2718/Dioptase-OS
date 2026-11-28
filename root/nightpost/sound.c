@@ -12,7 +12,9 @@
 #define CONTROL_SAMPLES 64
 #define PCM_SAMPLES 256
 #define PCM_REFILL_BYTES 4096
+#define PCM_SCENE_BYTES 10240
 #define PCM_MAX_BATCHES 8
+#define PCM_SCENE_BATCHES 20
 #define PCM_SAMPLE_BYTES 2
 #define ECHO_SAMPLES 4096
 #define WAVE_SAMPLES 64
@@ -22,6 +24,10 @@
 #define BAR_BEATS 8
 #define SCORE_BARS 8
 #define SCORE_BEATS 64
+#define SCORE_THEMES 3
+#define WHEEL_STEPS_LOCAL 84
+#define WHEEL_STEPS_EXPRESS 64
+#define WHEEL_RAMP 15
 
 /* 32-bit oscillator increments, calculated as frequency * 2^32 / 25000. */
 #define NOTE_A1   9448928u
@@ -57,7 +63,7 @@ static const int wave[WAVE_SAMPLES] = {
 };
 
 /* Each row is one bar of eighth notes. Zero lets the last note decay. */
-static const unsigned melody[SCORE_BEATS] = {
+static const unsigned melody[SCORE_THEMES][SCORE_BEATS] = {{
   NOTE_D5, 0,       0,       NOTE_A4, NOTE_F4, 0,       NOTE_E4, 0,
   NOTE_F4, 0,       NOTE_A4, 0,       NOTE_C5, 0,       0,       0,
   NOTE_BB4, 0,      NOTE_G4, NOTE_A4, NOTE_D5, 0,       NOTE_F5, 0,
@@ -66,12 +72,31 @@ static const unsigned melody[SCORE_BEATS] = {
   NOTE_F5, 0,       0,       NOTE_E5, NOTE_C5, 0,       NOTE_A4, 0,
   NOTE_BB4, 0,      NOTE_D5, NOTE_C5, NOTE_F4, 0,       0,       NOTE_G4,
   NOTE_E4, 0,       NOTE_A4, 0,       NOTE_D4, 0,       0,       0
-};
+}, {
+  NOTE_G4, 0,       0,       NOTE_D5, NOTE_A4, 0,       NOTE_BB4, 0,
+  NOTE_F4, NOTE_A4, 0,       0,       NOTE_C5, 0,       NOTE_E5, 0,
+  NOTE_D5, 0,       NOTE_F5, 0,       NOTE_C5, 0,       NOTE_G4, 0,
+  NOTE_BB4, 0,      0,       NOTE_A4, NOTE_G4, 0,       0,        0,
+  NOTE_D5, 0,       NOTE_G5, 0,       NOTE_A5, 0,       NOTE_F5,  0,
+  NOTE_E5, 0,       NOTE_A4, 0,       NOTE_C5, 0,       0,        0,
+  NOTE_BB4, 0,      NOTE_F4, NOTE_G4, NOTE_D5, 0,       NOTE_C5,  0,
+  NOTE_A4, 0,       0,       NOTE_F4, NOTE_E4, 0,       0,        0
+}, {
+  NOTE_F4, 0,       NOTE_C5, 0,       NOTE_A4, 0,       NOTE_D5, 0,
+  NOTE_G4, 0,       NOTE_BB4, 0,      NOTE_F5, 0,       NOTE_D5, 0,
+  NOTE_E5, 0,       0,       NOTE_G5, NOTE_C5, 0,       NOTE_A4, 0,
+  NOTE_D5, NOTE_F5, 0,       NOTE_A5, NOTE_G5, 0,       0,       0,
+  NOTE_A4, 0,       NOTE_C5, 0,       NOTE_F5, 0,       NOTE_D5, 0,
+  NOTE_G5, 0,       NOTE_D5, 0,       NOTE_BB4, 0,      NOTE_A4, 0,
+  NOTE_G4, 0,       NOTE_E4, 0,       NOTE_A4, 0,       NOTE_D5, 0,
+  NOTE_F5, 0,       NOTE_E5, NOTE_C5, NOTE_F4, 0,       0,       0
+}};
 
 /* Organ pedal tone for each bar, from D minor through its dominant. */
-static const unsigned bass[SCORE_BARS] = {
-  NOTE_D2, NOTE_BB1, NOTE_G2, NOTE_A1,
-  NOTE_D2, NOTE_F2, NOTE_BB1, NOTE_A1
+static const unsigned bass[SCORE_THEMES][SCORE_BARS] = {
+  {NOTE_D2, NOTE_BB1, NOTE_G2, NOTE_A1, NOTE_D2, NOTE_F2, NOTE_BB1, NOTE_A1},
+  {NOTE_G2, NOTE_F2, NOTE_D2, NOTE_BB1, NOTE_G2, NOTE_A1, NOTE_BB1, NOTE_A1},
+  {NOTE_F2, NOTE_BB1, NOTE_A1, NOTE_D2, NOTE_F2, NOTE_G2, NOTE_A1, NOTE_F2}
 };
 
 /* One cue segment has a fixed pitch, duration and unfiltered grit level. */
@@ -83,12 +108,14 @@ struct CuePart {
 };
 
 /* Separate the switch clack, station bell, handoff, impact and completion. */
-static const struct CuePart cues[5][7] = {
+static const struct CuePart cues[7][7] = {
   {{NOTE_B2, 5, 12, 6000}, {NOTE_D2, 9, 7, 2300}},
   {{NOTE_A5, 16, 14, 0}, {0, 8, 0, 0}, {NOTE_E5, 26, 11, 0}},
+  {{NOTE_D4, 39, 8, 900}, {NOTE_F4, 32, 5, 1100}},
   {{NOTE_G5, 23, 12, 0}, {NOTE_A5, 22, 13, 0}, {NOTE_D6, 53, 14, 0}},
   {{NOTE_B2, 19, 15, 10000}, {NOTE_F2, 31, 14, 7700},
    {NOTE_D2, 93, 12, 3300}},
+  {{NOTE_A5, 12, 11, 1700}, {NOTE_F5, 17, 10, 1600}, {NOTE_D5, 34, 8, 1100}},
   {{NOTE_D4, 28, 10, 0}, {NOTE_A4, 28, 11, 0}, {NOTE_D5, 29, 12, 0},
    {NOTE_F5, 33, 12, 0}, {NOTE_A5, 46, 13, 0}, {NOTE_D6, 105, 14, 0}}
 };
@@ -113,6 +140,11 @@ static int active_cue;
 static const struct CuePart* cue_part;
 static int cue_remaining;
 static unsigned cue_phase;
+static int theme;
+static int next_theme;
+static int wheel_pace;
+static int wheel_level;
+static int wheel_step;
 
 /* Pre-shape all envelope levels so the sample loop uses no multiplication. */
 static void prepare_waves(void) {
@@ -138,11 +170,24 @@ static void advance_score(void) {
   if (++beat_block != BEAT_BLOCKS) return;
   beat_block = 0;
   if (++beat == SCORE_BEATS) beat = 0;
-  if (melody[beat] != 0) {
-    lead_pitch = melody[beat];
+  if (beat % BAR_BEATS == 0) theme = next_theme;
+  if (melody[theme][beat] != 0) {
+    lead_pitch = melody[theme][beat];
     lead_phase = 0;
     lead_age = 0;
   }
+}
+
+/* Fade the wheels in over control intervals and accent each axle joint. */
+static int wheel_grit(void) {
+  if (wheel_pace && wheel_level < WHEEL_RAMP) ++wheel_level;
+  if (!wheel_pace && wheel_level > 0) --wheel_level;
+  if (!wheel_level) return 0;
+  int steps = wheel_pace == 2 ? WHEEL_STEPS_EXPRESS : WHEEL_STEPS_LOCAL;
+  if (++wheel_step >= steps) wheel_step = 0;
+  int phase = wheel_step % (steps / 2);
+  int accent = phase < 9 ? 9 - phase : 0;
+  return wheel_level * (16 + accent * 12);
 }
 
 /* Advance to the next cue part, with a zero-length part marking its end. */
@@ -160,12 +205,12 @@ static void mix_interval(short* output) {
   int bass_gain = 4;
   if (beat_block < 48) bass_gain += (48 - beat_block) >> 4;
   const int* bass_wave = shaped[bass_gain];
-  unsigned bass_pitch = bass[beat / BAR_BEATS];
+  unsigned bass_pitch = bass[theme][beat / BAR_BEATS];
   unsigned chime_pitch = 0;
   int chime_gain = 0;
-  int grain = 0;
+  int grain = wheel_grit();
   if (beat_block < 9) {
-    grain = (9 - beat_block) << ((beat & 1) ? 5 : 7);
+    grain += (9 - beat_block) << ((beat & 1) ? 5 : 7);
   }
   if (cue_remaining > 0) {
     int age = cue_part->blocks - cue_remaining;
@@ -227,7 +272,8 @@ void sound_start(void) {
   echo_position = 0;
   pcm_sent = PCM_SAMPLES;
   lead_phase = 0;
-  lead_pitch = melody[0];
+  theme = next_theme;
+  lead_pitch = melody[theme][0];
   bass_phase = 0;
   lead_age = 0;
   beat = 0;
@@ -237,17 +283,19 @@ void sound_start(void) {
   active_cue = -1;
   cue_remaining = 0;
   cue_phase = 0;
+  wheel_level = 0;
+  wheel_step = 0;
 }
 
-/* Queue about 82 ms at most, retaining any unaccepted samples for later. */
-void sound_update(void) {
+/* Keep any unaccepted samples queued in user memory for the next refill. */
+static void fill_score(int target_bytes, int batches) {
   if (!device_owned) return;
   int queued = audio_buffered();
   if (queued < 0) {
     sound_stop();
     return;
   }
-  for (int batch = 0; batch < PCM_MAX_BATCHES && queued < PCM_REFILL_BYTES;
+  for (int batch = 0; batch < batches && queued < target_bytes;
        batch++) {
     if (pcm_sent == PCM_SAMPLES) {
       for (int start = 0; start < PCM_SAMPLES; start += CONTROL_SAMPLES) {
@@ -256,7 +304,7 @@ void sound_update(void) {
       pcm_sent = 0;
     }
     unsigned bytes = (unsigned)(PCM_SAMPLES - pcm_sent) * PCM_SAMPLE_BYTES;
-    unsigned room = (unsigned)(PCM_REFILL_BYTES - queued);
+    unsigned room = (unsigned)(target_bytes - queued);
     if (bytes > room) bytes = room;
     int wrote = audio_write(pcm + pcm_sent, bytes);
     if (wrote < 0) {
@@ -267,6 +315,22 @@ void sound_update(void) {
     queued += wrote;
     pcm_sent += wrote / PCM_SAMPLE_BYTES;
   }
+}
+
+/* Keep the ordinary sound queue short enough for responsive lever cues. */
+void sound_update(void) {
+  fill_score(PCM_REFILL_BYTES, PCM_MAX_BATCHES);
+}
+
+/* Cover the one-time paint of a new scene without raising the running latency. */
+void sound_prime(void) {
+  fill_score(PCM_SCENE_BYTES, PCM_SCENE_BATCHES);
+}
+
+/* Move to another arrangement at the next bar and track the cab's motion. */
+void sound_context(int district, int pace) {
+  next_theme = district >= 4 ? 2 : district >= 1 ? 1 : 0;
+  wheel_pace = pace;
 }
 
 /* Closing the device also discards the queued audio, so mute is immediate. */

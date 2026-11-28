@@ -2,18 +2,8 @@
 /* Distinguish an intermediate track node from a depot or neutral entry. */
 #define NOT_A_TERMINUS (-2)
 
-/*
- * Diagram coordinates are framebuffer pixels. Train times use the same
- * discrete clock on slow and fast hosts. Depot colors follow the display's
- * red, amber, teal, lilac order. A neutral entry gate has a single edge and
- * no depot color.
- */
-enum DepotColor {
-  SCARLET,
-  AMBER,
-  TEAL,
-  LILAC
-};
+/* Campaign diagrams use pixel coordinates and carry mail without deadlines. */
+#define POST(tick, start, color) {tick, start, color, 0, 0}
 
 static const struct RailNode meadow_nodes[6] = {
   {18, 113, -1, -1, -1}, {100, 113, -1, 0, -1},
@@ -25,7 +15,7 @@ static const struct RailEdge meadow_edges[5] = {
 };
 static const struct RailSwitch meadow_switches[1] = {{0, 2, 4}};
 static const struct RailJob meadow_jobs[4] = {
-  {8, 0, SCARLET}, {62, 0, TEAL}, {116, 0, TEAL}, {170, 0, SCARLET}
+  POST(8, 0, SCARLET), POST(62, 0, TEAL), POST(116, 0, TEAL), POST(170, 0, SCARLET)
 };
 
 static const struct RailNode gloam_nodes[8] = {
@@ -39,7 +29,7 @@ static const struct RailEdge gloam_edges[7] = {
 };
 static const struct RailSwitch gloam_switches[2] = {{5, 1, 4}, {2, 6, 7}};
 static const struct RailJob gloam_jobs[4] = {
-  {8, 0, SCARLET}, {8, 3, TEAL}, {104, 0, SCARLET}, {104, 3, TEAL}
+  POST(8, 0, SCARLET), POST(8, 3, TEAL), POST(104, 0, SCARLET), POST(104, 3, TEAL)
 };
 
 static const struct RailNode heron_nodes[9] = {
@@ -54,8 +44,8 @@ static const struct RailEdge heron_edges[9] = {
 };
 static const struct RailSwitch heron_switches[2] = {{1, 3, 5}, {8, 4, 6}};
 static const struct RailJob heron_jobs[6] = {
-  {9, 0, TEAL}, {9, 8, SCARLET}, {163, 8, SCARLET}, {173, 0, TEAL},
-  {319, 0, TEAL}, {319, 8, SCARLET}
+  POST(9, 0, TEAL), POST(9, 8, SCARLET), POST(163, 8, SCARLET), POST(173, 0, TEAL),
+  POST(319, 0, TEAL), POST(319, 8, SCARLET)
 };
 
 static const struct RailNode frost_nodes[10] = {
@@ -71,8 +61,8 @@ static const struct RailEdge frost_edges[9] = {
 };
 static const struct RailSwitch frost_switches[3] = {{0, 2, 5}, {2, 4, 6}, {5, 8, 9}};
 static const struct RailJob frost_jobs[8] = {
-  {10, 0, SCARLET}, {47, 0, LILAC}, {83, 0, AMBER}, {120, 0, TEAL},
-  {156, 0, SCARLET}, {193, 0, AMBER}, {229, 0, LILAC}, {266, 0, TEAL}
+  POST(10, 0, SCARLET), POST(47, 0, LILAC), POST(83, 0, AMBER), POST(120, 0, TEAL),
+  POST(156, 0, SCARLET), POST(193, 0, AMBER), POST(229, 0, LILAC), POST(266, 0, TEAL)
 };
 
 static const struct RailNode harbor_nodes[16] = {
@@ -94,8 +84,8 @@ static const struct RailSwitch harbor_switches[4] = {
   {5, 1, 3}, {4, 6, 8}, {11, 7, 9}, {10, 14, 15}
 };
 static const struct RailJob harbor_jobs[6] = {
-  {8, 0, LILAC}, {8, 12, AMBER}, {29, 2, TEAL},
-  {241, 13, SCARLET}, {245, 2, LILAC}, {258, 12, AMBER}
+  POST(8, 0, LILAC), POST(8, 12, AMBER), POST(29, 2, TEAL),
+  POST(241, 13, SCARLET), POST(245, 2, LILAC), POST(258, 12, AMBER)
 };
 
 static const struct RailNode dawn_nodes[18] = {
@@ -120,9 +110,9 @@ static const struct RailSwitch dawn_switches[6] = {
   {5, 1, 3}, {4, 6, 8}, {5, 9, 14}, {10, 8, 15}, {11, 7, 9}, {10, 16, 17}
 };
 static const struct RailJob dawn_jobs[10] = {
-  {8, 0, TEAL}, {8, 13, AMBER}, {22, 2, LILAC},
-  {271, 2, LILAC}, {271, 12, SCARLET}, {289, 0, TEAL},
-  {530, 0, LILAC}, {532, 13, SCARLET}, {548, 2, TEAL}, {552, 12, AMBER}
+  POST(8, 0, TEAL), POST(8, 13, AMBER), POST(22, 2, LILAC),
+  POST(271, 2, LILAC), POST(271, 12, SCARLET), POST(289, 0, TEAL),
+  POST(530, 0, LILAC), POST(532, 13, SCARLET), POST(548, 2, TEAL), POST(552, 12, AMBER)
 };
 
 #define SIZE(array) (sizeof(array) / sizeof((array)[0]))
@@ -152,9 +142,18 @@ const struct RailShift *rail_shift(int chapter) {
 
 /* Reset all live state, including trains left on the previous diagram. */
 void rail_start(struct RailState *state, int chapter) {
-  state->shift = rail_shift(chapter);
+  rail_begin(state, rail_shift(chapter));
+}
+
+/* Reset the live controls and waybills for an immutable timetable. */
+void rail_begin(struct RailState *state, const struct RailShift *shift) {
+  if (shift && (shift->job_count < 1 || shift->job_count > RAIL_MAX_JOBS)) shift = 0;
+  state->shift = shift;
   state->ticks = 0;
   state->delivered = 0;
+  state->on_time = 0;
+  state->delivered_jobs = 0;
+  state->late_jobs = 0;
   state->next_job = 0;
   state->fault_node = -1;
   state->fault = 0;
@@ -200,7 +199,7 @@ static int other_end(const struct RailEdge *edge, int node) {
 }
 
 /* Try every adjacent block to find the one on the chosen route. */
-static int onward(const struct RailState *state, int from, int node) {
+int rail_exit_edge(const struct RailState *state, int from, int node) {
   const struct RailShift *shift = state->shift;
   int junction = shift->nodes[node].junction;
   int neighbor = -1;
@@ -215,13 +214,18 @@ static int onward(const struct RailState *state, int from, int node) {
   return -1;
 }
 
+/* Round up the faster travel time so every nonempty block takes a tick. */
+int rail_block_ticks(const struct RailEdge *edge, int express) {
+  return express ? (edge->ticks * 3 + 3) / 4 : edge->ticks;
+}
+
 /* Claim a block and place an engine at its entrance. */
 static void enter(const struct RailShift *shift, struct RailTrain *train, int edge, int node) {
   train->from = node;
   train->to = other_end(&shift->edges[edge], node);
   train->edge = edge;
   train->progress = 0;
-  train->duration = shift->edges[edge].ticks;
+  train->duration = rail_block_ticks(shift->edges + edge, shift->jobs[train->job].express);
   train->waiting = 0;
 }
 
@@ -275,11 +279,12 @@ int rail_step(struct RailState *state) {
         train->waiting = 1;
         continue;
       }
-      int edge = onward(state, train->from, train->to);
+      int edge = rail_exit_edge(state, train->from, train->to);
       if (edge < 0) return halt(state, "NO ROUTE FROM SWITCH", train->to);
       enter(shift, train, edge, train->to);
     }
     ++train->progress;
+    ++train->motion;
     if (train->progress == train->duration) {
       crossing[i] = train->to;
       train->waiting = red_ahead(state, train);
@@ -292,10 +297,12 @@ int rail_step(struct RailState *state) {
     const struct RailJob *job = &shift->jobs[job_index];
     if (job->tick > state->ticks) break;
     if (proposed[i].active) continue;
-    int edge = onward(state, -1, job->start);
+    int edge = rail_exit_edge(state, -1, job->start);
     if (edge < 0) return halt(state, "NO TRACK AT DISPATCH", job->start);
     proposed[i].active = 1;
     proposed[i].color = job->color;
+    proposed[i].job = job_index;
+    proposed[i].motion = 0;
     enter(shift, &proposed[i], edge, job->start);
     crossing[i] = job->start;
     ++job_index;
@@ -327,8 +334,13 @@ int rail_step(struct RailState *state) {
 
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) {
     if (endpoint[i] < 0) continue;
+    int job = state->trains[i].job;
+    int due = shift->jobs[job].due;
     state->trains[i].active = 0;
     ++state->delivered;
+    state->delivered_jobs |= 1u << job;
+    if (!due || state->ticks <= due) ++state->on_time;
+    else state->late_jobs |= 1u << job;
     events |= RAIL_EVENT_DELIVERY;
   }
   if (state->delivered == shift->job_count) {
