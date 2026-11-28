@@ -38,7 +38,10 @@ one lowest-numbered eligible signal is selected at each explicit final
 kernel-to-user transition:
 
 - after a syscall continuation has returned to its trap wrapper;
-- after a user TLB-fault or synchronous-exception continuation has completed;
+- after a user TLB-fault or synchronous-exception continuation has completed
+  (a true TLB miss on a resident page, as opposed to a permission fault on
+  one, is refilled in assembly without entering that continuation and is not
+  a transition; see `vmem.md`, "Fault Handling");
 - after a PIT interrupt that originated in user mode has completed; or
 - immediately before initial/fork/exec entry into a user frame.
 
@@ -68,8 +71,9 @@ atomicity and ordering. Because senders only set pending bits and only the
 target thread clears them, each final transition first reads the bitmap
 without the lock and takes it only when a bit is set: an empty read is
 equivalent to a locked check ordered just before any concurrent send, whose
-bit stays pending for the next final transition. (Every user TLB miss ends in
-such a transition, so the lock-free empty case matters for performance.)
+bit stays pending for the next final transition. (Every user TLB miss that
+faults a page in ends in such a transition, so the lock-free empty case
+matters for performance.)
 
 `SIGNAL_KILL` always terminates the target. While a handler is active, maskable
 signals remain pending, but any pending nonmaskable signal terminates the
