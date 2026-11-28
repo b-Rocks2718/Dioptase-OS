@@ -52,6 +52,8 @@ $(BUILD_DIR)/%.s: %.c delve.h Makefile $(CC) $(BCC_STAMP) | $(BUILD_DIR)
 # The music tables' sizes are generated along with assets.s.
 $(BUILD_DIR)/audio.s: music_data.h
 
+$(BUILD_DIR)/main.s: $(CRT_DIR)/mouse.h
+
 $(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile $(CC) $(BCC_STAMP) | $(BUILD_DIR)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 
