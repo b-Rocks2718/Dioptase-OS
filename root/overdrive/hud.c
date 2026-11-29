@@ -1,0 +1,660 @@
+/*
+ * OVERDRIVE 640x480 Tile Layer & Hardware Sprite HUD, Menus & Garage UI.
+ *
+ * Uses tile scale 0 (80x60 grid of 8x8 tiles, docs/mem_map.md) composited
+ * transparently over the 320x236 3D pixel viewport. Tile row 59 (bottom 8
+ * screen pixels) is always opaque to mask unmapped pixel rows 236..239.
+ *
+ * A local 80x60 shadow buffer diffs against g_tile_fb so only changed cells
+ * touch MMIO, preventing flicker and saving thousands of bus writes per frame.
+ */
+
+#include "overdrive.h"
+
+#ifndef HOST_TEST
+#include "../crt/sys.h"
+#endif
+
+/* RGB332 tile color helpers (bits [7:5]=R, [4:2]=G, [1:0]=B; docs/mem_map.md) */
+#define C_WHITE   0xFF
+#define C_SILVER  0xDB
+#define C_GRAY    0x6D
+#define C_CYAN    0x1F
+#define C_EMERALD 0x1D
+#define C_GOLD    0xFC
+#define C_ORANGE  0xF4
+#define C_RED     0xE0
+#define C_MAGENTA 0xE3
+#define C_BLUE    0x13
+#define C_LIME    0x7C
+
+/* Custom tile indices matching tools/gen_assets.py */
+#define T_CLEAR   0
+#define T_DARK    1
+#define T_CARBON  2
+#define T_DITHER  3
+#define T_BAR0    4   /* 4..11 = 1..8 px bar fill */
+#define T_BOX_TL  12
+#define T_BOX_T   13
+#define T_BOX_TR  14
+#define T_BOX_L   15
+#define T_BOX_R   16
+#define T_BOX_BL  17
+#define T_BOX_B   18
+#define T_BOX_BR  19
+#define T_CHECKER 20
+#define T_NOTE    21
+#define T_TROPHY  22
+#define T_SOLID   23
+#define T_BOLT    24
+#define T_CHROME  25
+
+static const char* g_radio_names[5] = {
+  "FM 104.5 EMERALD SUNSET",
+  "FM 107.9 NEON EXPRESSWAY",
+  "FM 98.3  CANYON RUNNER",
+  "FM 101.1 MIDNIGHT APEX",
+  "FM 109.7 STARLIGHT OVERDRIVE"
+};
+
+static const char* g_rank_str[8] = {
+  "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH"
+};
+
+/* Shadow grid (80x60) & previous flushed grid for fast dirty-row diff-blit. */
+/* 4-byte aligned backing so 32-bit word clear/diff never faults on Dioptase. */
+static unsigned int g_tgrid_w[2400];
+static unsigned int g_tprev_w[2400];
+#define g_tgrid ((unsigned short*)g_tgrid_w)
+#define g_tprev ((unsigned short*)g_tprev_w)
+static unsigned char g_row_cur[TILE_H];
+static unsigned char g_row_prev[TILE_H];
+static int g_hud_inited = 0;
+
+static void t_put(int x, int y, int tile, unsigned char col) {
+  if (x < 0 || x >= TILE_W || y < 0 || y >= TILE_H) return;
+  g_tgrid[y * TILE_W + x] = (unsigned short)((tile & 0xFF) | ((int)col << 8));
+  g_row_cur[y] = 1;
+}
+
+static void t_str(int x, int y, const char* s, unsigned char col) {
+  unsigned short* row;
+  int attr;
+  if (y < 0 || y >= TILE_H) return;
+  row = g_tgrid + y * TILE_W;
+  attr = (int)col << 8;
+  g_row_cur[y] = 1;
+  while (*s && x < TILE_W) {
+    unsigned char ch = (unsigned char)*s++;
+    if (x >= 0 && ch >= 32 && ch < 127) {
+      row[x] = (unsigned short)((int)ch | attr);
+    }
+    x++;
+  }
+}
+
+static void t_str_center(int y, const char* s, unsigned char col) {
+  int len = 0;
+  while (s[len]) len++;
+  t_str((TILE_W - len) >> 1, y, s, col);
+}
+
+static void t_int(int x, int y, int val, int pad_digits, unsigned char col) {
+  char buf[16];
+  int n = 0, neg = 0, i;
+  if (val < 0) { neg = 1; val = -val; }
+  if (val == 0) {
+    buf[n++] = '0';
+  } else {
+    while (val > 0 && n < 12) {
+      buf[n++] = (char)('0' + (val % 10));
+      val /= 10;
+    }
+  }
+  while (n < pad_digits && n < 12) buf[n++] = '0';
+  if (neg && n < 14) buf[n++] = '-';
+  for (i = n - 1; i >= 0; --i) {
+    t_put(x++, y, (unsigned char)buf[i], col);
+  }
+}
+
+/* Format 60Hz ticks as M:SS.T (e.g. 0:46.8) */
+static void t_time(int x, int y, int ticks, unsigned char col) {
+  int tenths = (ticks * 10) / 60;
+  int mins = tenths / 600;
+  int secs = (tenths / 10) % 60;
+  int t = tenths % 10;
+  t_int(x, y, mins, 1, col);
+  t_put(x + 1, y, ':', col);
+  t_int(x + 2, y, secs, 2, col);
+  t_put(x + 4, y, '.', col);
+  t_int(x + 5, y, t, 1, col);
+}
+
+/* Draw a sleek tech-bordered panel filled with dark or dithered backing. */
+static void t_box(int x0, int y0, int w, int h, unsigned char border_col, int dither) {
+  int x, y;
+  int fill_t = dither ? T_DITHER : T_DARK;
+  t_put(x0, y0, T_BOX_TL, border_col);
+  t_put(x0 + w - 1, y0, T_BOX_TR, border_col);
+  t_put(x0, y0 + h - 1, T_BOX_BL, border_col);
+  t_put(x0 + w - 1, y0 + h - 1, T_BOX_BR, border_col);
+  for (x = x0 + 1; x < x0 + w - 1; ++x) {
+    t_put(x, y0, T_BOX_T, border_col);
+    t_put(x, y0 + h - 1, T_BOX_B, border_col);
+  }
+  for (y = y0 + 1; y < y0 + h - 1; ++y) {
+    t_put(x0, y, T_BOX_L, border_col);
+    t_put(x0 + w - 1, y, T_BOX_R, border_col);
+    for (x = x0 + 1; x < x0 + w - 1; ++x) {
+      t_put(x, y, fill_t, 0);
+    }
+  }
+}
+
+/* Draw a smooth pixel-granular horizontal bar gauge of width `tiles` (val in 0..max). */
+static void t_bar(int x, int y, int tiles, int val, int max_val, unsigned char col) {
+  int total_px = tiles * 8;
+  int filled = (max_val > 0) ? (clamp_i(val, 0, max_val) * total_px) / max_val : 0;
+  int i;
+  for (i = 0; i < tiles; ++i) {
+    int rem = filled - i * 8;
+    if (rem <= 0) {
+      t_put(x + i, y, T_DARK, 0);
+    } else if (rem >= 8) {
+      t_put(x + i, y, T_BAR0 + 7, col);
+    } else {
+      t_put(x + i, y, T_BAR0 + rem - 1, col);
+    }
+  }
+}
+
+/* Upload all 256 custom tiles and 8 hardware sprites into VGA MMIO at startup. */
+void hud_init_tiles_and_sprites(void) {
+  int i;
+  for (i = 0; i < TILE_W * TILE_H; ++i) {
+    g_tgrid[i] = 0;
+    g_tprev[i] = 0xFFFF; /* Force initial flush */
+  }
+  for (i = 0; i < TILE_H; ++i) {
+    g_row_cur[i] = 1;
+    g_row_prev[i] = 1;
+  }
+#ifndef HOST_TEST
+  if (g_tilemap != NULL) {
+    for (i = 0; i < 256 * 64; ++i) {
+      g_tilemap[i] = (short)g_tile_gfx[i];
+    }
+  }
+  if (g_spritemap != NULL) {
+    for (i = 0; i < NUM_HW_SPRITES * 1024; ++i) {
+      g_spritemap[i] = (short)g_hw_sprites[i];
+    }
+  }
+  set_tile_scale(0);   /* 80x60 crisp 8x8 tile grid (640x480) */
+  set_hscroll(0);
+  set_vscroll(0);
+  set_pixel_scale(0);  /* 320x240 pixel layer at 2x = 640x480 */
+  hud_hide_all_sprites();
+#endif
+  g_hud_inited = 1;
+}
+
+#ifndef HOST_TEST
+static int g_sp_x[16];
+static int g_sp_y[16];
+static int g_sp_sc[16];
+static int g_sp_cache_inited = 0;
+
+static void hud_set_sprite(int s, int x, int y, int sc) {
+  if (!g_sp_cache_inited || g_sp_sc[s] != sc) {
+    set_sprite_scale(s, sc);
+    g_sp_sc[s] = sc;
+  }
+  if (!g_sp_cache_inited || g_sp_x[s] != x || g_sp_y[s] != y) {
+    set_sprite_coords(s, x, y);
+    g_sp_x[s] = x;
+    g_sp_y[s] = y;
+  }
+}
+#endif
+
+void hud_hide_all_sprites(void) {
+#ifndef HOST_TEST
+  int s;
+  for (s = 0; s < 16; ++s) {
+    hud_set_sprite(s, 700, 520, 0);
+  }
+  g_sp_cache_inited = 1;
+#endif
+}
+
+void hud_clear(void) {
+  int y, x;
+  for (y = 0; y < TILE_H - 1; ++y) {
+    if (g_row_prev[y] || g_row_cur[y]) {
+      unsigned int* row32 = (unsigned int*)(g_tgrid + y * TILE_W);
+      for (x = 0; x < (TILE_W >> 1); ++x) row32[x] = 0;
+    }
+    g_row_cur[y] = 0;
+  }
+  /* Always keep bottom row 59 opaque carbon bar to mask pixel rows 236..239! */
+  if (g_row_prev[TILE_H - 1] || g_row_cur[TILE_H - 1]) {
+    unsigned int pack = (unsigned int)T_CARBON | ((unsigned int)T_CARBON << 16);
+    unsigned int* row32 = (unsigned int*)(g_tgrid + (TILE_H - 1) * TILE_W);
+    for (x = 0; x < (TILE_W >> 1); ++x) row32[x] = pack;
+  }
+  g_row_cur[TILE_H - 1] = 1;
+}
+
+static void hud_flush(void) {
+  int y;
+#ifndef HOST_TEST
+  if (g_tile_fb != NULL) {
+    for (y = 0; y < TILE_H; ++y) {
+      if (g_row_cur[y] || g_row_prev[y]) {
+        int base = y * TILE_W;
+        unsigned int* cur32 = (unsigned int*)(g_tgrid + base);
+        unsigned int* prev32 = (unsigned int*)(g_tprev + base);
+        int w;
+        for (w = 0; w < (TILE_W >> 1); ++w) {
+          if (cur32[w] != prev32[w]) {
+            int idx = base + (w << 1);
+            g_tile_fb[idx] = (short)g_tgrid[idx];
+            g_tile_fb[idx + 1] = (short)g_tgrid[idx + 1];
+            prev32[w] = cur32[w];
+          }
+        }
+      }
+      g_row_prev[y] = g_row_cur[y];
+    }
+    return;
+  }
+#endif
+  for (y = 0; y < TILE_H; ++y) g_row_prev[y] = g_row_cur[y];
+}
+
+/* Bold metallic arcade block banner for "OVERDRIVE" across rows y..y+4! */
+static void draw_overdrive_logo(int y) {
+  static const char* logo[5] = {
+    " ###  #   # ##### ####  ####  ####  ### #   # #####",
+    "#   # #   # #     #   # #   # #   #  #  #   # #    ",
+    "#   # #   # ####  ####  #   # ####   #  #   # #### ",
+    "#   #  # #  #     #  #  #   # #  #   #   # #  #    ",
+    " ###    #   ##### #   # ####  #   # ###   #   #####"
+  };
+  int r, c;
+  int ox = (TILE_W - 51) >> 1;
+  for (r = 0; r < 5; ++r) {
+    const char* line = logo[r];
+    for (c = 0; line[c]; ++c) {
+      if (line[c] == '#') {
+        t_put(ox + c, y + r, T_CHROME, 0);
+      }
+    }
+  }
+}
+
+/* ---- Screen 1: Title Screen (over live 60 FPS AI Attract Race!) ---- */
+static void draw_title_hud(void) {
+  static const char* items[6] = {
+    "GRAND TOUR      OUTRUN BRANCHING HIGHWAY",
+    "CHAMPIONSHIP GP 8-CAR 3D ARCADE CUP",
+    "TIME ATTACK     RACE YOUR 3D GHOST CAR",
+    "AI SHOWCASE     WATCH 60 FPS AUTOPILOT",
+    "DRIFT MANUAL    CONTROLS & TECHNIQUES",
+    "EXIT TO SHELL"
+  };
+  int i;
+
+  /* Checkered racing trim top bar */
+  for (i = 12; i < 68; ++i) {
+    t_put(i, 3, (i & 1) ? T_CHECKER : T_SOLID, C_CYAN);
+  }
+  draw_overdrive_logo(5);
+  t_str_center(11, "3D ARCADE DRIFT GP   *   CREATED BY GEMINI-4-NEON", C_GOLD);
+  t_str_center(13, "TRUE 3D POLYGON SUPERCARS  *  6 BIOMES  *  FM SYNTH & ENGINE DSP", C_CYAN);
+
+  /* Main Menu Panel */
+  t_box(16, 17, 48, 17, C_CYAN, 1);
+  t_str_center(19, "- SELECT MODE -", C_WHITE);
+  for (i = 0; i < 6; ++i) {
+    int ry = 21 + i * 2;
+    int sel = (g_menu_sel == i);
+    if (sel) {
+      t_put(18, ry, '>', C_GOLD);
+      t_put(19, ry, '>', C_CYAN);
+      t_str(21, ry, items[i], C_GOLD);
+    } else {
+      t_str(21, ry, items[i], C_SILVER);
+    }
+  }
+
+  /* Compact High Score Strip */
+  t_box(16, 36, 48, 8, C_MAGENTA, 1);
+  t_put(18, 37, T_TROPHY, C_GOLD);
+  t_str(20, 37, "HALL OF FAME", C_GOLD);
+  t_str(44, 37, "LIVE ATTRACT:", C_GRAY);
+  t_str(58, 37, g_biomes[g_biome].name, C_EMERALD);
+  for (i = 0; i < 3; ++i) {
+    int ry = 39 + i;
+    t_int(19, ry, i + 1, 1, C_CYAN);
+    t_put(20, ry, '.', C_CYAN);
+    t_str(22, ry, g_save.scores[i].tag, C_WHITE);
+    t_int(28, ry, g_save.scores[i].score, 6, C_GOLD);
+    t_str(37, ry, g_car_specs[g_save.scores[i].car_class % 3].name, C_EMERALD);
+    t_str(50, ry, g_biomes[g_save.scores[i].biome % NUM_BIOMES].name, C_SILVER);
+  }
+
+  /* Bottom bar hint */
+  t_str(2, 59, "[UP/DN] SELECT  [ENTER/SPACE] START  [R] FM RADIO  [M] MUTE  [Q] QUIT", C_CYAN);
+  t_str(72, 59, "FPS:", C_GRAY);
+  t_int(76, 59, g_fps, 2, C_EMERALD);
+  hud_hide_all_sprites();
+}
+
+/* ---- Screen 2: Spinning 3D Supercar Garage & Track Select ---- */
+static void draw_garage_hud(void) {
+  const struct CarSpec* sp = &g_car_specs[g_garage_car % 3];
+  const char* mode_lbl = (g_mode == MODE_TOUR) ? "GRAND TOUR (3-TIER BRANCHING)" :
+                         (g_mode == MODE_GP ? "CHAMPIONSHIP GP (8-CAR CUP)" : "TIME ATTACK + 3D GHOST");
+
+  t_box(12, 2, 56, 5, C_CYAN, 1);
+  t_str_center(3, "OVERDRIVE GARAGE  *  CHOOSE YOUR 3D SUPERCAR", C_GOLD);
+  t_str_center(5, mode_lbl, C_EMERALD);
+
+  /* Left/Right Car Switch Prompts framing the live spinning 3D car! */
+  t_str(6, 28, "<<< [A/LEFT]", C_CYAN);
+  t_str(61, 28, "[D/RIGHT] >>>", C_CYAN);
+
+  /* Vehicle Stats & Track Selector Card at bottom */
+  t_box(10, 41, 60, 16, C_MAGENTA, 0);
+  t_str(13, 43, sp->name, C_GOLD);
+  t_str(26, 43, sp->tagline, C_SILVER);
+
+  t_str(13, 45, "TOP SPEED", C_CYAN);
+  t_bar(24, 45, 12, sp->max_speed - 28000, 7000, C_ORANGE);
+  t_str(40, 45, "ACCEL", C_CYAN);
+  t_bar(48, 45, 12, sp->accel - 150, 60, C_EMERALD);
+
+  t_str(13, 47, "CORNERING", C_CYAN);
+  t_bar(24, 47, 12, sp->grip - 90, 35, C_CYAN);
+  t_str(40, 47, "DRIFT", C_CYAN);
+  t_bar(48, 47, 12, sp->drift_charge - 80, 55, C_MAGENTA);
+
+  if (g_mode == MODE_TOUR) {
+    t_str(13, 50, "START STAGE: EMERALD COAST -> FORK TO NEON / CANYON -> FINALE", C_GOLD);
+  } else {
+    t_str(13, 50, "TRACK [W/S]:", C_GOLD);
+    t_str(26, 50, g_biomes[g_track_sel].name, C_WHITE);
+    t_str(44, 50, "-", C_GRAY);
+    t_str(46, 50, g_biomes[g_track_sel].subtitle, C_CYAN);
+    if (g_mode == MODE_TIME_ATTACK) {
+      if (g_save.best_time_ticks[g_track_sel] > 0) {
+        t_str(13, 52, "BEST TIME:", C_EMERALD);
+        t_time(24, 52, g_save.best_time_ticks[g_track_sel], C_GOLD);
+        t_str(33, 52, "(3D HOLOGRAM GHOST READY!)", C_CYAN);
+      } else {
+        t_str(13, 52, "NO RECORD YET -- SET A TIME TO RECORD YOUR 3D GHOST!", C_SILVER);
+      }
+    }
+  }
+  t_str_center(54, ">>> PRESS [ENTER] OR [SPACE] TO LAUNCH RACE! <<<", C_GOLD);
+
+  t_str(2, 59, "[LEFT/RIGHT] CAR  [UP/DN] TRACK  [ENTER] RACE  [ESC] BACK  BY GEMINI-4-NEON", C_CYAN);
+  hud_hide_all_sprites();
+}
+
+/* ---- Screen 3: In-Race Arcade HUD & Hardware Sprites ---- */
+static void draw_race_hud(void) {
+  struct PlayerCar* pl = &g_scene.player;
+  int kmh = pl->speed / 100;
+  int seg_idx = (g_seg_count > 0) ? ((pl->z / SEG_LEN) % g_seg_count) : 0;
+
+  /* Top-Left: Position, Stage/Lap & Score */
+  t_box(1, 1, 24, 6, C_CYAN, 1);
+  if (g_mode == MODE_TIME_ATTACK) {
+    t_str(3, 2, "TIME", C_CYAN);
+    t_time(9, 2, g_race_ticks, C_GOLD);
+  } else {
+    t_str(3, 2, "POS", C_SILVER);
+    t_str(7, 2, g_rank_str[clamp_i(g_position - 1, 0, 7)], g_position == 1 ? C_GOLD : C_CYAN);
+    t_put(10, 2, '/', C_GRAY);
+    t_int(11, 2, g_total_cars, 1, C_SILVER);
+    if (g_mode == MODE_GP) {
+      t_str(15, 2, "LAP", C_SILVER);
+      t_int(19, 2, g_lap, 1, C_GOLD);
+      t_put(20, 2, '/', C_GRAY);
+      t_int(21, 2, g_total_laps, 1, C_SILVER);
+    } else {
+      t_str(15, 2, "STG", C_SILVER);
+      t_int(19, 2, g_stage_num, 1, C_GOLD);
+      t_str(20, 2, "/3", C_GRAY);
+    }
+  }
+  t_str(3, 4, g_biomes[g_biome].name, C_EMERALD);
+  t_str(3, 5, "SCORE", C_GRAY);
+  t_int(9, 5, g_score, 7, C_WHITE);
+
+  /* Top-Center (below Rearview Mirror): Checkpoint Countdown Timer! */
+  if (g_mode == MODE_TOUR) {
+    int sec = g_time_left / 60;
+    int tenth = ((g_time_left % 60) * 10) / 60;
+    unsigned char tc = (sec < 10) ? ((g_race_ticks & 8) ? C_RED : C_GOLD) : C_GOLD;
+    t_str(35, 8, "TIME", C_CYAN);
+    t_int(40, 8, sec, 2, tc);
+    t_put(42, 8, '.', tc);
+    t_int(43, 8, tenth, 1, tc);
+  } else if (g_mode == MODE_DEMO) {
+    t_str_center(8, "AI AUTOPILOT DEMO  [PRESS ENTER TO PLAY]", C_GOLD);
+  }
+
+  /* Live Y-Fork Choice Banner when approaching fork! */
+  if (g_mode == MODE_TOUR && g_stage_num < 3 && g_seg_count > 160 && seg_idx > g_seg_count - 165) {
+    unsigned char lc = (pl->fork_choice == 0) ? C_GOLD : C_SILVER;
+    unsigned char rc = (pl->fork_choice == 1) ? C_GOLD : C_SILVER;
+    t_box(16, 10, 48, 3, C_GOLD, 1);
+    t_str(18, 11, "<< ", lc);
+    t_str(21, 11, g_biomes[g_fork_left_biome].name, lc);
+    t_str(39, 11, "|", C_WHITE);
+    t_str(42, 11, g_biomes[g_fork_right_biome].name, rc);
+    t_str(59, 11, " >>", rc);
+  }
+
+  /* Top-Right: Course Progress + FPS + Camera Mode */
+  t_box(61, 1, 18, 6, C_CYAN, 1);
+  t_str(63, 2, "COURSE", C_SILVER);
+  {
+    int pct = (g_seg_count > 0) ? (seg_idx * 100) / g_seg_count : 0;
+    t_int(71, 2, pct, 2, C_GOLD);
+    t_put(73, 2, '%', C_GOLD);
+    t_bar(63, 3, 14, pct, 100, C_EMERALD);
+  }
+  t_str(63, 5, "FPS", C_GRAY);
+  t_int(67, 5, g_fps, 2, C_EMERALD);
+  t_str(71, 5, g_parallel_active ? "3-CORE" : "1-CORE", C_CYAN);
+
+  /* Center Floating Bonus Popup ("OVERDRIVE DRIFT +1500!", "SLIPSTREAM!") */
+  if (g_popup.timer > 0) {
+    t_str_center(15, g_popup.text, g_popup.color);
+  }
+
+  /* Bottom-Left: FM Radio Ticker & Slipstream indicator */
+  t_box(1, 53, 30, 5, C_MAGENTA, 1);
+  t_put(3, 54, T_NOTE, C_GOLD);
+  t_str(5, 54, g_muted ? "RADIO MUTED [M]" : g_radio_names[g_radio_station % 5], C_CYAN);
+  if (pl->slipstream > 15) {
+    t_str(3, 56, "SLIPSTREAM", C_GOLD);
+    t_bar(14, 56, 15, pl->slipstream, 100, C_CYAN);
+  } else if (pl->drift_dir != 0) {
+    unsigned char dc = (pl->drift_tier >= 3) ? C_MAGENTA : (pl->drift_tier == 2 ? C_GOLD : C_CYAN);
+    t_str(3, 56, pl->drift_tier >= 3 ? "DRIFT MAX!" : "DRIFT CHG ", dc);
+    t_bar(14, 56, 15, pl->drift_timer, 115, dc);
+  } else {
+    t_str(3, 56, "CAR:", C_GRAY);
+    t_str(8, 56, g_car_specs[pl->car_class].name, C_SILVER);
+    if (pl->in_tunnel) t_str(20, 56, "[TUNNEL]", C_GOLD);
+  }
+
+  /* Bottom-Right: Digital Speedometer, Gear, RPM Tach & Nitro Bar! */
+  t_box(50, 51, 29, 7, C_CYAN, 1);
+  t_int(52, 52, kmh, 3, kmh >= 300 ? C_MAGENTA : (kmh >= 240 ? C_GOLD : C_WHITE));
+  t_str(56, 52, "KM/H", C_CYAN);
+  t_str(63, 52, "GEAR", C_GRAY);
+  t_int(68, 52, pl->gear, 1, C_GOLD);
+  if (pl->boost_timer > 0) {
+    t_put(71, 52, T_BOLT, C_MAGENTA);
+    t_str(72, 52, "BOOST", C_MAGENTA);
+  }
+
+  t_str(52, 54, "RPM", C_GRAY);
+  {
+    unsigned char rc = (pl->rpm > 8500) ? C_RED : (pl->rpm > 6500 ? C_GOLD : C_EMERALD);
+    t_bar(56, 54, 21, pl->rpm - 2000, 7800, rc);
+  }
+  t_str(52, 56, "NITRO", C_CYAN);
+  t_bar(58, 56, 19, pl->nitro, 1000, pl->nitro >= 250 ? C_MAGENTA : C_GRAY);
+
+  /* Bottom opaque telemetry bar (row 59) */
+  t_str(1, 59, "[WASD/ARROWS] DRIVE [SPACE] DRIFT [E] NITRO [V] CAM [R] RADIO [N] MIRROR [P] PAUSE", C_SILVER);
+
+  /* ---- Hardware Sprites: 3-2-1-GO Countdown & Flashing Hairpin Arrows! ---- */
+#ifndef HOST_TEST
+  {
+    int active_sp = -1, ax = 700, ay = 520, asc = 0;
+    int arrow_sp = -1, arx = 700, ary = 520;
+    int s;
+    if (g_state == STATE_COUNTDOWN) {
+      active_sp = (g_countdown > 120) ? 3 : (g_countdown > 60 ? 4 : 5);
+      ax = 256; ay = 150; asc = 2;
+    } else if (g_race_ticks < 40) {
+      active_sp = 6;
+      ax = 256; ay = 150; asc = 2;
+    }
+    if (g_state == STATE_RACE && g_seg_count > 0 && ((g_race_ticks >> 3) & 1)) {
+      int look_c = 0;
+      int k;
+      for (k = 6; k < 24; ++k) {
+        look_c += g_segs[(seg_idx + k) % g_seg_count].curve;
+      }
+      if (look_c > 680) { arrow_sp = 2; arx = 530; ary = 120; }
+      else if (look_c < -680) { arrow_sp = 1; arx = 46; ary = 120; }
+    }
+    for (s = 1; s <= 6; ++s) {
+      if (s == active_sp) hud_set_sprite(s, ax, ay, asc);
+      else if (s == arrow_sp) hud_set_sprite(s, arx, ary, 1);
+      else hud_set_sprite(s, 700, 520, 0);
+    }
+  }
+#endif
+}
+
+/* ---- Screen 4: Pause, Results & Help Overlays ---- */
+static void draw_pause_hud(void) {
+  draw_race_hud();
+  t_box(24, 20, 32, 15, C_GOLD, 0);
+  t_str_center(22, "== PAUSED ==", C_GOLD);
+  t_str_center(25, "[P / ENTER]  RESUME RACE", C_WHITE);
+  t_str_center(27, "[R]          SWITCH FM RADIO", C_CYAN);
+  t_str_center(29, "[V]          SWITCH CAMERA", C_CYAN);
+  t_str_center(31, "[ESC / Q]    QUIT TO TITLE", C_ORANGE);
+  hud_hide_all_sprites();
+}
+
+static void draw_results_hud(void) {
+  int i;
+  const char* grade = (g_position == 1 || g_score >= 18000) ? "S" : (g_position <= 3 ? "A" : "B");
+
+  t_box(14, 10, 52, 34, C_GOLD, 0);
+  t_put(17, 12, T_TROPHY, C_GOLD);
+  t_put(62, 12, T_TROPHY, C_GOLD);
+  if (g_mode == MODE_TOUR && g_time_left == 0) {
+    t_str_center(12, "TIME OVER  *  RUN SUMMARY", C_RED);
+  } else {
+    t_str_center(12, "FINISH!!  *  OVERDRIVE PODIUM", C_GOLD);
+  }
+
+  t_str(18, 16, "MODE:", C_CYAN);
+  t_str(30, 16, g_mode == MODE_TOUR ? "GRAND TOUR" : (g_mode == MODE_GP ? "CHAMPIONSHIP GP" : "TIME ATTACK"), C_WHITE);
+
+  t_str(18, 18, "FINAL STAGE:", C_CYAN);
+  t_str(32, 18, g_biomes[g_biome].name, C_EMERALD);
+
+  t_str(18, 20, "RACE TIME:", C_CYAN);
+  t_time(32, 20, g_race_ticks, C_GOLD);
+
+  t_str(18, 22, "FINAL SCORE:", C_CYAN);
+  t_int(32, 22, g_score, 7, C_GOLD);
+
+  t_str(18, 24, "RANK / GRADE:", C_CYAN);
+  t_str(32, 24, g_rank_str[clamp_i(g_position - 1, 0, 7)], C_WHITE);
+  t_str(40, 24, "GRADE:", C_GRAY);
+  t_str(47, 24, grade, C_MAGENTA);
+
+  t_str(18, 26, "MAX DRIFT:", C_CYAN);
+  t_int(32, 26, g_max_drift_score, 5, C_EMERALD);
+  t_str(42, 26, "NEAR MISS:", C_CYAN);
+  t_int(53, 26, g_near_misses, 2, C_GOLD);
+
+  if (g_mode == MODE_TIME_ATTACK) {
+    t_str_center(29, "BEST RUN SAVED AS 3D HOLOGRAM GHOST!", C_CYAN);
+  }
+
+  /* Hall of Fame */
+  t_str_center(31, "- TOP RECORDS -", C_GOLD);
+  for (i = 0; i < 4; ++i) {
+    t_int(20, 33 + i, i + 1, 1, C_CYAN);
+    t_put(21, 33 + i, '.', C_CYAN);
+    t_str(23, 33 + i, g_save.scores[i].tag, C_WHITE);
+    t_int(29, 33 + i, g_save.scores[i].score, 6, C_GOLD);
+    t_str(39, 33 + i, g_car_specs[g_save.scores[i].car_class % 3].name, C_EMERALD);
+  }
+
+  t_str_center(40, "[ENTER] RACE AGAIN    [ESC] TITLE SCREEN", C_GOLD);
+  t_str(2, 59, "OVERDRIVE 3D ARCADE DRIFT GP  *  CREATED BY GEMINI-4-NEON", C_CYAN);
+  hud_hide_all_sprites();
+}
+
+static void draw_help_hud(void) {
+  t_box(10, 8, 60, 42, C_CYAN, 0);
+  t_str_center(10, "OVERDRIVE  *  DRIVING & DRIFT MANUAL", C_GOLD);
+  t_str(14, 13, "DRIVING CONTROLS:", C_EMERALD);
+  t_str(16, 15, "W / UP          ACCELERATE (REV DURING COUNTDOWN FOR LAUNCH!)", C_WHITE);
+  t_str(16, 17, "S / DOWN        BRAKE", C_WHITE);
+  t_str(16, 19, "A / D / ARROWS  STEER  (COUNTERSTEER DURING DRIFTS!)", C_WHITE);
+  t_str(16, 21, "SPACE / SHIFT   POWER DRIFT (HOLD IN TURNS, RELEASE TO BOOST!)", C_GOLD);
+  t_str(16, 23, "E / X           FIRE MANUAL NITRO OVERDRIVE", C_MAGENTA);
+  t_str(16, 25, "V / R / N / M   CAMERA  /  FM RADIO  /  MIRROR  /  MUTE", C_CYAN);
+
+  t_str(14, 28, "PRO ARCADE TECHNIQUES:", C_EMERALD);
+  t_str(16, 30, "* 3-TIER DRIFT: HOLD SPACE IN CURVES -> SPARKS TURN", C_SILVER);
+  t_str(18, 31, "CYAN -> GOLD -> MAGENTA, THEN RELEASE FOR HYPER-SURGE!", C_GOLD);
+  t_str(16, 33, "* SLIPSTREAM: TUCK BEHIND RIVALS TO BUILD SPEED & NITRO.", C_SILVER);
+  t_str(16, 35, "* NEAR MISS: PASS RIVALS CLOSE AT HIGH SPEED FOR +250.", C_SILVER);
+  t_str(16, 37, "* Y-FORKS: STEER LEFT OR RIGHT AT GRAND TOUR SPLITS TO", C_SILVER);
+  t_str(18, 38, "CHOOSE YOUR NEXT 3D BIOME WITH ZERO LOADING!", C_CYAN);
+  t_str(16, 40, "* 3D GHOST: TIME ATTACK RECORDS & PLAYS YOUR HOLOGRAM!", C_SILVER);
+
+  t_str_center(46, "PRESS [ENTER] OR [ESC] TO RETURN", C_GOLD);
+  t_str(2, 59, "OVERDRIVE  *  CREATED BY GEMINI-4-NEON  *  DIOPTASE ISA-ARITH", C_CYAN);
+  hud_hide_all_sprites();
+}
+
+static int g_hud_last_state = -1;
+
+void hud_draw_frame(void) {
+  if (!g_hud_inited) return;
+  /* During high-speed racing, 30 Hz HUD updates look crisp while freeing Core 0! */
+  if (g_state == STATE_RACE && g_hud_last_state == STATE_RACE && (g_race_ticks & 1)) {
+    return;
+  }
+  g_hud_last_state = g_state;
+  hud_clear();
+  if (g_state == STATE_TITLE) draw_title_hud();
+  else if (g_state == STATE_GARAGE) draw_garage_hud();
+  else if (g_state == STATE_RACE || g_state == STATE_COUNTDOWN) draw_race_hud();
+  else if (g_state == STATE_PAUSE) draw_pause_hud();
+  else if (g_state == STATE_RESULTS) draw_results_hud();
+  else if (g_state == STATE_HELP) draw_help_hud();
+  hud_flush();
+}

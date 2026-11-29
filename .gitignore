@@ -35,3 +35,6 @@ tests/powder_guest.dir/sbin/powder
 tests/skyforge_guest.dir/sbin/skyforge
 root/skyforge/scores.sf
 root/skyforge/world.sf
+# OVERDRIVE guest binary and runtime save files
+tests/overdrive_guest.dir/sbin/overdrive
+root/overdrive/records.dat
