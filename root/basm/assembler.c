@@ -1018,9 +1018,11 @@ int consume_alu_op(int alu_op, bool* success){
     return 0;
   }
 
-  // edge case for 'not', 'sxtb', 'sxtd', 'tncb', 'tncd' because they only have 2 parameters
+  // edge case for 'not', 'sxtb', 'sxtd', 'tncb', 'tncd', 'clz', 'ctz', 'popc'
+  // because they only have 2 parameters
   int rb = 0;
-  if (alu_op != 6 && alu_op != 18 && alu_op != 19 && alu_op != 20 && alu_op != 21){
+  if (alu_op != 6 && alu_op != 18 && alu_op != 19 && alu_op != 20 && alu_op != 21 &&
+      alu_op != 29 && alu_op != 30 && alu_op != 31){
     rb = consume_register();
     if (rb == -1){
       print_error();
@@ -1056,8 +1058,8 @@ int consume_alu_op(int alu_op, bool* success){
     } else if (7 <= alu_op && alu_op < 14) {
       // shift
       encoding = encode_shift_immediate(imm, success);
-    } else if (14 <= alu_op && alu_op < 19) {
-      // arithmetic op
+    } else if ((14 <= alu_op && alu_op < 19) || alu_op == 22) {
+      // arithmetic op, or mul (the only multiply/divide op with an immediate)
       encoding = encode_arithmetic_immediate(imm, success);
     } else {
       // invalid alu op for immediate
@@ -1415,6 +1417,40 @@ int consume_branch(int branch_code, bool is_absolute, bool* success){
     instruction |= rb;
   }
 
+  return instruction;
+}
+
+// Parse "cmov<cc> rA, rB" or, when is_set, "set<cc> rA" (opcode 10111 in
+// docs/ISA.md). cond is the branch condition code, 1 (zero) through 18
+// (below or equal); bit 10 selects the set form and rA sits in bits 9-5.
+int consume_cond_move(int cond, bool is_set, bool* success){
+  int ra = consume_register();
+  if (ra == -1){
+    print_error();
+    eputs("Invalid register\n");
+    eputs("Valid registers are r0 - r31\n");
+    *success = false;
+    return 0;
+  }
+
+  int instruction = 0;
+  instruction |= 23 << 27;
+  instruction |= cond << 22;
+  instruction |= ra << 5;
+  if (is_set){
+    instruction |= 1 << 10;
+    return instruction;
+  }
+
+  int rb = consume_register();
+  if (rb == -1){
+    print_error();
+    eputs("Invalid register\n");
+    eputs("Valid registers are r0 - r31\n");
+    *success = false;
+    return 0;
+  }
+  instruction |= rb;
   return instruction;
 }
 
@@ -2009,6 +2045,16 @@ int consume_instruction(enum ConsumeResult* result){
   else if (consume_keyword("sxtd")) instruction = consume_alu_op(19, &success);
   else if (consume_keyword("tncb")) instruction = consume_alu_op(20, &success);
   else if (consume_keyword("tncd")) instruction = consume_alu_op(21, &success);
+  else if (consume_keyword("mul")) instruction = consume_alu_op(22, &success);
+  else if (consume_keyword("mulh")) instruction = consume_alu_op(23, &success);
+  else if (consume_keyword("mulhu")) instruction = consume_alu_op(24, &success);
+  else if (consume_keyword("div")) instruction = consume_alu_op(25, &success);
+  else if (consume_keyword("divu")) instruction = consume_alu_op(26, &success);
+  else if (consume_keyword("mod")) instruction = consume_alu_op(27, &success);
+  else if (consume_keyword("modu")) instruction = consume_alu_op(28, &success);
+  else if (consume_keyword("clz")) instruction = consume_alu_op(29, &success);
+  else if (consume_keyword("ctz")) instruction = consume_alu_op(30, &success);
+  else if (consume_keyword("popc")) instruction = consume_alu_op(31, &success);
   
   // load upper immediate
   else if (consume_keyword("lui")) instruction = consume_lui(&success);
@@ -2070,6 +2116,44 @@ int consume_instruction(enum ConsumeResult* result){
 
   // pc-relative to absolute address
   else if (consume_keyword("adpc")) instruction = consume_adpc(&success);
+
+  // conditional move and set
+  else if (consume_keyword("cmovz")) instruction = consume_cond_move(1, false, &success);
+  else if (consume_keyword("cmovnz")) instruction = consume_cond_move(2, false, &success);
+  else if (consume_keyword("cmovs")) instruction = consume_cond_move(3, false, &success);
+  else if (consume_keyword("cmovns")) instruction = consume_cond_move(4, false, &success);
+  else if (consume_keyword("cmovc")) instruction = consume_cond_move(5, false, &success);
+  else if (consume_keyword("cmovnc")) instruction = consume_cond_move(6, false, &success);
+  else if (consume_keyword("cmovo")) instruction = consume_cond_move(7, false, &success);
+  else if (consume_keyword("cmovno")) instruction = consume_cond_move(8, false, &success);
+  else if (consume_keyword("cmovps")) instruction = consume_cond_move(9, false, &success);
+  else if (consume_keyword("cmovnps")) instruction = consume_cond_move(10, false, &success);
+  else if (consume_keyword("cmovg")) instruction = consume_cond_move(11, false, &success);
+  else if (consume_keyword("cmovge")) instruction = consume_cond_move(12, false, &success);
+  else if (consume_keyword("cmovl")) instruction = consume_cond_move(13, false, &success);
+  else if (consume_keyword("cmovle")) instruction = consume_cond_move(14, false, &success);
+  else if (consume_keyword("cmova")) instruction = consume_cond_move(15, false, &success);
+  else if (consume_keyword("cmovae")) instruction = consume_cond_move(16, false, &success);
+  else if (consume_keyword("cmovb")) instruction = consume_cond_move(17, false, &success);
+  else if (consume_keyword("cmovbe")) instruction = consume_cond_move(18, false, &success);
+  else if (consume_keyword("setz")) instruction = consume_cond_move(1, true, &success);
+  else if (consume_keyword("setnz")) instruction = consume_cond_move(2, true, &success);
+  else if (consume_keyword("sets")) instruction = consume_cond_move(3, true, &success);
+  else if (consume_keyword("setns")) instruction = consume_cond_move(4, true, &success);
+  else if (consume_keyword("setc")) instruction = consume_cond_move(5, true, &success);
+  else if (consume_keyword("setnc")) instruction = consume_cond_move(6, true, &success);
+  else if (consume_keyword("seto")) instruction = consume_cond_move(7, true, &success);
+  else if (consume_keyword("setno")) instruction = consume_cond_move(8, true, &success);
+  else if (consume_keyword("setps")) instruction = consume_cond_move(9, true, &success);
+  else if (consume_keyword("setnps")) instruction = consume_cond_move(10, true, &success);
+  else if (consume_keyword("setg")) instruction = consume_cond_move(11, true, &success);
+  else if (consume_keyword("setge")) instruction = consume_cond_move(12, true, &success);
+  else if (consume_keyword("setl")) instruction = consume_cond_move(13, true, &success);
+  else if (consume_keyword("setle")) instruction = consume_cond_move(14, true, &success);
+  else if (consume_keyword("seta")) instruction = consume_cond_move(15, true, &success);
+  else if (consume_keyword("setae")) instruction = consume_cond_move(16, true, &success);
+  else if (consume_keyword("setb")) instruction = consume_cond_move(17, true, &success);
+  else if (consume_keyword("setbe")) instruction = consume_cond_move(18, true, &success);
   
   // system calls
   else if (consume_keyword("trap")) instruction = consume_trap(&success);
