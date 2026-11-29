@@ -53,7 +53,7 @@ const struct BiomeDesc g_biomes[NUM_BIOMES] = {
     0x04FF, 0x02BF,           /* blazing sun */
     0x0358, 0x0246,           /* layered red rock mesas */
     23, 21,                   /* sun-baked tarmac */
-    122, 15,                  /* orange / white desert curbs */
+    104, 15,                  /* high-contrast crimson / white canyon curbs */
     139,                      /* yellow centerline */
     150, 148,                 /* left: ochre desert floor */
     149, 146,                 /* right: terracotta canyon strata */
@@ -65,7 +65,7 @@ const struct BiomeDesc g_biomes[NUM_BIOMES] = {
   {
     "ALPINE MIDNIGHT", "AURORA GLACIER SWITCHBACK", 3,
     0x0310, 0x0531, 0x0664,   /* sky: polar midnight blue -> aurora teal -> cool ice mist */
-    0x0DF9, 0x0AE5,           /* luminous moon / emerald aurora core */
+    0x0EEF, 0x0BBC,           /* pale ice-white arctic moon (contrasts green aurora!) */
     0x0643, 0x0432,           /* snow-capped alpine peaks */
     22, 19,                   /* crisp dark winter asphalt */
     60, 189,                  /* electric ice cyan / snow white curbs */
@@ -114,17 +114,17 @@ const struct CarSpec g_car_specs[3] = {
     "NEON GT-R", "BALANCED DIOPTASE SUPER-COUPE",
     0, 31800, 185, 108, 100,
     /* BODY, DARK, STRIPE, CANOPY, WING, WHEEL, TAIL, HEAD, EXH, DIFF */
-    { 41, 36, 62, 232, 38, 17, 106, 142, 124, 21 }
+    { 42, 39, 62, 232, 41, 17, 106, 142, 124, 21 }
   },
   {
     "SOLARIS F1", "BLISTERING TOP-SPEED HYPERCAR",
     1, 34200, 172, 102, 92,
-    { 104, 99, 140, 231, 102, 17, 108, 142, 124, 20 }
+    { 105, 102, 140, 231, 104, 17, 108, 142, 124, 20 }
   },
   {
     "KITSUNE RS", "TURBO DRIFT-CHARGE SPECIALIST",
     2, 30800, 198, 118, 126,
-    { 89, 84, 15, 233, 60, 17, 107, 142, 61, 22 }
+    { 90, 87, 15, 233, 61, 17, 107, 142, 61, 22 }
   }
 };
 
@@ -276,112 +276,108 @@ static void decorate_track(int biome, int has_fork) {
       continue;
     }
 
-    /* Biome-specific roadside scenery */
+    /* Biome-specific bold, rhythmic arcade roadside scenery (OutRun scale & rhythm!) */
     if (biome == BIOME_EMERALD) {
-      if ((i % 7) == 0) {
+      if ((i % 5) == 0) {
         s->prop_l.spr_id = SPR_PALM_L;
-        s->prop_l.offset_x = -2750 - ((i * 37) & 511);
-        s->prop_l.scale = 22;
-      } else if ((i % 7) == 3) {
+        s->prop_l.offset_x = -2600 - ((i * 37) & 255);
+        s->prop_l.scale = 28;
+      } else if ((i % 5) == 2) {
         s->prop_l.spr_id = SPR_BUSH;
-        s->prop_l.offset_x = -2650;
-        s->prop_l.scale = 16;
-      }
-      if ((i % 9) == 0 && !(s->flags & SEG_F_BRIDGE)) {
-        s->prop_r.spr_id = SPR_PALM_R;
-        s->prop_r.offset_x = 2650;
-        s->prop_r.scale = 21;
-      }
-      if ((i % 85) == 30) {
-        s->prop_r.spr_id = SPR_LIGHTHOUSE;
-        s->prop_r.offset_x = 3800;
-        s->prop_r.scale = 30;
-      }
-      if ((i % 48) == 18) {
-        s->prop_l.spr_id = SPR_BILLBOARD_0 + ((i / 48) % 3);
-        s->prop_l.offset_x = -3100;
+        s->prop_l.offset_x = -2550;
         s->prop_l.scale = 22;
+      }
+      /* Keep right-side beach palms strictly on the golden sand strip (never in ocean!) */
+      if ((i % 7) == 0 && !(s->flags & SEG_F_BRIDGE)) {
+        s->prop_r.spr_id = SPR_PALM_R;
+        s->prop_r.offset_x = 2460;
+        s->prop_r.scale = 27;
+      }
+      if ((i % 40) == 18) {
+        s->prop_l.spr_id = SPR_BILLBOARD_0 + ((i / 40) % 3);
+        s->prop_l.offset_x = -3000;
+        s->prop_l.scale = 30;
       }
     } else if (biome == BIOME_NEON) {
-      if ((i % 8) == 0) {
+      if ((i % 6) == 0) {
         s->prop_l.spr_id = SPR_NEON_PYLON;
-        s->prop_l.offset_x = -2650;
-        s->prop_l.scale = 22;
+        s->prop_l.offset_x = -2550;
+        s->prop_l.scale = 26;
         s->prop_r.spr_id = SPR_NEON_PYLON;
-        s->prop_r.offset_x = 2650;
-        s->prop_r.scale = 22;
+        s->prop_r.offset_x = 2550;
+        s->prop_r.scale = 26;
         s->light = 1;
-      } else if ((i % 24) == 12) {
+      } else if ((i % 18) == 9) {
         s->prop_l.spr_id = SPR_BILLBOARD_1;
-        s->prop_l.offset_x = -3150;
-        s->prop_l.scale = 24;
+        s->prop_l.offset_x = -3050;
+        s->prop_l.scale = 26;
         s->prop_r.spr_id = SPR_BILLBOARD_0;
-        s->prop_r.offset_x = 3150;
-        s->prop_r.scale = 24;
-      }
-    } else if (biome == BIOME_CANYON) {
-      if ((i % 9) == 0) {
-        s->prop_l.spr_id = SPR_CANYON_SPIRE;
-        s->prop_l.offset_x = -3100 - ((i * 53) & 767);
-        s->prop_l.scale = 28;
-      }
-      if ((i % 11) == 4) {
-        s->prop_r.spr_id = SPR_CANYON_SPIRE;
-        s->prop_r.offset_x = 3000 + ((i * 29) & 767);
+        s->prop_r.offset_x = 3050;
         s->prop_r.scale = 26;
       }
-      if ((i % 13) == 7) {
-        s->prop_l.spr_id = SPR_BOULDER;
-        s->prop_l.offset_x = -2700;
-        s->prop_l.scale = 18;
-      }
-      if ((i % 56) == 22) {
-        s->prop_r.spr_id = SPR_BILLBOARD_2;
-        s->prop_r.offset_x = 3050;
-        s->prop_r.scale = 22;
-      }
-    } else if (biome == BIOME_ALPINE) {
-      if ((i % 6) == 0) {
-        s->prop_l.spr_id = SPR_PINE;
-        s->prop_l.offset_x = -2750 - ((i * 41) & 511);
-        s->prop_l.scale = 22;
+    } else if (biome == BIOME_CANYON) {
+      if ((i % 5) == 0) {
+        s->prop_l.spr_id = SPR_CANYON_SPIRE;
+        s->prop_l.offset_x = -2950 - ((i * 53) & 511);
+        s->prop_l.scale = 32;
       }
       if ((i % 6) == 3) {
-        s->prop_r.spr_id = SPR_PINE;
-        s->prop_r.offset_x = 2750 + ((i * 61) & 511);
-        s->prop_r.scale = 22;
+        s->prop_r.spr_id = SPR_CANYON_SPIRE;
+        s->prop_r.offset_x = 2950 + ((i * 29) & 511);
+        s->prop_r.scale = 30;
       }
-      if ((i % 16) == 8) {
+      if ((i % 9) == 2) {
+        s->prop_l.spr_id = SPR_BOULDER;
+        s->prop_l.offset_x = -2650;
+        s->prop_l.scale = 26;
+      }
+      if ((i % 44) == 22) {
+        s->prop_r.spr_id = SPR_BILLBOARD_2;
+        s->prop_r.offset_x = 2950;
+        s->prop_r.scale = 28;
+      }
+    } else if (biome == BIOME_ALPINE) {
+      if ((i % 4) == 0) {
+        s->prop_l.spr_id = SPR_PINE;
+        s->prop_l.offset_x = -2650 - ((i * 41) & 383);
+        s->prop_l.scale = 28;
+      }
+      if ((i % 4) == 2) {
+        s->prop_r.spr_id = SPR_PINE;
+        s->prop_r.offset_x = 2650 + ((i * 61) & 383);
+        s->prop_r.scale = 28;
+      }
+      if ((i % 14) == 7) {
         s->prop_l.spr_id = SPR_STREETLAMP;
-        s->prop_l.offset_x = -2550;
-        s->prop_l.scale = 21;
+        s->prop_l.offset_x = -2450;
+        s->prop_l.scale = 28;
         s->light = 1;
       }
     } else if (biome == BIOME_VOLCANIC) {
-      if ((i % 8) == 0) {
+      if ((i % 6) == 0) {
         s->prop_l.spr_id = SPR_CANYON_SPIRE;
-        s->prop_l.offset_x = -3000;
-        s->prop_l.scale = 26;
+        s->prop_l.offset_x = -2900;
+        s->prop_l.scale = 30;
       }
-      if ((i % 10) == 4) {
+      if ((i % 8) == 4) {
         s->prop_l.spr_id = SPR_BOULDER;
-        s->prop_l.offset_x = -2650;
-        s->prop_l.scale = 18;
+        s->prop_l.offset_x = -2600;
+        s->prop_l.scale = 24;
       }
-      if ((i % 12) == 6) {
+      if ((i % 10) == 5) {
         s->prop_r.spr_id = SPR_STREETLAMP;
-        s->prop_r.offset_x = 2550;
-        s->prop_r.scale = 20;
+        s->prop_r.offset_x = 2450;
+        s->prop_r.scale = 28;
         s->light = 1;
       }
     } else { /* BIOME_STARLIGHT */
-      if ((i % 7) == 0) {
+      if ((i % 6) == 0) {
         s->prop_l.spr_id = SPR_STAR_PYLON;
-        s->prop_l.offset_x = -2600;
-        s->prop_l.scale = 24;
+        s->prop_l.offset_x = -2950;
+        s->prop_l.scale = 26;
         s->prop_r.spr_id = SPR_STAR_PYLON;
-        s->prop_r.offset_x = 2600;
-        s->prop_r.scale = 24;
+        s->prop_r.offset_x = 2950;
+        s->prop_r.scale = 26;
         s->light = 1;
       }
     }
@@ -498,8 +494,8 @@ void track_generate(int biome, int mode) {
   } else if (biome == BIOME_CANYON) {
     /* Dramatic desert rollercoaster hills, blind crests & wide drift hairpins */
     add_section(&c, 10, 42, 10,   0,  1200, 0);
-    add_section(&c, 22, 46, 22,  52,  3200, 0);
-    add_section(&c, 20, 38, 20, -30, -3400, 0);
+    add_section(&c, 22, 46, 22,  52,  2100, 0);
+    add_section(&c, 20, 38, 20, -30, -2100, 0);
     add_section(&c, 22, 50, 22, -62,  2600, 0);
     add_section(&c, 18, 44, 18,  44, -2800, 0);
     add_section(&c, 16, 54, 16,  20,  1600, SEG_F_TUNNEL);

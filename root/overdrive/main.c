@@ -124,9 +124,11 @@ static void handle_key_press(int code) {
   } else if (g_state == STATE_GARAGE) {
     if (code == KEY_LEFT || code == 'a' || code == 'A') {
       g_garage_car = (g_garage_car + 2) % 3;
+      g_scene.garage_angle = 320;
       audio_play_sfx(SFX_MENU_MOVE);
     } else if (code == KEY_RIGHT || code == 'd' || code == 'D') {
       g_garage_car = (g_garage_car + 1) % 3;
+      g_scene.garage_angle = 320;
       audio_play_sfx(SFX_MENU_MOVE);
     } else if ((code == KEY_UP || code == 'w' || code == 'W') && g_mode != MODE_TOUR) {
       g_track_sel = (g_track_sel + NUM_BIOMES - 1) % NUM_BIOMES;
@@ -304,7 +306,7 @@ static int run_selftest(void) {
 
   /* 4. Render Spinning 3D Garage frame */
   g_scene.garage_car = CAR_CLASS_F1;
-  g_scene.garage_angle = 128;
+  g_scene.garage_angle = 360;
   parallel_render_frame(&g_scene, 1);
 
   /* 5. Verify persistent records save/load */
@@ -449,7 +451,7 @@ int main(int argc, char** argv) {
         autopilot_compute(&a, &br, &st, &dr, &ni);
         race_tick(a, br, st, dr, ni);
       } else if (g_state == STATE_GARAGE) {
-        g_scene.garage_angle = (g_scene.garage_angle + 6) & TRIG_MASK;
+        g_scene.garage_angle = (g_scene.garage_angle + 2) & TRIG_MASK;
         g_scene.frame++;
       } else if (g_state == STATE_RACE || g_state == STATE_COUNTDOWN) {
         int a = 0, br = 0, st = 0, dr = 0, ni = 0;

@@ -65,7 +65,7 @@ def build_palette():
         ((6, 36, 58),    (16, 196, 245),  (180, 252, 255)),  # 3: Electric Cyan
         ((8, 20, 62),    (24, 108, 224),  (140, 212, 255)),  # 4: Cobalt / Ocean
         ((40, 8, 58),    (218, 32, 202),  (255, 160, 248)),  # 5: Neon Magenta
-        ((48, 6, 12),    (226, 24, 38),   (255, 152, 146)),  # 6: Racing Crimson
+        ((52, 6, 12),    (218, 20, 26),   (255, 84, 42)),    # 6: Racing Crimson
         ((58, 18, 4),    (246, 112, 18),  (255, 212, 124)),  # 7: Sunset Orange
         ((64, 44, 6),    (248, 204, 24),  (255, 250, 176)),  # 8: Solar Gold
         ((64, 38, 20),   (212, 148, 86),  (252, 226, 172)),  # 9: Sand / Canyon
@@ -115,7 +115,7 @@ def build_shade_tables(pal):
             row = []
             for ci, (r, g, b) in enumerate(pal):
                 if lv <= 9:
-                    f = (lv / 9.0) ** 1.55 * 0.72
+                    f = (lv / 9.0) ** 1.35 * 0.88
                     nr = lerp(r, fog[0], f)
                     ng = lerp(g, fog[1], f)
                     nb = lerp(b, fog[2], f)
@@ -150,14 +150,11 @@ MAT_DIFFUSER = 9
 
 def make_car_mesh(style='gtr'):
     """
-    Build an unmistakable, iconic low-poly 3D arcade supercar mesh in local coords:
-      X: -1024..+1024 (right positive)
-      Y: 0..+880      (up positive, 0 = tire contact plane)
-      Z: -1560..+1560 (forward positive; camera looks toward +Z from behind -Z)
-    Winding convention:
-      (vb - va) x (vc - va) aligns with outward normal.
-      In screen space (+X right, +Y down) looking toward +Z, front-facing faces
-      have strictly POSITIVE screen-space cross product (cross > 0)!
+    Build a watertight, non-overlapping, sculpted 3D arcade supercar / F1 mesh:
+      X: -1060..+1060 (right positive)
+      Y: 0..+800      (up positive, 0 = tire contact plane)
+      Z: -1560..+1660 (forward positive; camera looks toward +Z from behind -Z)
+    Each triangle is (a, b, c, nx, ny, nz, mat, sort_bias).
     """
     verts = []
     tris = []
@@ -167,7 +164,7 @@ def make_car_mesh(style='gtr'):
         verts.append((int(round(x)), int(round(y)), int(round(z))))
         return idx
 
-    def add_tri(a, b, c, mat, force_normal=None):
+    def add_tri(a, b, c, mat, force_normal=None, bias=0):
         va, vb, vc = verts[a], verts[b], verts[c]
         ux, uy, uz = vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]
         wx, wy, wz = vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]
@@ -183,231 +180,427 @@ def make_car_mesh(style='gtr'):
             if dot < 0:
                 b, c = c, b
                 nx, ny, nz = -nx, -ny, -nz
-        tris.append((a, b, c, int(round(nx * 256)), int(round(ny * 256)), int(round(nz * 256)), mat))
+        tris.append((a, b, c, int(round(nx * 256)), int(round(ny * 256)), int(round(nz * 256)), mat, int(bias)))
 
-    def add_quad(a, b, c, d, mat, outward):
-        add_tri(a, b, c, mat, outward)
-        add_tri(a, c, d, mat, outward)
+    def add_quad(a, b, c, d, mat, outward, bias=0):
+        add_tri(a, b, c, mat, outward, bias)
+        add_tri(a, c, d, mat, outward, bias)
 
-    def add_wheel(x0, x1, y0, y1, z0, z1, is_left):
-        """Compact dark tire with visible rear tread and outer metallic rim!"""
-        v000 = add_v(x0, y0, z0)
-        v100 = add_v(x1, y0, z0)
-        v110 = add_v(x1, y1, z0)
-        v010 = add_v(x0, y1, z0)
-        v001 = add_v(x0, y0, z1)
-        v101 = add_v(x1, y0, z1)
-        v111 = add_v(x1, y1, z1)
-        v011 = add_v(x0, y1, z1)
-        # Back (-Z) and Front (+Z) tire tread
-        add_quad(v000, v100, v110, v010, MAT_WHEEL, (0, 0, -1))
-        add_quad(v001, v011, v111, v101, MAT_WHEEL, (0, 0, 1))
-        # Outer sidewall + inner alloy hub cap
-        if is_left:
-            add_quad(v000, v010, v011, v001, MAT_WHEEL, (-1, 0, 0))
-            ym = (y0 + y1) * 0.5
-            zm = (z0 + z1) * 0.5
-            yr = (y1 - y0) * 0.28
-            zr = (z1 - z0) * 0.28
-            r0 = add_v(x0 - 14, ym - yr, zm - zr)
-            r1 = add_v(x0 - 14, ym + yr, zm - zr)
-            r2 = add_v(x0 - 14, ym + yr, zm + zr)
-            r3 = add_v(x0 - 14, ym - yr, zm + zr)
-            add_quad(r0, r1, r2, r3, MAT_STRIPE, (-1, 0, 0))
-        else:
-            add_quad(v100, v101, v111, v110, MAT_WHEEL, (1, 0, 0))
-            ym = (y0 + y1) * 0.5
-            zm = (z0 + z1) * 0.5
-            yr = (y1 - y0) * 0.28
-            zr = (z1 - z0) * 0.28
-            r0 = add_v(x1 + 14, ym - yr, zm - zr)
-            r1 = add_v(x1 + 14, ym - yr, zm + zr)
-            r2 = add_v(x1 + 14, ym + yr, zm + zr)
-            r3 = add_v(x1 + 14, ym + yr, zm - zr)
-            add_quad(r0, r1, r2, r3, MAT_STRIPE, (1, 0, 0))
+    def add_wheel(x0, x1, y0, y1, z0, z1, is_left, open_top=False):
+        """Chamfered 6-sided round-reading slick tire with subtle hexagonal metallic alloy rim."""
+        ym = (y0 + y1) * 0.5
+        zm = (z0 + z1) * 0.5
+        yr = (y1 - y0) * 0.5
+        zr = (z1 - z0) * 0.5
+        # 6-point chamfered octagon-like profile in (y, z)
+        cz = zr * 0.56
+        cy = yr * 0.42
+        pts_yz = [
+            (y0,      zm - cz),  # 0: bottom-rear
+            (y0,      zm + cz),  # 1: bottom-front
+            (ym - cy, z1),       # 2: lower-front
+            (ym + cy, z1),       # 3: upper-front
+            (y1,      zm + cz),  # 4: top-front
+            (y1,      zm - cz),  # 5: top-rear
+            (ym + cy, z0),       # 6: upper-rear
+            (ym - cy, z0),       # 7: lower-rear
+        ]
+        # Compact 6-sided silhouette (skip lower-front/lower-rear split to stay super lean!)
+        p6 = [
+            (y0,      zm - cz),  # 0: bottom-rear
+            (y0,      zm + cz),  # 1: bottom-front
+            (ym,      z1),       # 2: mid-front
+            (y1,      zm + cz),  # 3: top-front
+            (y1,      zm - cz),  # 4: top-rear
+            (ym,      z0),       # 5: mid-rear
+        ]
+        vi = [add_v(x0, py, pz) for (py, pz) in p6]
+        vo = [add_v(x1, py, pz) for (py, pz) in p6]
 
+        # Tread bands around circumference (rear, top-rear, top, top-front, front)
+        # Normal points outward from wheel center
+        add_quad(vi[0], vo[0], vo[5], vi[5], MAT_WHEEL, (0, -0.35, -0.93))
+        add_quad(vi[5], vo[5], vo[4], vi[4], MAT_WHEEL, (0,  0.45, -0.89))
+        if open_top:
+            add_quad(vi[4], vo[4], vo[3], vi[3], MAT_WHEEL, (0, 1.0, 0))
+        add_quad(vi[3], vo[3], vo[2], vi[2], MAT_WHEEL, (0,  0.45,  0.89))
+        add_quad(vi[2], vo[2], vo[1], vi[1], MAT_WHEEL, (0, -0.35,  0.93))
+
+        # Outer sidewall (chamfered 6-gon = 4 tris) + clean hexagonal metallic alloy rim (4 tris)
+        ox = x0 if is_left else x1
+        sgn = -1.0 if is_left else 1.0
+        sv = vi if is_left else vo
+        add_tri(sv[0], sv[1], sv[2], MAT_WHEEL, (sgn, 0.15, 0))
+        add_tri(sv[0], sv[2], sv[3], MAT_WHEEL, (sgn, 0.15, 0))
+        add_tri(sv[0], sv[3], sv[4], MAT_WHEEL, (sgn, 0.15, 0))
+        add_tri(sv[0], sv[4], sv[5], MAT_WHEEL, (sgn, 0.15, 0))
+
+        # Inner sidewall for exposed F1 wheels so wheels look solid from every garage angle!
+        if open_top:
+            iv = vo if is_left else vi
+            add_tri(iv[0], iv[2], iv[1], MAT_WHEEL, (-sgn, 0.1, 0))
+            add_tri(iv[0], iv[3], iv[2], MAT_WHEEL, (-sgn, 0.1, 0))
+            add_tri(iv[0], iv[4], iv[3], MAT_WHEEL, (-sgn, 0.1, 0))
+            add_tri(iv[0], iv[5], iv[4], MAT_WHEEL, (-sgn, 0.1, 0))
+
+        # Small round-reading hexagonal silver alloy rim centered on outer face
+        hx = ox + sgn * 10
+        ry = yr * 0.44
+        rz = zr * 0.44
+        h = [
+            add_v(hx, ym - ry * 0.85, zm - rz * 0.45),
+            add_v(hx, ym - ry * 0.85, zm + rz * 0.45),
+            add_v(hx, ym,             zm + rz * 0.92),
+            add_v(hx, ym + ry * 0.85, zm + rz * 0.45),
+            add_v(hx, ym + ry * 0.85, zm - rz * 0.45),
+            add_v(hx, ym,             zm - rz * 0.92),
+        ]
+        add_tri(h[0], h[1], h[2], MAT_HEADLIGHT, (sgn, 0.15, 0), bias=-320)
+        add_tri(h[0], h[2], h[3], MAT_HEADLIGHT, (sgn, 0.15, 0), bias=-320)
+        add_tri(h[0], h[3], h[4], MAT_HEADLIGHT, (sgn, 0.15, 0), bias=-320)
+        add_tri(h[0], h[4], h[5], MAT_HEADLIGHT, (sgn, 0.15, 0), bias=-320)
+
+    # =========================================================================
+    # STYLE 'f1': TRUE OPEN-WHEEL FORMULA 1 RACER (real gaps between wheels & body!)
+    # =========================================================================
+    if style == 'f1':
+        # --- 1. Long Slender Tapered F1 Monocoque & Nose Cone (z = +260..+1640) ---
+        # Narrow all the way from cockpit to tip -> huge visible open gap beside front wheels!
+        n_bl = add_v(-240,  90,  240); n_br = add_v( 240,  90,  240)
+        n_tl = add_v(-220, 320,  240); n_tr = add_v( 220, 320,  240)
+        m_bl = add_v(-175,  95,  960); m_br = add_v( 175,  95,  960)
+        m_tl = add_v(-155, 255,  960); m_tr = add_v( 155, 255,  960)
+        t_bl = add_v(-115,  90, 1630); t_br = add_v( 115,  90, 1630)
+        t_tl = add_v(-100, 185, 1615); t_tr = add_v( 100, 185, 1615)
+
+        add_quad(n_tl, n_tr, m_tr, m_tl, MAT_BODY, (0, 0.96, 0.25))     # Upper monocoque
+        add_quad(m_tl, m_tr, t_tr, t_tl, MAT_BODY, (0, 0.95, 0.30))     # Tapered nose top
+        add_quad(n_bl, n_tl, m_tl, m_bl, MAT_BODY, (-0.97, 0.12, 0.15)) # Left nose rear
+        add_quad(m_bl, m_tl, t_tl, t_bl, MAT_BODY, (-0.97, 0.12, 0.15)) # Left nose tip
+        add_quad(n_br, m_br, m_tr, n_tr, MAT_BODY, ( 0.97, 0.12, 0.15)) # Right nose rear
+        add_quad(m_br, t_br, t_tr, m_tr, MAT_BODY, ( 0.97, 0.12, 0.15)) # Right nose tip
+        add_quad(t_bl, t_tl, t_tr, t_br, MAT_BODY_DARK, (0, 0.1, 1.0))  # Nose cone tip
+
+        # Crisp center F1 nose stripe
+        ns0 = add_v(-44, 195, 1560); ns1 = add_v( 44, 195, 1560)
+        ns2 = add_v( 70, 328,  280); ns3 = add_v(-70, 328,  280)
+        add_quad(ns0, ns3, ns2, ns1, MAT_STRIPE, (0, 0.97, 0.22), bias=-550)
+
+        # --- 2. Iconic Wide Low-Slung F1 Front Aero Wing (spans full wheel-to-wheel width!) ---
+        fw_fl = add_v(-960,  58, 1680); fw_fr = add_v( 960,  58, 1680)
+        fw_ft = add_v(-960,  96, 1665); fw_frt = add_v( 960,  96, 1665)
+        fw_rl = add_v(-940, 128, 1340); fw_rr = add_v( 940, 128, 1340)
+        fw_rb = add_v(-940,  72, 1340); fw_rrb = add_v( 940,  72, 1340)
+        add_quad(fw_ft, fw_rl, fw_rr, fw_frt, MAT_WING, (0, 0.95, 0.30), bias=-420)   # Wide red mainplane top
+        add_quad(fw_fl, fw_ft, fw_frt, fw_fr, MAT_BODY_DARK, (0, 0.1, 1.0), bias=-450)# Crisp leading edge
+        add_quad(fw_rb, fw_rrb, fw_rr, fw_rl, MAT_BODY_DARK, (0, 0.1, -1.0))          # Trailing edge
+
+        # Sleek compact red F1 Front Wing Endplates (low aero profile, NOT giant yellow boxes!)
+        for sgn in (-1, 1):
+            ex = sgn * 965
+            fe0 = add_v(ex,  52, 1685)
+            fe1 = add_v(ex, 148, 1650)
+            fe2 = add_v(ex, 162, 1330)
+            fe3 = add_v(ex,  58, 1335)
+            add_quad(fe0, fe1, fe2, fe3, MAT_WING, (sgn, 0, 0), bias=-500)
+            add_quad(fe0, fe3, fe2, fe1, MAT_BODY_DARK, (-sgn, 0, 0), bias=-460)
+
+        # --- 3. Compact Sculpted Mid-Body F1 Sidepods (z = -840..+240 -> REAL GAP to front & rear wheels!) ---
+        s_rbl = add_v(-640,  68, -840); s_rbr = add_v( 640,  68, -840)
+        s_rtl = add_v(-600, 325, -820); s_rtr = add_v( 600, 325, -820)
+        s_fbl = add_v(-760,  68,  240); s_fbr = add_v( 760,  68,  240)
+        s_ftl = add_v(-715, 335,  210); s_ftr = add_v( 715, 335,  210)
+
+        # Sidepod outer walls, dark front radiator intakes, and coke-bottle rear taper into gearbox!
+        add_quad(s_rbl, s_rtl, s_ftl, s_fbl, MAT_BODY, (-0.98, 0.15, 0))   # Left sidepod outer
+        add_quad(s_rbr, s_fbr, s_ftr, s_rtr, MAT_BODY, ( 0.98, 0.15, 0))   # Right sidepod outer
+        add_quad(s_fbl, s_ftl, n_tl, n_bl, MAT_DIFFUSER, (0, 0, 1))        # Left dark radiator mouth
+        add_quad(n_br, n_tr, s_ftr, s_fbr, MAT_DIFFUSER, (0, 0, 1))        # Right dark radiator mouth
+
+        # Narrow central rear gearbox/engine tail (z = -1390..-840) cleanly between fat rear slicks!
+        g_bl = add_v(-420,  62, -1390); g_br = add_v( 420,  62, -1390)
+        g_tl = add_v(-380, 325, -1360); g_tr = add_v( 380, 325, -1360)
+        add_quad(g_bl, g_br, g_tr, g_tl, MAT_BODY_DARK, (0, 0, -1))        # Narrow rear tail fascia
+        add_quad(g_bl, g_tl, s_rtl, s_rbl, MAT_BODY_DARK, (-0.92, 0.1, -0.35)) # Left coke-bottle taper
+        add_quad(g_br, s_rbr, s_rtr, g_tr, MAT_BODY_DARK, ( 0.92, 0.1, -0.35)) # Right coke-bottle taper
+
+        # Non-overlapping sidepod & rear engine top decks flanking central cockpit/airbox
+        a_bl = add_v(-175, 330, -840); a_br = add_v( 175, 330, -840)
+        a_fl = add_v(-215, 330,  220); a_fr = add_v( 215, 330,  220)
+        add_quad(s_rtl, a_bl, a_fl, s_ftl, MAT_BODY, (0, 1, 0))            # Left sidepod top
+        add_quad(a_br, s_rtr, s_ftr, a_fr, MAT_BODY, (0, 1, 0))            # Right sidepod top
+        add_quad(g_tl, g_tr, s_rtr, s_rtl, MAT_BODY, (0, 1, 0))            # Rear tail top deck
+
+        # --- 4. Open-Cockpit Dark Visor + Compact Sculpted F1 Airbox / Engine Spine ---
+        ah_tl = add_v(-135, 555, -220); ah_tr = add_v( 135, 555, -220)
+        ah_rl = add_v(-105, 455, -840); ah_rr = add_v( 105, 455, -840)
+        ck_fl = add_v(-190, 415,  210); ck_fr = add_v( 190, 415,  210)
+
+        add_quad(ah_rl, ah_rr, ah_tr, ah_tl, MAT_BODY, (0, 0.95, -0.25), bias=-220)    # Compact airbox top
+        add_quad(a_bl, a_br, ah_rr, ah_rl, MAT_BODY_DARK, (0, 0.35, -0.94), bias=-220) # Airbox rear
+        add_quad(a_bl, ah_rl, ah_tl, a_fl, MAT_BODY, (-0.95, 0.25, 0), bias=-220)      # Airbox left
+        add_quad(a_br, a_fr, ah_tr, ah_rr, MAT_BODY, ( 0.95, 0.25, 0), bias=-220)      # Airbox right
+        # Glossy dark cockpit halo / visor
+        add_quad(ck_fl, ck_fr, ah_tr, ah_tl, MAT_CANOPY, (0, 0.65, 0.76), bias=-260)
+        add_quad(a_fl, ah_tl, ck_fl, n_tl, MAT_CANOPY, (-0.85, 0.4, 0.3), bias=-260)
+        add_quad(a_fr, n_tr, ck_fr, ah_tr, MAT_CANOPY, ( 0.85, 0.4, 0.3), bias=-260)
+
+        # --- 5. Low Carbon F1 Rear Diffuser, Twin Rear Brake LEDs & Exhausts ---
+        dl0 = add_v(-400,  55, -1412); dr0 = add_v( 400,  55, -1412)
+        dr1 = add_v( 375, 190, -1404); dl1 = add_v(-375, 190, -1404)
+        add_quad(dl0, dr0, dr1, dl1, MAT_DIFFUSER, (0, 0, -1), bias=-1100)
+
+        tl_l0 = add_v(-350, 225, -1425); tl_l1 = add_v(-115, 225, -1425)
+        tl_l2 = add_v(-110, 295, -1415); tl_l3 = add_v(-340, 295, -1415)
+        add_quad(tl_l0, tl_l1, tl_l2, tl_l3, MAT_TAILLIGHT, (0, 0, -1), bias=-1250)
+        tl_r0 = add_v( 115, 225, -1425); tl_r1 = add_v( 350, 225, -1425)
+        tl_r2 = add_v( 340, 295, -1415); tl_r3 = add_v( 110, 295, -1415)
+        add_quad(tl_r0, tl_r1, tl_r2, tl_r3, MAT_TAILLIGHT, (0, 0, -1), bias=-1250)
+
+        ex_l0 = add_v(-240, 92, -1432); ex_l1 = add_v(-125, 92, -1432)
+        ex_l2 = add_v(-125, 155, -1426); ex_l3 = add_v(-240, 155, -1426)
+        add_quad(ex_l0, ex_l1, ex_l2, ex_l3, MAT_EXHAUST, (0, 0, -1), bias=-1300)
+        ex_r0 = add_v( 125, 92, -1432); ex_r1 = add_v( 240, 92, -1432)
+        ex_r2 = add_v( 240, 155, -1426); ex_r3 = add_v( 125, 155, -1426)
+        add_quad(ex_r0, ex_r1, ex_r2, ex_r3, MAT_EXHAUST, (0, 0, -1), bias=-1300)
+
+        # --- 6. High-Set F1 Rear Wing + Tall Red/Carbon Endplates + Twin Carbon Pylons ---
+        wing_w, wing_h, wing_z = 740, 610, -1380
+        wl0 = add_v(-wing_w, wing_h, wing_z - 90); wr0 = add_v( wing_w, wing_h, wing_z - 90)
+        wr1 = add_v( wing_w, wing_h - 18, wing_z + 135); wl1 = add_v(-wing_w, wing_h - 18, wing_z + 135)
+        add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 0.98, -0.18), bias=-700)
+        wl_b = add_v(-wing_w, wing_h - 50, wing_z - 100); wr_b = add_v( wing_w, wing_h - 50, wing_z - 100)
+        add_quad(wl_b, wr_b, wr0, wl0, MAT_WING, (0, 0, -1), bias=-700)
+
+        for sgn in (-1, 1):
+            ex = sgn * (wing_w + 10)
+            ep0 = add_v(ex, wing_h - 115, wing_z - 115)
+            ep1 = add_v(ex, wing_h + 18,  wing_z - 100)
+            ep2 = add_v(ex, wing_h + 8,   wing_z + 150)
+            ep3 = add_v(ex, wing_h - 95,  wing_z + 135)
+            add_quad(ep0, ep1, ep2, ep3, MAT_WING, (sgn, 0, 0), bias=-720)
+            add_quad(ep0, ep3, ep2, ep1, MAT_BODY_DARK, (-sgn, 0, 0), bias=-680)
+
+        for sx in (-200, 200):
+            st_b0 = add_v(sx - 30, 320, wing_z - 40); st_b1 = add_v(sx + 30, 320, wing_z - 40)
+            st_t1 = add_v(sx + 26, wing_h - 28, wing_z - 60); st_t0 = add_v(sx - 26, wing_h - 28, wing_z - 60)
+            add_quad(st_b0, st_b1, st_t1, st_t0, MAT_DIFFUSER, (0, 0, -1), bias=0)
+            st_f0 = add_v(sx, 320, wing_z + 85); st_ft = add_v(sx, wing_h - 28, wing_z + 75)
+            add_quad(st_b0, st_t0, st_ft, st_f0, MAT_DIFFUSER, (-1, 0, 0), bias=0)
+            add_quad(st_b1, st_f0, st_ft, st_t1, MAT_DIFFUSER, ( 1, 0, 0), bias=0)
+
+        # --- 7. Dark Carbon Front & Rear Suspension Wishbone Arms! ---
+        for sgn in (-1, 1):
+            w_in0 = add_v(sgn * 165, 165,  880); w_in1 = add_v(sgn * 165, 165, 1080)
+            w_ou0 = add_v(sgn * 665, 165,  900); w_ou1 = add_v(sgn * 665, 165, 1060)
+            add_quad(w_in0, w_ou0, w_ou1, w_in1, MAT_DIFFUSER, (0, 1, 0))
+            r_in0 = add_v(sgn * 380, 175, -1220); r_in1 = add_v(sgn * 380, 175, -1000)
+            r_ou0 = add_v(sgn * 700, 175, -1200); r_ou1 = add_v(sgn * 700, 175, -1020)
+            add_quad(r_in0, r_ou0, r_ou1, r_in1, MAT_DIFFUSER, (0, 1, 0))
+
+        # --- 8. True Exposed Open-Wheel F1 Slick Tires (BIG visible gaps to nose & sidepods!) ---
+        add_wheel(-1060, -695, 0, 355, -1420, -860, True,  open_top=True)
+        add_wheel(  695, 1060, 0, 355, -1420, -860, False, open_top=True)
+        add_wheel(-1015, -665, 0, 320,   760, 1270, True,  open_top=True)
+        add_wheel(  665, 1015, 0, 320,   760, 1270, False, open_top=True)
+
+        assert len(verts) <= 224, f"Too many verts for f1: {len(verts)}"
+        assert len(tris) <= 224, f"Too many tris for f1: {len(tris)}"
+        return verts, tris
+
+    # =========================================================================
+    # STYLES 'gtr', 'kitsune', 'rival': WATERTIGHT LOW-SLUNG SUPERCAR HULL!
+    # =========================================================================
     if style == 'gtr':
-        w_rear, w_mid, w_front = 960, 910, 820
-        h_belt_r, h_belt_f = 510, 350
-        h_roof, w_roof_r, w_roof_f = 840, 560, 510
-        wing_h, wing_w, wing_z = 695, 960, -1420
-    elif style == 'f1':
-        w_rear, w_mid, w_front = 980, 860, 560
-        h_belt_r, h_belt_f = 460, 270
-        h_roof, w_roof_r, w_roof_f = 760, 410, 360
-        wing_h, wing_w, wing_z = 720, 980, -1460
+        w_rear, w_mid, w_front = 980, 920, 810
+        h_belt_r, h_belt_f = 505, 345
+        h_roof, w_roof_r, w_roof_f = 795, 480, 430
+        wing_h, wing_w, wing_z = 645, 810, -1380
     elif style == 'kitsune':
-        w_rear, w_mid, w_front = 1000, 940, 860
-        h_belt_r, h_belt_f = 520, 365
-        h_roof, w_roof_r, w_roof_f = 825, 600, 550
-        wing_h, wing_w, wing_z = 665, 1020, -1430
+        w_rear, w_mid, w_front = 1010, 950, 840
+        h_belt_r, h_belt_f = 515, 355
+        h_roof, w_roof_r, w_roof_f = 785, 510, 460
+        wing_h, wing_w, wing_z = 635, 835, -1390
     else:  # rival coupe
-        w_rear, w_mid, w_front = 920, 870, 780
-        h_belt_r, h_belt_f = 490, 345
-        h_roof, w_roof_r, w_roof_f = 805, 530, 480
-        wing_h, wing_w, wing_z = 660, 910, -1390
+        w_rear, w_mid, w_front = 940, 880, 780
+        h_belt_r, h_belt_f = 490, 340
+        h_roof, w_roof_r, w_roof_f = 770, 465, 420
+        wing_h, wing_w, wing_z = 630, 770, -1360
 
-    # --- 1. Sculpted Main Chassis Hull ---
-    y_bot = 195
+    # --- 1. Low-Slung Solid Main Chassis Hull (y_bot=60 -> ZERO gap / ZERO palm show-through!) ---
+    y_bot = 60
     rlb = add_v(-w_rear, y_bot, -1450)
     rrb = add_v( w_rear, y_bot, -1450)
-    rlt = add_v(-w_rear * 0.94, h_belt_r, -1400)
-    rrt = add_v( w_rear * 0.94, h_belt_r, -1400)
+    rlt = add_v(-w_rear * 0.94, h_belt_r, -1390)
+    rrt = add_v( w_rear * 0.94, h_belt_r, -1390)
 
-    mlb = add_v(-w_mid, 145, 420)
-    mrb = add_v( w_mid, 145, 420)
-    mlt = add_v(-w_mid * 0.92, h_belt_r - 55, 450)
-    mrt = add_v( w_mid * 0.92, h_belt_r - 55, 450)
+    mlb = add_v(-w_mid, 60, 420)
+    mrb = add_v( w_mid, 60, 420)
+    mlt = add_v(-w_mid * 0.92, h_belt_r - 45, 460)
+    mrt = add_v( w_mid * 0.92, h_belt_r - 45, 460)
 
-    flb = add_v(-w_front, 130, 1470)
-    frb = add_v( w_front, 130, 1470)
-    flt = add_v(-w_front * 0.88, h_belt_f, 1410)
-    frt = add_v( w_front * 0.88, h_belt_f, 1410)
+    flb = add_v(-w_front, 65, 1480)
+    frb = add_v( w_front, 65, 1480)
+    flt = add_v(-w_front * 0.86, h_belt_f, 1410)
+    frt = add_v( w_front * 0.86, h_belt_f, 1410)
 
-    # Rear fascia (bumper/tail body panel)
+    # Rear fascia (solid low-slung painted bumper all the way down to y=60!)
     add_quad(rlb, rrb, rrt, rlt, MAT_BODY_DARK, (0, 0, -1))
 
-    # Rear lower carbon diffuser inset (cleanly between the two rear tires)
-    dl0 = add_v(-610, 135, -1488)
-    dr0 = add_v( 610, 135, -1488)
-    dr1 = add_v( 570, 275, -1482)
-    dl1 = add_v(-570, 275, -1482)
-    add_quad(dl0, dr0, dr1, dl1, MAT_DIFFUSER, (0, 0, -1))
+    # Rear lower carbon diffuser inset (cleanly between rear tires, strong negative bias -> zero diagonal chop!)
+    dl0 = add_v(-590,  55, -1482)
+    dr0 = add_v( 590,  55, -1482)
+    dr1 = add_v( 555, 225, -1474)
+    dl1 = add_v(-555, 225, -1474)
+    add_quad(dl0, dr0, dr1, dl1, MAT_DIFFUSER, (0, 0, -1), bias=-1100)
 
-    # Dark full-width taillight housing bar (creates razor-sharp contrast!)
-    tb0 = add_v(-860, 320, -1478)
-    tb1 = add_v( 860, 320, -1478)
-    tb2 = add_v( 840, 442, -1462)
-    tb3 = add_v(-840, 442, -1462)
-    add_quad(tb0, tb1, tb2, tb3, MAT_DIFFUSER, (0, 0, -1))
+    # Blazing Twin LED Taillight Pods directly inset on clean painted rear fascia!
+    tl_l0 = add_v(-845, 325, -1500)
+    tl_l1 = add_v(-325, 325, -1500)
+    tl_l2 = add_v(-310, 418, -1486)
+    tl_l3 = add_v(-830, 418, -1486)
+    add_quad(tl_l0, tl_l1, tl_l2, tl_l3, MAT_TAILLIGHT, (0, 0, -1), bias=-1250)
 
-    # Blazing Twin LED Taillight Clusters
-    tl_l0 = add_v(-820, 340, -1512)
-    tl_l1 = add_v(-330, 340, -1512)
-    tl_l2 = add_v(-315, 422, -1498)
-    tl_l3 = add_v(-805, 422, -1498)
-    add_quad(tl_l0, tl_l1, tl_l2, tl_l3, MAT_TAILLIGHT, (0, 0, -1))
-
-    tl_r0 = add_v( 330, 340, -1512)
-    tl_r1 = add_v( 820, 340, -1512)
-    tl_r2 = add_v( 805, 422, -1498)
-    tl_r3 = add_v( 315, 422, -1498)
-    add_quad(tl_r0, tl_r1, tl_r2, tl_r3, MAT_TAILLIGHT, (0, 0, -1))
+    tl_r0 = add_v( 325, 325, -1500)
+    tl_r1 = add_v( 845, 325, -1500)
+    tl_r2 = add_v( 830, 418, -1486)
+    tl_r3 = add_v( 310, 418, -1486)
+    add_quad(tl_r0, tl_r1, tl_r2, tl_r3, MAT_TAILLIGHT, (0, 0, -1), bias=-1250)
 
     # Twin glowing exhaust tips inside diffuser
-    ex_l0 = add_v(-440, 158, -1522)
-    ex_l1 = add_v(-250, 158, -1522)
-    ex_l2 = add_v(-250, 232, -1518)
-    ex_l3 = add_v(-440, 232, -1518)
-    add_quad(ex_l0, ex_l1, ex_l2, ex_l3, MAT_EXHAUST, (0, 0, -1))
+    ex_l0 = add_v(-400,  95, -1512)
+    ex_l1 = add_v(-235,  95, -1512)
+    ex_l2 = add_v(-235, 175, -1506)
+    ex_l3 = add_v(-400, 175, -1506)
+    add_quad(ex_l0, ex_l1, ex_l2, ex_l3, MAT_EXHAUST, (0, 0, -1), bias=-1320)
 
-    ex_r0 = add_v( 250, 158, -1522)
-    ex_r1 = add_v( 440, 158, -1522)
-    ex_r2 = add_v( 440, 232, -1518)
-    ex_r3 = add_v( 250, 232, -1518)
-    add_quad(ex_r0, ex_r1, ex_r2, ex_r3, MAT_EXHAUST, (0, 0, -1))
+    ex_r0 = add_v( 235,  95, -1512)
+    ex_r1 = add_v( 400,  95, -1512)
+    ex_r2 = add_v( 400, 175, -1506)
+    ex_r3 = add_v( 235, 175, -1506)
+    add_quad(ex_r0, ex_r1, ex_r2, ex_r3, MAT_EXHAUST, (0, 0, -1), bias=-1320)
 
-    # Left & Right side body panels
-    add_quad(rlb, rlt, mlt, mlb, MAT_BODY, (-1, 0, 0))
-    add_quad(mlb, mlt, flt, flb, MAT_BODY, (-1, 0, 0))
-    add_quad(rrb, mrb, mrt, rrt, MAT_BODY, (1, 0, 0))
-    add_quad(mrb, frb, frt, mrt, MAT_BODY, (1, 0, 0))
+    # Left & Right sculpted side body panels
+    add_quad(rlb, rlt, mlt, mlb, MAT_BODY, (-0.98, 0.18, 0))
+    add_quad(mlb, mlt, flt, flb, MAT_BODY, (-0.98, 0.18, 0))
+    add_quad(rrb, mrb, mrt, rrt, MAT_BODY, ( 0.98, 0.18, 0))
+    add_quad(mrb, frb, frt, mrt, MAT_BODY, ( 0.98, 0.18, 0))
 
-    # Front nose, dark air intake grille & glowing headlights
+    # Front nose, dark air intake grille & glowing xenon headlights
     add_quad(flb, flt, frt, frb, MAT_BODY_DARK, (0, 0, 1))
     if style != 'rival':
-        fg0 = add_v(-w_front * 0.62, 150, 1500)
-        fg1 = add_v( w_front * 0.62, 150, 1500)
-        fg2 = add_v( w_front * 0.56, 250, 1490)
-        fg3 = add_v(-w_front * 0.56, 250, 1490)
-        add_quad(fg0, fg3, fg2, fg1, MAT_DIFFUSER, (0, 0, 1))
-        hl0 = add_v(-w_front * 0.84, 245, 1492)
-        hl1 = add_v(-w_front * 0.42, 245, 1492)
-        hl2 = add_v(-w_front * 0.40, 325, 1474)
-        hl3 = add_v(-w_front * 0.80, 325, 1474)
-        add_quad(hl0, hl3, hl2, hl1, MAT_HEADLIGHT, (0, 0, 1))
-        hr0 = add_v( w_front * 0.42, 245, 1492)
-        hr1 = add_v( w_front * 0.84, 245, 1492)
-        hr2 = add_v( w_front * 0.80, 325, 1474)
-        hr3 = add_v( w_front * 0.40, 325, 1474)
-        add_quad(hr0, hr3, hr2, hr1, MAT_HEADLIGHT, (0, 0, 1))
+        fg0 = add_v(-w_front * 0.62,  85, 1506)
+        fg1 = add_v( w_front * 0.62,  85, 1506)
+        fg2 = add_v( w_front * 0.56, 200, 1494)
+        fg3 = add_v(-w_front * 0.56, 200, 1494)
+        add_quad(fg0, fg3, fg2, fg1, MAT_DIFFUSER, (0, 0, 1), bias=-1100)
+        hl0 = add_v(-w_front * 0.84, 215, 1498)
+        hl1 = add_v(-w_front * 0.40, 215, 1498)
+        hl2 = add_v(-w_front * 0.38, 290, 1478)
+        hl3 = add_v(-w_front * 0.80, 290, 1478)
+        add_quad(hl0, hl3, hl2, hl1, MAT_HEADLIGHT, (0, 0, 1), bias=-1250)
+        hr0 = add_v( w_front * 0.40, 215, 1498)
+        hr1 = add_v( w_front * 0.84, 215, 1498)
+        hr2 = add_v( w_front * 0.80, 290, 1478)
+        hr3 = add_v( w_front * 0.38, 290, 1478)
+        add_quad(hr0, hr3, hr2, hr1, MAT_HEADLIGHT, (0, 0, 1), bias=-1250)
 
-    # Sloped front hood + rear engine deck
-    add_quad(flt, mlt, mrt, frt, MAT_BODY, (0, 1, 0.25))
-    add_quad(rlt, rrt, mrt, mlt, MAT_BODY, (0, 1, 0))
+    # --- 2. Non-Overlapping Exterior Top Deck + Sleek Cockpit Canopy Greenhouse! ---
+    # Canopy base vertices sit cleanly ON the beltline; ZERO hull triangles pass underneath!
+    c_rl = add_v(-w_roof_r, h_roof, -520)
+    c_rr = add_v( w_roof_r, h_roof, -520)
+    c_fl = add_v(-w_roof_f, h_roof - 25, 210)
+    c_fr = add_v( w_roof_f, h_roof - 25, 210)
+
+    b_rl = add_v(-w_rear * 0.66, h_belt_r - 2, -1080)
+    b_rr = add_v( w_rear * 0.66, h_belt_r - 2, -1080)
+    b_fl = add_v(-w_mid * 0.72, h_belt_r - 45, 490)
+    b_fr = add_v( w_mid * 0.72, h_belt_r - 45, 490)
+
+    # Exterior deck strictly surrounding canopy (ZERO overlap -> ZERO diagonal interleaving!)
+    add_quad(rlt, rrt, b_rr, b_rl, MAT_BODY, (0, 1.0, 0))         # Rear engine deck behind glass
+    add_quad(rlt, b_rl, b_fl, mlt, MAT_BODY, (0, 1.0, 0))         # Left rear/mid shoulder
+    add_quad(rrt, mrt, b_fr, b_rr, MAT_BODY, (0, 1.0, 0))         # Right rear/mid shoulder
+    add_quad(mlt, b_fl, b_fr, mrt, MAT_BODY, (0, 0.98, 0.2))      # Cowl transition strip
+    add_quad(flt, mlt, mrt, frt, MAT_BODY, (0, 0.96, 0.28))       # Sloped front hood
 
     # Crisp center racing stripe on hood
-    sh0 = add_v(-155, h_belt_f + 16, 1360)
-    sh1 = add_v( 155, h_belt_f + 16, 1360)
-    sh2 = add_v( 175, h_belt_r - 36, 480)
-    sh3 = add_v(-175, h_belt_r - 36, 480)
-    add_quad(sh0, sh3, sh2, sh1, MAT_STRIPE, (0, 1, 0.2))
-
-    # --- 2. Sculpted Cockpit Canopy Greenhouse ---
-    c_rl = add_v(-w_roof_r, h_roof, -560)
-    c_rr = add_v( w_roof_r, h_roof, -560)
-    c_fl = add_v(-w_roof_f, h_roof - 25, 220)
-    c_fr = add_v( w_roof_f, h_roof - 25, 220)
-
-    b_rl = add_v(-w_rear * 0.74, h_belt_r + 12, -1160)
-    b_rr = add_v( w_rear * 0.74, h_belt_r + 12, -1160)
-    b_fl = add_v(-w_mid * 0.78, h_belt_r - 38, 600)
-    b_fr = add_v( w_mid * 0.78, h_belt_r - 38, 600)
+    sh0 = add_v(-140, h_belt_f + 14, 1360)
+    sh1 = add_v( 140, h_belt_f + 14, 1360)
+    sh2 = add_v( 160, h_belt_r - 36, 510)
+    sh3 = add_v(-160, h_belt_r - 36, 510)
+    add_quad(sh0, sh3, sh2, sh1, MAT_STRIPE, (0, 0.98, 0.2), bias=-550)
 
     # Painted roof panel + racing stripe on roof
-    add_quad(c_rl, c_rr, c_fr, c_fl, MAT_BODY, (0, 1, 0))
+    add_quad(c_rl, c_rr, c_fr, c_fl, MAT_BODY, (0, 1, 0), bias=-220)
     if style != 'rival':
-        sr0 = add_v(-145, h_roof + 14, -540)
-        sr1 = add_v( 145, h_roof + 14, -540)
-        sr2 = add_v( 145, h_roof - 10, 200)
-        sr3 = add_v(-145, h_roof - 10, 200)
-        add_quad(sr0, sr1, sr2, sr3, MAT_STRIPE, (0, 1, 0))
+        sr0 = add_v(-125, h_roof + 10, -500)
+        sr1 = add_v( 125, h_roof + 10, -500)
+        sr2 = add_v( 125, h_roof - 12, 190)
+        sr3 = add_v(-125, h_roof - 12, 190)
+        add_quad(sr0, sr1, sr2, sr3, MAT_STRIPE, (0, 1, 0), bias=-550)
 
     # Glossy dark rear fastback glass, front windshield & side windows
-    add_quad(b_rl, b_rr, c_rr, c_rl, MAT_CANOPY, (0, 0.55, -0.84))
-    add_quad(c_fl, c_fr, b_fr, b_fl, MAT_CANOPY, (0, 0.55, 0.84))
-    add_quad(b_rl, c_rl, c_fl, b_fl, MAT_CANOPY, (-0.86, 0.45, 0))
-    add_quad(b_rr, b_fr, c_fr, c_rr, MAT_CANOPY, (0.86, 0.45, 0))
+    add_quad(b_rl, b_rr, c_rr, c_rl, MAT_CANOPY, (0, 0.55, -0.84), bias=-220)
+    add_quad(c_fl, c_fr, b_fr, b_fl, MAT_CANOPY, (0, 0.55, 0.84), bias=-220)
+    add_quad(b_rl, c_rl, c_fl, b_fl, MAT_CANOPY, (-0.86, 0.45, 0), bias=-220)
+    add_quad(b_rr, b_fr, c_fr, c_rr, MAT_CANOPY, (0.86, 0.45, 0), bias=-220)
 
-    # --- 3. Sculpted GT Rear Wing Spoiler ---
-    wl0 = add_v(-wing_w, wing_h, wing_z - 110)
-    wr0 = add_v( wing_w, wing_h, wing_z - 110)
-    wr1 = add_v( wing_w, wing_h - 24, wing_z + 150)
-    wl1 = add_v(-wing_w, wing_h - 24, wing_z + 150)
-    add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 1, -0.15))
+    # --- 3. Properly Proportioned 3D GT Rear Wing (clean bias=-720 over bias=0 struts!) ---
+    wl0 = add_v(-wing_w, wing_h, wing_z - 95)
+    wr0 = add_v( wing_w, wing_h, wing_z - 95)
+    wr1 = add_v( wing_w, wing_h - 18, wing_z + 150)
+    wl1 = add_v(-wing_w, wing_h - 18, wing_z + 150)
+    add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 0.98, -0.18), bias=-720)
 
-    wl_b = add_v(-wing_w, wing_h - 58, wing_z - 125)
-    wr_b = add_v( wing_w, wing_h - 58, wing_z - 125)
-    add_quad(wl_b, wr_b, wr0, wl0, MAT_STRIPE, (0, 0, -1))
+    wl_b = add_v(-wing_w, wing_h - 38, wing_z - 106)
+    wr_b = add_v( wing_w, wing_h - 38, wing_z - 106)
+    add_quad(wl_b, wr_b, wr0, wl0, MAT_WING, (0, 0, -1), bias=-720)
 
-    # Twin dark carbon struts anchoring wing cleanly to rear deck
-    for sx in (-460, 460):
-        st0 = add_v(sx - 48, h_belt_r - 12, wing_z - 35)
-        st1 = add_v(sx + 48, h_belt_r - 12, wing_z - 35)
-        st2 = add_v(sx + 42, wing_h - 48, wing_z - 65)
-        st3 = add_v(sx - 42, wing_h - 48, wing_z - 65)
-        add_quad(st0, st1, st2, st3, MAT_DIFFUSER, (0, 0, -1))
-
-    # --- 4. Wide Dark Tires (clearly visible under rear fenders!) ---
+    # Sculpted Vertical Wing Endplates (left & right!)
     if style != 'rival':
-        add_wheel(-w_rear - 40, -w_rear + 275, 0, 290, -1410, -860, True)
-        add_wheel( w_rear - 275,  w_rear + 40, 0, 290, -1410, -860, False)
-        add_wheel(-w_front - 25, -w_front + 215, 0, 265, 620, 1120, True)
-        add_wheel( w_front - 215,  w_front + 25, 0, 265, 620, 1120, False)
-    else:
-        rlw0 = add_v(-w_rear - 35, 0, -1410)
-        rlw1 = add_v(-w_rear + 270, 0, -1410)
-        rlw2 = add_v(-w_rear + 270, 235, -1410)
-        rlw3 = add_v(-w_rear - 35, 235, -1410)
-        add_quad(rlw0, rlw1, rlw2, rlw3, MAT_WHEEL, (0, 0, -1))
-        rrw0 = add_v(w_rear - 270, 0, -1410)
-        rrw1 = add_v(w_rear + 35, 0, -1410)
-        rrw2 = add_v(w_rear + 35, 235, -1410)
-        rrw3 = add_v(w_rear - 270, 235, -1410)
-        add_quad(rrw0, rrw1, rrw2, rrw3, MAT_WHEEL, (0, 0, -1))
+        for sgn in (-1, 1):
+            ex = sgn * (wing_w + 10)
+            ep0 = add_v(ex, wing_h - 72, wing_z - 120)
+            ep1 = add_v(ex, wing_h + 24, wing_z - 105)
+            ep2 = add_v(ex, wing_h + 10, wing_z + 165)
+            ep3 = add_v(ex, wing_h - 56, wing_z + 145)
+            add_quad(ep0, ep1, ep2, ep3, MAT_WING, (sgn, 0, 0), bias=-740)
+            add_quad(ep0, ep3, ep2, ep1, MAT_BODY_DARK, (-sgn, 0, 0), bias=-680)
 
-    assert len(verts) <= 144, f"Too many verts for {style}: {len(verts)}"
-    assert len(tris) <= 128, f"Too many tris for {style}: {len(tris)}"
+    # Twin 3D carbon struts (bias=0 so struts NEVER draw over the wing blade!)
+    for sx in (-380, 380):
+        st_b0 = add_v(sx - 42, h_belt_r - 12, wing_z - 55)
+        st_b1 = add_v(sx + 42, h_belt_r - 12, wing_z - 55)
+        st_t1 = add_v(sx + 36, wing_h - 22,   wing_z - 75)
+        st_t0 = add_v(sx - 36, wing_h - 22,   wing_z - 75)
+        add_quad(st_b0, st_b1, st_t1, st_t0, MAT_DIFFUSER, (0, 0, -1), bias=0)
+        if style != 'rival':
+            st_f0 = add_v(sx, h_belt_r - 12, wing_z + 110)
+            st_ft = add_v(sx, wing_h - 22,   wing_z + 90)
+            add_quad(st_b0, st_t0, st_ft, st_f0, MAT_DIFFUSER, (-1, 0, 0), bias=0)
+            add_quad(st_b1, st_f0, st_ft, st_t1, MAT_DIFFUSER, ( 1, 0, 0), bias=0)
+
+    # --- 4. Chunky Chamfered 3D Supercar Tires with Hexagonal Silver Alloy Rims ---
+    if style != 'rival':
+        add_wheel(-w_rear - 46, -w_rear + 295, 0, 315, -1410, -830, True)
+        add_wheel( w_rear - 295,  w_rear + 46, 0, 315, -1410, -830, False)
+        add_wheel(-w_front - 35, -w_front + 240, 0, 290, 580, 1130, True)
+        add_wheel( w_front - 240,  w_front + 35, 0, 290, 580, 1130, False)
+    else:
+        rlw0 = add_v(-w_rear - 45, 0, -1410)
+        rlw1 = add_v(-w_rear + 300, 0, -1410)
+        rlw2 = add_v(-w_rear + 300, 265, -1410)
+        rlw3 = add_v(-w_rear - 45, 265, -1410)
+        add_quad(rlw0, rlw1, rlw2, rlw3, MAT_WHEEL, (0, 0.25, -0.97))
+        rrw0 = add_v(w_rear - 300, 0, -1410)
+        rrw1 = add_v(w_rear + 45, 0, -1410)
+        rrw2 = add_v(w_rear + 45, 265, -1410)
+        rrw3 = add_v(w_rear - 300, 265, -1410)
+        add_quad(rrw0, rrw1, rrw2, rrw3, MAT_WHEEL, (0, 0.25, -0.97))
+
+    assert len(verts) <= 224, f"Too many verts for {style}: {len(verts)}"
+    assert len(tris) <= 224, f"Too many tris for {style}: {len(tris)}"
     return verts, tris
 
 # ---------------------------------------------------------------------------
@@ -842,11 +1035,14 @@ def build_tile_set():
         for x in range(8):
             if (bolt_bmp[y] >> (7 - x)) & 1:
                 tiles[24][y * 8 + x] = T_TINT
-    # Tile 25: Bold beveled arcade gold-to-flame chrome block for OVERDRIVE banner
-    chrome_cols = [0x0FFF, 0x0BFF, 0x06EF, 0x03CF, 0x029F, 0x026F, 0x033D, 0x0000]
+    # Tile 25: OutRun arcade chrome-to-sunset-gold beveled block with 1px dark outline
+    chrome_cols = [0x0112, 0x0FFF, 0x09FF, 0x04EF, 0x02BF, 0x027F, 0x033D, 0x0000]
     for y in range(8):
         for x in range(8):
-            tiles[25][y * 8 + x] = 0x0000 if (x == 7 or y == 7) else chrome_cols[y]
+            if x == 0 or y == 0 or x == 7 or y == 7:
+                tiles[25][y * 8 + x] = 0x0000
+            else:
+                tiles[25][y * 8 + x] = chrome_cols[y]
     # Tile 26..27: Mirror bezel bars
     for y in range(8):
         for x in range(8):
@@ -854,28 +1050,62 @@ def build_tile_set():
     for y in range(8):
         for x in range(8):
             tiles[27][y * 8 + x] = 0x0DDD if x in (3, 4) else (0x0445 if x in (2, 5) else T_TRANS)
-    # Tile 28: Empty dark recessed gauge bar slot (opaque panel-backed)
+    # Tile 28: Empty dark recessed gauge bar slot (crisp dark outline)
     tiles[28] = [PANEL_BG] * 64
     for y in range(1, 7):
         for x in range(8):
             tiles[28][y * 8 + x] = SLOT_BG
+    # Tile 29: Transparent-backed outlined Music Note icon (floating race HUD!)
+    tiles[29] = [T_TRANS] * 64
+    for y in range(8):
+        for x in range(8):
+            if (note_bmp[y] >> (7 - x)) & 1:
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        nx, ny = x + ox, y + oy
+                        if 0 <= nx < 8 and 0 <= ny < 8:
+                            tiles[29][ny * 8 + nx] = T_SHAD
+    for y in range(8):
+        for x in range(8):
+            if (note_bmp[y] >> (7 - x)) & 1:
+                tiles[29][y * 8 + x] = T_TINT
+    # Tile 30: Transparent-backed outlined Lightning Bolt icon (floating nitro badge!)
+    tiles[30] = [T_TRANS] * 64
+    for y in range(8):
+        for x in range(8):
+            if (bolt_bmp[y] >> (7 - x)) & 1:
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        nx, ny = x + ox, y + oy
+                        if 0 <= nx < 8 and 0 <= ny < 8:
+                            tiles[30][ny * 8 + nx] = T_SHAD
+    for y in range(8):
+        for x in range(8):
+            if (bolt_bmp[y] >> (7 - x)) & 1:
+                tiles[30][y * 8 + x] = T_TINT
 
     # ASCII 32..126:
-    #   tiles[code]      = transparent-backed drop-shadowed 5x7 font (floating HUD labels)
-    #   tiles[code + 96] = OPAQUE PANEL_BG-backed drop-shadowed 5x7 font (crisp inside boxes!)
+    #   tiles[code]      = transparent-backed FULL 1px dark-outlined 5x7 font (razor-sharp floating HUD!)
+    #   tiles[code + 96] = OPAQUE PANEL_BG-backed drop-shadowed 5x7 font (crisp inside menu boxes!)
     for code in range(32, 127):
         ch = chr(code)
         key = ch.upper() if ch.upper() in FONT_5X7 else ' '
         rows = FONT_5X7[key]
         t_tr = [T_TRANS] * 64
         t_bg = [PANEL_BG] * 64
+        # Full 8-neighbor 1px dark outline on transparent font for maximum arcade contrast!
         for y in range(7):
             bits = rows[y]
             for x in range(5):
                 if (bits >> (4 - x)) & 1:
+                    gx, gy = x + 1, y
+                    for oy in (-1, 0, 1):
+                        for ox in (-1, 0, 1):
+                            nx, ny = gx + ox, gy + oy
+                            if 0 <= nx < 8 and 0 <= ny < 8:
+                                t_tr[ny * 8 + nx] = T_SHAD
                     sx, sy = x + 2, y + 1
                     if sx < 8 and sy < 8:
-                        t_tr[sy * 8 + sx] = T_SHAD
                         t_bg[sy * 8 + sx] = T_SHAD
         for y in range(7):
             bits = rows[y]
@@ -1297,8 +1527,8 @@ def main():
         car_mesh_meta.extend([v_off, len(verts), t_off, len(tris)])
         for (x, y, z) in verts:
             car_verts_flat.extend([x, y, z, 0])  # 4 shorts/vert for shift-indexed access!
-        for (v0, v1, v2, nx, ny, nz, mat) in tris:
-            car_tris_flat.extend([v0, v1, v2, nx, ny, nz, mat, 0])
+        for (v0, v1, v2, nx, ny, nz, mat, bias) in tris:
+            car_tris_flat.extend([v0, v1, v2, nx, ny, nz, mat, bias])
         v_off += len(verts)
         t_off += len(tris)
 

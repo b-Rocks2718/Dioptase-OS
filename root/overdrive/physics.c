@@ -382,17 +382,17 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
         seg->skid_r = (unsigned char)clamp_i(sx_slot + 1, 1, 14);
       }
 
-      /* Emit glowing 3D drift sparks + swirling tire smoke! */
+      /* Emit crisp velocity-streak sparks & dithered smoke right from rear tire contact points! */
       {
         int spark_col = (pl->drift_tier >= 3) ? 94 : (pl->drift_tier == 2 ? 142 : (pl->drift_tier == 1 ? 62 : 124));
-        int base_x = (VIEW_W >> 1) - (pl->drift_dir * 8);
-        spawn_particle(PART_SPARK, base_x - 24 + (next_rand() % 10), 220, 0,
-                       -pl->drift_dir * (2 + (next_rand() % 4)), -(2 + (next_rand() % 4)), 0, spark_col, 14);
-        spawn_particle(PART_SPARK, base_x + 24 - (next_rand() % 10), 220, 0,
-                       -pl->drift_dir * (2 + (next_rand() % 4)), -(2 + (next_rand() % 4)), 0, spark_col, 14);
-        if ((g_race_ticks & 1) == 0) {
-          spawn_particle(PART_SMOKE, base_x - pl->drift_dir * 16, 222, 0,
-                         -pl->drift_dir * 2, -1, 0, 12, 16);
+        int base_x = (VIEW_W >> 1) - (pl->drift_dir * 4);
+        spawn_particle(PART_SPARK, base_x - 24 + (next_rand() % 6), 206, 0,
+                       -pl->drift_dir * (3 + (next_rand() % 4)), -(1 + (next_rand() % 3)), 0, spark_col, 11);
+        spawn_particle(PART_SPARK, base_x + 24 - (next_rand() % 6), 206, 0,
+                       -pl->drift_dir * (3 + (next_rand() % 4)), -(1 + (next_rand() % 3)), 0, spark_col, 11);
+        if ((g_race_ticks & 3) == 0) {
+          spawn_particle(PART_SMOKE, base_x - pl->drift_dir * 20, 207, 0,
+                         -pl->drift_dir * 2, -1, 0, 11, 14);
         }
       }
       g_score += 4 + pl->drift_tier * 3;
@@ -511,7 +511,7 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
     }
     /* Clamp maximum shoulder excursion */
     {
-      int max_x = ROAD_HALF_W + 1350 + seg->fork_gap;
+      int max_x = ROAD_HALF_W + 680 + seg->fork_gap;
       if (pl->x < -max_x) { pl->x = -max_x; pl->speed = (pl->speed * 92) / 100; }
       if (pl->x >  max_x) { pl->x =  max_x; pl->speed = (pl->speed * 92) / 100; }
     }
@@ -602,11 +602,11 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
 
   /* 6. Visual 3D Car Orientation (Yaw, Roll, Pitch) & 6-Gear RPM Transmission */
   {
-    target_yaw = (pl->steer >> 4) + (pl->drift_dir * 66);
-    if (pl->spin_timer > 0) target_yaw += ((pl->spin_timer & 2) ? 45 : -45);
+    target_yaw = clamp_i((pl->steer >> 5) + (pl->drift_dir * 46), -72, 72);
+    if (pl->spin_timer > 0) target_yaw += ((pl->spin_timer & 2) ? 36 : -36);
     pl->yaw += (target_yaw - pl->yaw) >> 2;
 
-    target_roll = -(pl->steer >> 5) - (pl->drift_dir * 14);
+    target_roll = clamp_i(-(pl->steer >> 7) - (pl->drift_dir * 6), -9, 9);
     pl->roll += (target_roll - pl->roll) >> 2;
 
     {

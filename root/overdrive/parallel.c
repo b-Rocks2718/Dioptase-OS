@@ -51,6 +51,8 @@ void parallel_render_frame(struct RenderScene* sc, int is_garage) {
 struct ParallelShare {
   volatile int frame_seq;
   volatile int done_seq[NUM_WORKERS];
+  volatile int blit_seq;
+  volatile int blit_done[NUM_WORKERS];
   volatile int quit;
   volatile unsigned heartbeat;
   int is_garage;
@@ -99,10 +101,15 @@ static void worker_loop(int id) {
           render_overlays(&g_share->scene, g_backbuf);
         }
       }
+      /* Phase 1 done: wait for Core 0 barrier, then blit band IN PARALLEL (tear-free & 3x faster!) */
+      g_share->done_seq[id] = seq;
+      while (g_share->blit_seq != seq) {
+        if (g_share->quit) exit(0);
+      }
       if (g_pixel_fb != NULL) {
         blit_band(g_pixel_fb, g_backbuf, y0, y1);
       }
-      g_share->done_seq[id] = seq;
+      g_share->blit_done[id] = seq;
       last_seq = seq;
       idle = 0;
       last_hb = g_share->heartbeat;
@@ -167,6 +174,9 @@ void parallel_init(void) {
   g_share->frame_seq = 0;
   g_share->done_seq[0] = 0;
   g_share->done_seq[1] = 0;
+  g_share->blit_seq = 0;
+  g_share->blit_done[0] = 0;
+  g_share->blit_done[1] = 0;
   g_share->quit = 0;
   g_share->heartbeat = get_vga_frame_counter();
   /* Tuned horizontal band split:
@@ -174,8 +184,8 @@ void parallel_init(void) {
    *   Worker 1 (Core 2): [108, 174) -- mid road, sprites, distant rivals (+ blits itself!)
    *   Main     (Core 0): [174, 236) -- near road, 86-tri player car, sparks + overlays + blit */
   g_share->y_split[0] = 0;
-  g_share->y_split[1] = 118;
-  g_share->y_split[2] = 178;
+  g_share->y_split[1] = 108;
+  g_share->y_split[2] = 170;
   g_share->y_split[3] = VIEW_H;
 
   for (i = 0; i < NUM_WORKERS; ++i) {
@@ -233,12 +243,8 @@ void parallel_render_frame(struct RenderScene* sc, int is_garage) {
       render_band(&g_share->scene, g_backbuf, y_main0, y_main1);
     }
 
-    /* Core 0 blits its own bottom band concurrently while Workers 0 & 1 finish theirs! */
-    if (g_pixel_fb != NULL) {
-      blit_band(g_pixel_fb, g_backbuf, y_main0, y_main1);
-    }
-
-    /* Wait for Worker 0 (top) and Worker 1 (mid) without flooding kernel traps */
+    /* Wait for Worker 0 (top) and Worker 1 (mid) before presenting so all 3 bands
+     * come from the EXACT same frame (eliminates horizontal road tearing!). */
     if (g_share->done_seq[0] != seq || g_share->done_seq[1] != seq) {
       unsigned wait_spins = 0;
       t0 = 0;
@@ -253,6 +259,18 @@ void parallel_render_frame(struct RenderScene* sc, int is_garage) {
           }
         }
       }
+    }
+    /* Phase 2: All 3 bands are finished in g_backbuf -> parallel tear-free blit! */
+    if (g_parallel_active) {
+      g_share->blit_seq = seq;
+      if (g_pixel_fb != NULL) {
+        blit_band(g_pixel_fb, g_backbuf, y_main0, y_main1);
+      }
+      while (g_share->blit_done[0] != seq || g_share->blit_done[1] != seq) {
+        if (g_share->quit) break;
+      }
+    } else if (g_pixel_fb != NULL) {
+      blit_band(g_pixel_fb, g_backbuf, 0, VIEW_H);
     }
   }
 }
