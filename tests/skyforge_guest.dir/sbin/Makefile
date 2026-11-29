@@ -35,10 +35,10 @@ skyforge:
 init: $(LINK_ASM_SRCS) Makefile | $(BUILD_DIR)
 	$(BASM) -bin -o $@ $(LINK_ASM_SRCS)
 
-$(BUILD_DIR)/%.s: %.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/%.s: %.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
-$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
 $(BUILD_DIR):

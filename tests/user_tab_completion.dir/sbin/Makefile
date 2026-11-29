@@ -37,15 +37,15 @@ all: init
 init: $(LINK_ASM_SRCS) Makefile | $(BUILD_DIR)
 	$(BASM) -bin -o $@ $(LINK_ASM_SRCS)
 
-$(BUILD_DIR)/%.s: %.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/%.s: %.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
 $(BUILD_DIR)/init.s: $(SHELL_DIR)/shell.h $(SHELL_DIR)/dirs.h
 
-$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
-$(BUILD_DIR)/shell_%.s: $(SHELL_DIR)/%.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/shell_%.s: $(SHELL_DIR)/%.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
 $(BUILD_DIR)/shell_dirs.s: $(SHELL_DIR)/dirs.h
