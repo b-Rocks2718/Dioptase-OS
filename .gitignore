@@ -35,3 +35,8 @@ tests/powder_guest.dir/sbin/powder
 tests/skyforge_guest.dir/sbin/skyforge
 root/skyforge/scores.sf
 root/skyforge/world.sf
+
+# HADAL runtime log and the executable staged into its guest test image
+root/hadal/dives.log
+root/hadal/tools/__pycache__/
+tests/hadal_guest.dir/sbin/hadal
