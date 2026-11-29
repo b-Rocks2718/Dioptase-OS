@@ -137,10 +137,12 @@ z-buffer. Everything is lit through 16 shade tables over a 256-color palette:
 distance fog plus point lights (torches, spells, crystals, the portal) that
 light walls per column and floors per 8-pixel run.
 
-**No multiply instruction.** The ISA has no hardware multiply, so the hot paths
-use a quarter-square table multiplier (`umul16`), a shift/subtract divider,
-and incremental arithmetic; the per-pixel loops are hand-written assembly in
-`gfx.s`. Texture data is page-aligned so a wall column never straddles two
+**Little multiplying, less dividing.** DELVE was written before the ISA had
+multiply and divide instructions, so the hot paths lean on tables and
+incremental arithmetic. Products are now single `mul` instructions and the
+16.16 `fixmul` uses `mulhu`, but divisions still come from reciprocal tables
+because a hardware divide takes tens of cycles; the per-pixel loops are
+hand-written assembly in `gfx.s`. Texture data is page-aligned so a wall column never straddles two
 pages and each 4 KiB flat or sprite frame costs one TLB entry.
 
 **Three cores.** The view is split into three strips of column groups. Two

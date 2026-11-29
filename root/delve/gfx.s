@@ -34,15 +34,7 @@ blit_strip:
   sub  r4, r4, r3              # column groups in the strip
   lsl  r6, r3, 4               # g0 * 16: the strip's first framebuffer byte in a row
   add  r1, r1, r6
-  movi r5, 1536
-  mov  r6, r0
-blit_strip_g0:                 # r6 = g0 * 1536 (no multiply instruction)
-  cmp  r3, r0
-  bz   blit_strip_g0_done
-  add  r6, r6, r5
-  add  r3, r3, -1
-  jmp  blit_strip_g0
-blit_strip_g0_done:
+  mul  r6, r3, 1536            # g0 chunks of 1536 bytes
   add  r2, r2, r6              # the strip's first chunk in the top half
   movi r12, 624                # framebuffer row stride minus the 16 bytes stored
   movi r14, 20464              # 32 rows down minus one chunk right: 32 * 640 - 16
@@ -101,15 +93,7 @@ blit_groups:
   add  r3, r3, r4              # &own[g0]
   lsl  r6, r4, 4               # g0 * 16: the range's first framebuffer byte in a row
   add  r1, r1, r6
-  movi r7, 1536
-  mov  r6, r0
-blit_groups_g0:                # r6 = g0 * 1536 (no multiply instruction)
-  cmp  r4, r0
-  bz   blit_groups_g0_done
-  add  r6, r6, r7
-  add  r4, r4, -1
-  jmp  blit_groups_g0
-blit_groups_g0_done:
+  mul  r6, r4, 1536            # g0 chunks of 1536 bytes
   add  r2, r2, r6              # group g0's chunk in the top half
   movi r12, 624                # framebuffer row stride minus the 16 bytes stored
   movi r14, 20464              # 32 rows down minus one chunk right: 32 * 640 - 16
@@ -206,96 +190,28 @@ draw_wall_half:
   movi r7, 96
   jmp  draw_wall_next
 
-# Unsigned 16 x 16 -> 32 bit multiply by quarter squares:
-#   a * b = Q(a + b) - Q(a - b), Q(n) = floor(n * n / 4)
-# applied to the four byte-by-byte partial products. `qsq_center` points at
-# Q(0) in a 1021-entry halfword table covering -510..510 (assets.s).
-# Inputs:  r1 = a, r2 = b, both < 65536.
-# Outputs: r1 = a * b. Clobbers r1-r12.
-  .global umul16
-umul16:
-  adpc r9, qsq_center
-  and  r3, r1, 0xFF            # al
-  lsr  r4, r1, 8               # ah
-  and  r5, r2, 0xFF            # bl
-  lsr  r6, r2, 8               # bh
-  # p0 = al * bl
-  add  r7, r3, r5
-  sub  r8, r3, r5
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r10, r7, r8
-  # p1 = ah * bl
-  add  r7, r4, r5
-  sub  r8, r4, r5
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r11, r7, r8
-  # p2 = al * bh
-  add  r7, r3, r6
-  sub  r8, r3, r6
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r12, r7, r8
-  add  r11, r11, r12
-  # p3 = ah * bh
-  add  r7, r4, r6
-  sub  r8, r4, r6
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r12, r7, r8
-  # combine: p3 << 16 + (p1 + p2) << 8 + p0
-  lsl  r12, r12, 16
-  lsl  r11, r11, 8
-  add  r1, r12, r11
-  add  r1, r1, r10
-  ret
-
-# Unsigned 32 / 32 division (restoring, one quotient bit per step). Leading
-# zero bytes of the dividend are skipped first, so small dividends are cheap.
-# Inputs:  r1 = dividend n, r2 = divisor d (nonzero).
-# Outputs: r1 = n / d. Clobbers r1-r6.
-  .global udiv32
-udiv32:
-  mov  r3, r0                  # quotient
-  mov  r4, r0                  # remainder
-  movi r5, 32                  # dividend bits left to consume
-udiv32_skip:
-  lsr  r6, r1, 24
-  bnz  udiv32_loop
-  lsl  r1, r1, 8
-  add  r5, r5, -8
-  bnz  udiv32_skip
-  mov  r1, r0
-  ret
-udiv32_loop:
-  lsl  r1, r1, 1               # carry = next dividend bit
-  addc r4, r4, r4              # remainder = remainder * 2 + bit
-  lsl  r3, r3, 1
-  cmp  r4, r2
-  bb   udiv32_next
-  sub  r4, r4, r2
-  add  r3, r3, 1
-udiv32_next:
-  add  r5, r5, -1
-  bnz  udiv32_loop
-  mov  r1, r3
+# Signed 16.16 multiply: (a * b) >> 16 over the full 64-bit product,
+# truncated toward zero. The product is formed from the magnitudes so that
+# negative results round the same way positive ones do.
+# Inputs:  r1 = a, r2 = b.
+# Outputs: r1 = the product. Clobbers r1-r5.
+  .global fixmul
+fixmul:
+  xor  r5, r1, r2              # bit 31 set when the result is negative
+  sub  r3, r0, r1
+  cmp  r1, r0
+  cmovl r1, r3                 # |a|
+  sub  r3, r0, r2
+  cmp  r2, r0
+  cmovl r2, r3                 # |b|
+  mulhu r3, r1, r2
+  mul  r4, r1, r2
+  lsl  r3, r3, 16
+  lsr  r4, r4, 16
+  or   r1, r3, r4              # bits 47..16 of |a| * |b|
+  sub  r3, r0, r1
+  cmp  r5, r0
+  cmovl r1, r3
   ret
 
 # Cast the floor and ceiling over a strip of the view (row-based floor
@@ -420,14 +336,10 @@ flats_light_next:
 flats_lit:
   # clamp to 0..15 and select the shade table (512 bytes each)
   cmp  r13, r0
-  bge  flats_level_low_ok
-  mov  r13, r0
-flats_level_low_ok:
+  cmovl r13, r0
   movi r17, 15
   cmp  r13, r17
-  ble  flats_level_high_ok
-  mov  r13, r17
-flats_level_high_ok:
+  cmovg r13, r17
   lsl  r13, r13, 9
   add  r13, r26, r13
   mov  r14, r13
@@ -553,19 +465,8 @@ shade_strip:
   lsl  r7, r5, 16
   or   r5, r5, r7
   sub  r3, r3, r2              # column groups in the strip
-  mov  r9, r0
-  mov  r10, r0
-shade_strip_scale:             # r9 = g0 * 1536 bytes, r10 = groups * 384 words
-  cmp  r2, r0
-  bz   shade_strip_scaled
-  movi r7, 1536
-  add  r9, r9, r7
-  add  r2, r2, -1
-  jmp  shade_strip_scale
-shade_strip_scaled:
-  lsl  r10, r3, 8              # groups * 256
-  lsl  r3, r3, 7               # groups * 128
-  add  r3, r3, r10             # words per half: 384 per chunk
+  mul  r9, r2, 1536            # g0 chunks of 1536 bytes
+  mul  r3, r3, 384             # words per half: 384 per chunk
   add  r1, r1, r9              # the strip's first chunk in the top half
   movi r7, 2                   # halves left
   movi r11, 61440
@@ -715,11 +616,10 @@ reverb_comb2_ok:
 reverb_allpass_ok:
   asr  r15, r15, 2
   add  r13, r13, r15
-  cmp  r13, r18
-  bg   reverb_high
+  cmp  r13, r18                # clamp to a signed 16-bit sample
+  cmovg r13, r18
   cmp  r13, r19
-  bl   reverb_low
-reverb_store:
+  cmovl r13, r19
   sda  r13, [r2], 2
   add  r3, r3, -1
   bnz  reverb_loop
@@ -729,9 +629,3 @@ reverb_store:
   swa  r11, [r4, 36]
   swa  r12, [r4, 40]
   ret
-reverb_high:
-  mov  r13, r18
-  jmp  reverb_store
-reverb_low:
-  mov  r13, r19
-  jmp  reverb_store
