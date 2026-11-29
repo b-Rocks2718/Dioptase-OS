@@ -1058,8 +1058,8 @@ int consume_alu_op(int alu_op, bool* success){
     } else if (7 <= alu_op && alu_op < 14) {
       // shift
       encoding = encode_shift_immediate(imm, success);
-    } else if ((14 <= alu_op && alu_op < 19) || alu_op == 22) {
-      // arithmetic op, or mul (the only multiply/divide op with an immediate)
+    } else if ((14 <= alu_op && alu_op < 18) || alu_op == 22) {
+      // add/addc/sub/subb, or mul (the only multiply/divide op with an immediate)
       encoding = encode_arithmetic_immediate(imm, success);
     } else {
       // invalid alu op for immediate
