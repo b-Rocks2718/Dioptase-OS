@@ -9,25 +9,8 @@ struct PerCore per_core_data[MAX_CORES];
 // Precondition: interrupts or preemption are disabled, or the current thread is pinned to this core
 // (the caller must keep that true for as long as it uses the pointer). Runs in
 // kernel mode and changes no interrupt, preemption, or lock state.
-//
-// The address is built from shifts and adds rather than &per_core_data[me]:
-// sizeof(struct PerCore) is not a power of two, so bcc lowers that index to a
-// call to the software smul routine (about 80 instructions), and this runs in
-// every get_current_tcb(), lock acquire and release, trap, and TLB miss.
-// Each set bit of the core ID adds the matching power-of-two multiple of the
-// struct size; core IDs are below MAX_CORES, so this takes at most two steps.
 struct PerCore* get_per_core(void){
-  unsigned me = get_core_id();
-  char* slot = (char*)per_core_data;
-  unsigned stride = sizeof(struct PerCore);
-  while (me != 0){
-    if (me & 1){
-      slot += stride;
-    }
-    stride <<= 1;
-    me >>= 1;
-  }
-  return (struct PerCore*)slot;
+  return &per_core_data[get_core_id()];
 }
 
 // Return the TCB running on this core. The core-ID read and the
