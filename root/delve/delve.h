@@ -420,8 +420,13 @@ void blit_groups(volatile short* fb, unsigned short* view, unsigned char* own, i
 void copy_words(void* dst, void* src, unsigned words);
 void draw_wall(unsigned short* dst, int count, unsigned char* texcol,
                int texpos, int texstep, unsigned short* shade, int half_left);
-unsigned umul16(unsigned a, unsigned b);
-unsigned udiv32(unsigned n, unsigned d);
+/* A 16 x 16 -> 32 bit product and a 32 / 32 quotient (d nonzero). Both were
+ * table and shift/subtract routines in gfx.s before the ISA had mul and divu;
+ * the names remain because callers document their operand ranges with them. */
+#define umul16(a, b) ((unsigned)(a) * (unsigned)(b))
+#define udiv32(n, d) ((unsigned)(n) / (unsigned)(d))
+/* Signed 16.16 multiply, (a * b) >> 16 truncated toward zero (gfx.s). */
+int fixmul(int a, int b);
 void draw_sprite_col(unsigned short* dst, int count, unsigned char* texcol,
                      int texpos, int texstep, unsigned short* shade, int half_left);
 void draw_image_col(unsigned short* dst, int count, unsigned short* src, int half_left);
@@ -502,7 +507,6 @@ struct ViewExtras {
 /* ---- render.c ---- */
 int isin(int angle);
 int icos(int angle);
-int fixmul(int a, int b);
 void render_init(void);
 void render_view(struct Camera* cam, struct ViewExtras* extras);
 void set_light_offset(int levels);

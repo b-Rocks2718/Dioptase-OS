@@ -6,11 +6,13 @@
  * Walls use a grid DDA per screen column (Lode Vandevenne's formulation:
  * ray direction = camera direction + camera plane * screen x, so the
  * perpendicular wall distance falls out of the side distances without a
- * fisheye correction). The ISA has no multiply or divide instruction, so the
- * per-column arithmetic is built to avoid both: multiplies are single 16x16
- * umul16 calls (gfx.s), wall heights, texture steps, and the per-ray
- * reciprocals come from tables, and ray directions step incrementally across
- * the view, so a new camera angle (the player turns freely) costs little.
+ * fisheye correction). The per-column arithmetic was built for an ISA with
+ * no multiply or divide instruction, and still keeps divisions out of the
+ * hot path because a hardware divide is iterative: multiplies are single mul
+ * instructions (umul16, delve.h), wall heights, texture steps, and the
+ * per-ray reciprocals come from tables, and ray directions step
+ * incrementally across the view, so a new camera angle (the player turns
+ * freely) costs little.
  *
  * Rendering can be confined to a set of 8-pixel column groups so several
  * processes can share a frame (parallel.c); all per-frame renderer state is
@@ -46,7 +48,7 @@ static int table_angle = -1;
  * (x >> 3) * CHUNK_SHORTS is spelled with shifts (768 = 512 + 256). */
 static unsigned short* view_at(int x, int y){
   int g = x >> 3;
-  unsigned short* p = g_view + (g << 9) + (g << 8) + (x & 7);
+  unsigned short* p = g_view + g * 768 + (x & 7);
   if (y >= VIEW_HALF_H) return p + HALF_SHORTS + ((y - VIEW_HALF_H) << 3);
   return p + (y << 3);
 }
@@ -106,28 +108,6 @@ int isin(int angle){
 /* Cosine of a 12-bit angle in 16.16. */
 int icos(int angle){
   return sin_table[(angle + ANGLE_QUARTER) & ANGLE_MASK];
-}
-
-/* Signed 16.16 multiply: (a * b) >> 16 with a 48-bit intermediate, built
- * from up to four 16x16 partial products (zero high halves are skipped).
- * Truncates toward zero. */
-int fixmul(int a, int b){
-  int negative = 0;
-  unsigned ua = a;
-  unsigned ub = b;
-  if (a < 0){ ua = -a; negative = !negative; }
-  if (b < 0){ ub = -b; negative = !negative; }
-  unsigned ah = ua >> 16;
-  unsigned al = ua & 0xFFFF;
-  unsigned bh = ub >> 16;
-  unsigned bl = ub & 0xFFFF;
-  unsigned r = umul16(al, bl) >> 16;
-  if (ah != 0) r += umul16(ah, bl);
-  if (bh != 0){
-    r += umul16(al, bh);
-    if (ah != 0) r += umul16(ah, bh) << 16;
-  }
-  return negative ? -(int)r : (int)r;
 }
 
 /* (frac * delta) >> 16 for a 16.16 fraction in 0..65536 and a positive

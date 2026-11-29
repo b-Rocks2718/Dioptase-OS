@@ -1340,12 +1340,6 @@ def main():
     out.append("  .global sin_table")
     out.append("sin_table:")
     emit_words(out, sines)
-    # Quarter squares Q(n) = floor(n * n / 4) for n = -510..510, used by
-    # umul16 in gfx.s; qsq_center labels Q(0) (an even index, so it stays
-    # word aligned and the halves before it pack evenly).
-    q = [(n * n) // 4 for n in range(-510, 511)]
-    emit_halfs(out, "qsq_table", q[:510])
-    emit_halfs(out, "qsq_center", q[510:])
     # The texel arrays start on page boundaries so no texture column, and no
     # 4 KB flat or sprite, straddles two pages: the renderer's inner loops
     # then touch one TLB entry per column or flat (the TLB holds only 16).
