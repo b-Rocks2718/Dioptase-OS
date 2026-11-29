@@ -1,20 +1,9 @@
 #include "fix32.h"
 
-// Multiply two Q16.16 fixed-point values without requiring 64-bit arithmetic.
+// Multiply two Q16.16 fixed-point values: bits 47..16 of the signed 64-bit
+// product, assembled from its high (mulh) and low (mul) halves.
 fix32 mul_fixed(fix32 a, fix32 b){
-  unsigned ua = (unsigned)a;
-  unsigned ub = (unsigned)b;
-  int a_hi = a >> 16;
-  int b_hi = b >> 16;
-  unsigned a_lo = ua & 0xFFFF;
-  unsigned b_lo = ub & 0xFFFF;
-
-  // Q16.16 multiply using 32-bit partial products only.
-  unsigned hi = ((unsigned)(a_hi * b_hi)) << 16;
-  unsigned mid = (unsigned)(a_hi * (int)b_lo) +
-                 (unsigned)(b_hi * (int)a_lo);
-  unsigned lo = (a_lo * b_lo) >> 16;
-  return (fix32)(hi + mid + lo);
+  return (fix32)(((unsigned)__builtin_mulh(a, b) << 16) | ((unsigned)(a * b) >> 16));
 }
 
 // Add two complex values component-wise.
