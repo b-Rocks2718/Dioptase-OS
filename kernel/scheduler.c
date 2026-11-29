@@ -217,8 +217,8 @@ void local_queue_add(void* tcb){
 //
 // The buckets are walked with pointers rather than indexed as
 // [priority][level]: sizeof(struct Queue) is not a power of two, so indexing
-// would cost a software multiply per bucket, and this runs on every
-// scheduling pass. Rows and their buckets are walked separately so every
+// would cost a multiply per bucket where stepping a pointer is one add, and
+// this runs on every scheduling pass. Rows and their buckets are walked separately so every
 // pointer stays within its own C array.
 static unsigned local_ready_queue_size(struct PerCore* core) {
   unsigned total = 0;
