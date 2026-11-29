@@ -57,9 +57,9 @@ unsigned sim_rand(void) {
   return x;
 }
 
-/* Flat grid index of a cell; 160 is (1<<7)+(1<<5), so no multiply is needed. */
+/* Flat grid index of a cell in the 160-cell-wide grid. */
 static int cell_index(int x, int y) {
-  return (y << 7) + (y << 5) + x;
+  return y * 160 + x;
 }
 
 /* Return the element at a cell, or EL_STONE outside the grid. */
@@ -117,7 +117,7 @@ static int bg_ready = 0;
 /* Build the static background pattern once, with the plain formula. */
 static void build_background(void) {
   for (int y = 0; y < SIM_H; y++) {
-    int base = (y << 7) + (y << 5);
+    int base = y * 160;
     for (int x = 0; x < SIM_W; x++) {
       short color = (short)(((x * 31 + y * 17) & 127) == 0
                                 ? 0x334
@@ -131,7 +131,7 @@ static void build_background(void) {
 /* Fill one row of framebuffer colors, with background and animation shades. */
 void sim_row_colors(int y, short* out) {
   if (!bg_ready) build_background();
-  int base = (y << 7) + (y << 5);
+  int base = y * 160;
   for (int x = 0; x < SIM_W; x++) {
     int i = base + x;
     int t = sim_cells[i];
@@ -292,7 +292,7 @@ static void try_ignite_at(int n, int mask) {
 /* Advance falling and flowing cells; scans bottom-up so piles settle in one pass. */
 static void step_fallers(void) {
   for (int y = SIM_H - 2; y >= 0; y--) {
-    int base = (y << 7) + (y << 5);
+    int base = y * 160;
     int left_first = ((sim_steps + (unsigned)y) & 1) == 0;
     for (int s = 0; s < SIM_W; s++) {
       int x = left_first ? s : SIM_W - 1 - s;
@@ -332,7 +332,7 @@ static void step_fallers(void) {
 /* Advance rising cells and every reaction that needs neighbouring heat. */
 static void step_risers_and_reactions(void) {
   for (int y = 0; y < SIM_H - 1; y++) {
-    int base = (y << 7) + (y << 5);
+    int base = y * 160;
     for (int x = 0; x < SIM_W; x++) {
       int i = base + x;
       int t = sim_cells[i];

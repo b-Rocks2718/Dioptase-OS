@@ -169,7 +169,7 @@ static void render_sim(void) {
   volatile int* fb = PXW;
   for (int y = 0; y < SIM_H; y++) {
     sim_row_colors(y, row_colors);
-    powder_publish_row(fb, row_colors, &prev_color[(y << 7) + (y << 5)]);
+    powder_publish_row(fb, row_colors, &prev_color[y * 160]);
     fb += 320;
   }
 }

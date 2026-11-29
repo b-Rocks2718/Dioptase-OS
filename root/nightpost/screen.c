@@ -82,7 +82,7 @@ static const unsigned small_signals[8] = {
 
 /* Pixel offsets are 320*y+x, using the documented 320-pixel stride. */
 static int offset(int x, int y) {
-  return (y << 8) + (y << 6) + x;
+  return y * 320 + x;
 }
 
 /* Write one clipped RGB444 pixel to the current drawing surface. */
@@ -123,7 +123,7 @@ static void letter(int x, int y, int c, int color) {
   int row = y >> 2;
   int col = x >> 2;
   if ((unsigned)col >= TILE_ROW_WIDTH || (unsigned)row >= TILE_COL_HEIGHT) return;
-  int index = (row << 6) + (row << 4) + col;
+  int index = row * 80 + col;
   unsigned short value = c == ' ' ? TILE_BLANK : (color << 8) | c;
   if (tile_cache[index] != value) {
     tile_cache[index] = value;

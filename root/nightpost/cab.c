@@ -104,7 +104,7 @@ static void span(unsigned short *view, int y, int first, int end, unsigned short
   if (first < 0) first = 0;
   if (end > CAB_WIDTH) end = CAB_WIDTH;
   if (first >= end) return;
-  unsigned short *dst = view + (y << 7) + (y << 6) + (y << 4) + first;
+  unsigned short *dst = view + y * 208 + first;
   for (int x = first; x < end; ++x) *dst++ = color;
 }
 
@@ -254,7 +254,7 @@ static void track(unsigned short *pixels, const struct CabPose *pose) {
   int bank = SKY_MARGIN + pose->bend / 6;
   for (int y = 0; y < HORIZON; ++y) {
     const unsigned short *src = sky[y] + bank;
-    unsigned short *dst = pixels + (y << 7) + (y << 6) + (y << 4);
+    unsigned short *dst = pixels + y * 208;
     for (int x = 0; x < CAB_WIDTH; ++x) *dst++ = *src++;
   }
   for (int row = 0; row < GROUND_ROWS; ++row) {

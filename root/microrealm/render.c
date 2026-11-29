@@ -44,13 +44,12 @@ bool render_init(void) {
   return true;
 }
 
-/* Fast plot of an individual 12-bit color pixel using bit-shift addressing. */
+/* Plot one 12-bit color pixel, clipped to the drawable area. */
 static void plot_pixel(int x, int y, short color) {
   if (x < 0 || x >= SCREEN_W || y < 0 || y >= MAX_RENDER_Y) return;
   if (color == COLOR_TRANSPARENT) return;
   if (fb != NULL) {
-    /* 320 = 256 + 64 = (y << 8) + (y << 6) */
-    fb[((y << 8) + (y << 6)) + x] = color;
+    fb[(y * 320) + x] = color;
   }
 }
 
@@ -63,7 +62,7 @@ static void fill_rect(int x, int y, int w, int h, short color) {
   int y1 = (y + h > MAX_RENDER_Y) ? MAX_RENDER_Y : (y + h);
 
   if (fb != NULL && x0 < x1 && y0 < y1) {
-    int row_off = (y0 << 8) + (y0 << 6);
+    int row_off = y0 * 320;
     int span = x1 - x0;
     for (int cy = y0; cy < y1; cy++) {
       volatile short* dst = &fb[row_off + x0];
@@ -116,7 +115,7 @@ static void draw_char(int x, int y, char c, short color) {
       for (int row = 0; row < 7; row++) {
         int py = y + row;
         if (py >= 0 && py < MAX_RENDER_Y && ((bits >> row) & 1)) {
-          fb[((py << 8) + (py << 6)) + px] = color;
+          fb[(py * 320) + px] = color;
         }
       }
     }
