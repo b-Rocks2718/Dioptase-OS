@@ -20,15 +20,7 @@ blit_strip_groups:
   sub  r4, r4, r3
   lsl  r6, r3, 4
   add  r1, r1, r6
-  movi r5, 1536
-  mov  r6, r0
-blit_strip_g0:
-  cmp  r3, r0
-  bz   blit_strip_g0_done
-  add  r6, r6, r5
-  add  r3, r3, -1
-  jmp  blit_strip_g0
-blit_strip_g0_done:
+  mul  r6, r3, 1536            # g0 chunks of 1536 bytes
   add  r2, r2, r6
   movi r12, 624
   movi r14, 20464
@@ -186,94 +178,6 @@ draw_image_col_half:
   movi r4, 96
   jmp  draw_image_col_next
 
-# Unsigned 16 x 16 -> 32 bit multiply by quarter squares (qsq_center in assets.s).
-# Inputs:  r1 = a (0..65535), r2 = b (0..65535).
-# Outputs: r1 = a * b. Clobbers r1-r12.
-  .global umul16
-umul16:
-  adpc r9, qsq_center
-  and  r3, r1, 0xFF
-  lsr  r4, r1, 8
-  and  r5, r2, 0xFF
-  lsr  r6, r2, 8
-  add  r7, r3, r5
-  sub  r8, r3, r5
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r10, r7, r8
-  add  r7, r4, r5
-  sub  r8, r4, r5
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r11, r7, r8
-  add  r7, r3, r6
-  sub  r8, r3, r6
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r12, r7, r8
-  add  r11, r11, r12
-  add  r7, r4, r6
-  sub  r8, r4, r6
-  lsl  r7, r7, 1
-  lsl  r8, r8, 1
-  add  r7, r9, r7
-  add  r8, r9, r8
-  lda  r7, [r7]
-  lda  r8, [r8]
-  sub  r12, r7, r8
-  lsl  r12, r12, 16
-  lsl  r11, r11, 8
-  add  r1, r12, r11
-  add  r1, r1, r10
-  ret
-
-# Unsigned 32 / 32 division skipping leading zero bytes.
-# Inputs:  r1 = dividend n, r2 = divisor d (nonzero).
-# Outputs: r1 = n / d. Clobbers r1-r6.
-  .global udiv32
-udiv32:
-  cmp  r2, r0
-  bz   udiv32_zero
-  mov  r3, r0
-  mov  r4, r0
-  movi r5, 32
-udiv32_skip:
-  lsr  r6, r1, 24
-  bnz  udiv32_loop
-  lsl  r1, r1, 8
-  add  r5, r5, -8
-  bnz  udiv32_skip
-  mov  r1, r0
-  ret
-udiv32_loop:
-  lsl  r1, r1, 1
-  addc r4, r4, r4
-  lsl  r3, r3, 1
-  cmp  r4, r2
-  bb   udiv32_next
-  sub  r4, r4, r2
-  add  r3, r3, 1
-udiv32_next:
-  add  r5, r5, -1
-  bnz  udiv32_loop
-  mov  r1, r3
-  ret
-udiv32_zero:
-  mov  r1, r0
-  ret
-
 # Add one wavetable SFX voice into the audio mix accumulator.
 # Inputs:  r1 = int accumulator, r2 = sample count (> 0),
 #          r3 = wavetable (64 signed halfwords), r4 = phase, r5 = phase step.
@@ -390,11 +294,10 @@ reverb_comb2_ok:
 reverb_allpass_ok:
   asr  r15, r15, 2
   add  r13, r13, r15
-  cmp  r13, r18
-  bg   reverb_high
+  cmp  r13, r18                # clamp to a signed 16-bit sample
+  cmovg r13, r18
   cmp  r13, r19
-  bl   reverb_low
-reverb_store:
+  cmovl r13, r19
   sda  r13, [r2], 2
   add  r3, r3, -1
   bnz  reverb_loop
@@ -404,9 +307,3 @@ reverb_store:
   swa  r11, [r4, 36]
   swa  r12, [r4, 40]
   ret
-reverb_high:
-  mov  r13, r18
-  jmp  reverb_store
-reverb_low:
-  mov  r13, r19
-  jmp  reverb_store
