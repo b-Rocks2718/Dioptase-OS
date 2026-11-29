@@ -35,3 +35,10 @@ tests/powder_guest.dir/sbin/powder
 tests/skyforge_guest.dir/sbin/skyforge
 root/skyforge/scores.sf
 root/skyforge/world.sf
+# GEODE guest binary, rebuilt from source by the fixture Makefile, and the
+# game's save and settings files, copied back from the guest filesystem by
+# `make run`
+tests/geode_guest.dir/sbin/geode
+geode.sav
+geode.cfg
+__pycache__/
