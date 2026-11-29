@@ -383,8 +383,10 @@ extern unsigned short ship_images[19200];
 extern unsigned char ship_spans[800];
 
 /* ---- gfx.s ---- */
-unsigned umul16(unsigned a, unsigned b);
-unsigned udiv32(unsigned n, unsigned d);
+/* A 16 x 16 -> 32 bit product and a 32 / 32 quotient (d nonzero). Both were
+ * table and shift/subtract routines in gfx.s before the ISA had mul and divu. */
+#define umul16(a, b) ((unsigned)(a) * (unsigned)(b))
+#define udiv32(n, d) ((unsigned)(n) / (unsigned)(d))
 void copy_words(void* dst, void* src, unsigned words);
 void fill_words(void* dst, unsigned value, unsigned words);
 void blit_strip_groups(volatile short* fb, unsigned* view, int g0, int g1);

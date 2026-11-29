@@ -21,14 +21,13 @@ do_animations:
   adpc r4, SUN_FRAME
   lwa  r4, [r4]
   movi r6, 2048 # bytes per 32x32 sprite frame (16bpp)
-  
-do_animations_loop_1:
-  cmp  r4, r0
-  bz   12
-  add  r3, r3, r6
-  add  r4, r4, -1
-  jmp  do_animations_loop_1
-  
+  lsl  r4, r4, 11 # frame * 2048
+  add  r3, r3, r4
+  # magenta (0xF3F) in the sheets marks transparency, which the sprite
+  # hardware expects as 0xF000
+  movi r7, 0xF3F
+  movi r8, 0xF000
+
   adpc r4, SPRITE_DATA_START
   lwa  r4, [r4]
   add  r4, r4, r6
@@ -37,12 +36,8 @@ do_animations_loop_1:
 
 do_animations_loop_2:
   lda  r5, [r3]
-  # if value is 0xF3F, instead write 0xF000
-  movi r7, 0xF3F
   cmp  r5, r7
-  bnz  do_animations_loop_2_skip
-  movi r5, 0xF000
-do_animations_loop_2_skip:
+  cmovz r5, r8 # transparent pixel
   sda  r5, [r4]
   add  r3, r3, 2
   add  r4, r4, 2
@@ -63,14 +58,9 @@ do_animations_loop_2_skip:
   adpc r4, DINO_FRAME
   lwa  r4, [r4]
   movi r6, 2048 # bytes per 32x32 sprite frame (16bpp)
+  lsl  r4, r4, 11 # frame * 2048
+  add  r3, r3, r4
 
-do_animations_loop_3:
-  cmp  r4, r0
-  bz   12
-  add  r3, r3, r6
-  add  r4, r4, -1
-  jmp  do_animations_loop_3
-  
   adpc r4, SPRITE_DATA_START
   # SPRITE_DATA_START is a 32-bit pointer variable; load the full word.
   lwa  r4, [r4]
@@ -78,12 +68,8 @@ do_animations_loop_3:
   add  r4, r4, r6
 do_animations_loop_4:
   lda  r5, [r3]
-  # if value is 0xF3F, instead write 0xF000
-  movi r7, 0xF3F
   cmp  r5, r7
-  bnz  do_animations_loop_4_skip
-  movi r5, 0xF000
-do_animations_loop_4_skip:
+  cmovz r5, r8 # transparent pixel
   sda  r5, [r4]
   add  r3, r3, 2
   add  r4, r4, 2
