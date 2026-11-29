@@ -71,10 +71,7 @@ write_fd_all.end.0:
 write_fd_all.end.1:
 	lwa r9, [bp, -24]
 	movi r10 1
-	mov r1 r9
-	mov r2 r10
-	call umul
-	mov r9 r1
+	mul r9 r9 r10
 	swa r9, [bp, -32]
 	lwa r9, [bp, -8]
 	lwa r10, [bp, -32]
@@ -126,10 +123,7 @@ fdputs.while.14.continue:
 	br r0, r10
 	movi r9 1
 	movi r10 1
-	mov r1 r9
-	mov r2 r10
-	call smul
-	mov r9 r1
+	mul r9 r9 r10
 	swa r9, [bp, -24]
 	lwa r9, [bp, -8]
 	lwa r10, [bp, -24]

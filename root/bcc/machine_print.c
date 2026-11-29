@@ -285,6 +285,26 @@ static bool write_machine_instr(FILE* out, struct MachineInstr* instr) {
       write_tab(out);
       write_binary_op(out, "subb", instr);
       return true;
+    case MACHINE_MUL:
+      write_tab(out);
+      write_binary_op(out, "mul", instr);
+      return true;
+    case MACHINE_DIV:
+      write_tab(out);
+      write_binary_op(out, "div", instr);
+      return true;
+    case MACHINE_DIVU:
+      write_tab(out);
+      write_binary_op(out, "divu", instr);
+      return true;
+    case MACHINE_MOD:
+      write_tab(out);
+      write_binary_op(out, "mod", instr);
+      return true;
+    case MACHINE_MODU:
+      write_tab(out);
+      write_binary_op(out, "modu", instr);
+      return true;
     case MACHINE_NOT:
       write_tab(out);
       fputs("not ", out);
