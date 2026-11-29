@@ -85,7 +85,7 @@ void render_prepare_scene(void) {
     int y_here = g_segs[base_seg].world_y;
     int y_ahead = g_segs[(base_seg + 8) % g_seg_count].world_y;
     int slope = (y_ahead - y_here) >> 7;
-    horizon_y = 100 + clamp_i(slope, -16, 16);
+    horizon_y = 96 + clamp_i(slope, -8, 8);
   }
 
   sc->cam_x = cam_x;
@@ -322,18 +322,18 @@ static void draw_sky_and_horizon(struct RenderScene* sc, unsigned short* buf, in
     int x;
     int scroll_far = sc->sky_scroll >> 2;
     int scroll_near = sc->sky_scroll >> 1;
-    for (x = 0; x < VIEW_W; x += 4) {
+    for (x = 0; x < VIEW_W; x += 2) {
       int a1 = ((x + scroll_far) * 2) & TRIG_MASK;
       int a2 = ((x + scroll_far) * 5) & TRIG_MASK;
-      int h_far = 14 + ((fast_sin(a1) + (fast_sin(a2) >> 1)) >> 13);
+      int h_far = 16 + ((fast_sin(a1) + (fast_sin(a2) >> 1)) >> 13);
       int a3 = ((x + scroll_near) * 3) & TRIG_MASK;
-      int h_near = 7 + (fast_sin(a3) >> 14);
+      int h_near = 8 + (fast_sin(a3) >> 14);
       int yf, yn;
       if (sc->biome == BIOME_CANYON) {
         /* Flat-top red rock mesas! */
         if (h_far > 20) h_far = 20;
       }
-      if (sc->biome == BIOME_EMERALD && x > 180) {
+      if (sc->biome == BIOME_EMERALD && x > 188) {
         /* Open sunlit ocean horizon on right side of Emerald Coast! */
         h_far = 2;
         h_near = 0;
@@ -352,9 +352,8 @@ static void draw_sky_and_horizon(struct RenderScene* sc, unsigned short* buf, in
           int is_alpine = (sc->biome == BIOME_ALPINE);
           for (y = y_lo; y < y_hi; ++y) {
             unsigned int c2 = (y >= yn) ? c2_near : c2_far;
-            if (is_alpine && y < yf + 4) c2 = 0x0EEF0EEFu;
+            if (is_alpine && y < yf + 4) c2 = 0x0DDA0DDAu;
             dst32[0] = c2;
-            dst32[1] = c2;
             dst32 += (VIEW_W >> 1);
           }
         }
@@ -392,6 +391,14 @@ static void draw_single_road_deck(unsigned short* row, int y, int cx, int hw,
 
   /* Main asphalt surface */
   fill_span_u16(row, x_rl, x_rr, c_road);
+
+  /* Crisp continuous outer road-edge markings (OutRun 2 / Ridge Racer readability!) */
+  if (hw >= 10) {
+    unsigned short c_edge = (biome == BIOME_NEON || biome == BIOME_STARLIGHT || biome == BIOME_VOLCANIC)
+                            ? c_lane : pal[15];
+    fill_span_u16(row, x_rl + 1, x_rl + 1 + lane_w, c_edge);
+    fill_span_u16(row, x_rr - 1 - lane_w, x_rr - 1, c_edge);
+  }
 
   /* Wet reflective shimmer glints on wet asphalt */
   if ((flags & SEG_F_WET) && hw > 16) {
@@ -548,10 +555,24 @@ static void draw_road_band(struct RenderScene* sc, unsigned short* buf, int y0, 
     int gy1 = clamp_i(max_y, y0, y1);
     if (gy0 < gy1) {
       unsigned short* fpal = biome_shade_row(sc->biome, 7);
-      unsigned short gcol = fpal[(int)bm->grass_a];
+      unsigned short gcol_l = fpal[(int)bm->grass_a];
+      unsigned short gcol_r = fpal[(int)bm->shoulder_r_a];
       int y;
       for (y = gy0; y < gy1; ++y) {
-        fill_span_u16(buf + y * VIEW_W, 0, VIEW_W, gcol);
+        unsigned short* row = buf + y * VIEW_W;
+        if (sc->biome == BIOME_STARLIGHT) {
+          unsigned short sc_bg = ((y & 3) == 0) ? 0x0421 : 0x0210;
+          fill_span_u16(row, 0, VIEW_W, sc_bg);
+          {
+            int sx = ((y * 53 + sc->sky_scroll) & 255) + 32;
+            if (sx < VIEW_W) row[sx] = 0x0CF8;
+          }
+        } else if (gcol_l != gcol_r) {
+          fill_span_u16(row, 0, VIEW_W >> 1, gcol_l);
+          fill_span_u16(row, VIEW_W >> 1, VIEW_W, gcol_r);
+        } else {
+          fill_span_u16(row, 0, VIEW_W, gcol_l);
+        }
       }
     }
   }
@@ -789,9 +810,9 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
   int t_cnt = g_car_mesh_meta[model_id * 4 + 3];
   const struct BiomeDesc* bm = &g_biomes[biome];
   /* Static per-process scratch buffers (workers are fork()d processes) keep stack < 200B */
-  static int sx_v[96], sy_v[96], sz_v[96];
-  static int order[96];
-  static unsigned short tri_col[96];
+  static int sx_v[144], sy_v[144], sz_v[144];
+  static int order[128];
+  static unsigned short tri_col[128];
   int vis_cnt = 0;
   int i, j;
 
@@ -799,19 +820,20 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
   /* Quick vertical reject against band [y0, y_clip) */
   if (scale_px < 4 || y_clip <= y0) return;
   if (screen_cx + (scale_px << 1) < 0 || screen_cx - (scale_px << 1) >= VIEW_W) return;
-  if (ground_y - ((scale_px * 3) >> 1) - 4 >= y_clip || ground_y + (scale_px >> 1) + 4 <= y0) return;
+  if (ground_y - ((scale_px * 3) >> 1) - 6 >= y_clip || ground_y + (scale_px >> 1) + 4 <= y0) return;
 
-  /* Crisp fast LOD for distant rivals (scale_px < 17): avoids transforming 90 verts for tiny cars! */
-  if (scale_px < 17 && !hologram) {
+  /* Crisp fast LOD for distant rivals (scale_px < 13): smooth size match with 3D mesh! */
+  if (scale_px < 13 && !hologram) {
     unsigned short* pal = biome_shade_row(biome, base_shade);
     unsigned short body_c = pal[(int)mat_pal[MAT_BODY]];
     unsigned short cab_c = pal[(int)mat_pal[MAT_CANOPY]];
     unsigned short wheel_c = pal[(int)mat_pal[MAT_WHEEL]];
-    int hw = scale_px;
+    int hw = (scale_px * 4) / 5;
     int ch = (scale_px * 3) >> 2;
-    int ty0 = clamp_i(ground_y - ch, y0, y1 < clip_y ? y1 : clip_y);
-    int ty1 = clamp_i(ground_y, y0, y1 < clip_y ? y1 : clip_y);
+    int ty0 = clamp_i(ground_y - ch, y0, y_clip);
+    int ty1 = clamp_i(ground_y, y0, y_clip);
     int y;
+    if (hw < 2) hw = 2;
     for (y = ty0; y < ty1; ++y) {
       int dy = ground_y - y;
       unsigned short* row = buf + y * VIEW_W;
@@ -819,7 +841,7 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
         fill_span_u16(row, screen_cx - hw, screen_cx + hw, wheel_c);
       } else if (dy <= (ch >> 1) + 1) {
         fill_span_u16(row, screen_cx - hw, screen_cx + hw, body_c);
-        if (hw >= 6 && dy == (ch >> 1)) {
+        if (hw >= 5 && dy == (ch >> 1)) {
           fill_span_u16(row, screen_cx - hw + 1, screen_cx - hw + 3, 0x012D);
           fill_span_u16(row, screen_cx + hw - 3, screen_cx + hw - 1, 0x012D);
         }
@@ -831,41 +853,42 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
     return;
   }
 
-  /* Build 3x3 rotation matrix R = Ry(yaw) * Rx(pitch) * Rz(roll) in 16.16 */
+  /* Build 3x3 rotation matrix R = Rx(cam_pitch) * Ry(car_yaw) * Rz(car_roll) in 16.16.
+   * Yawing the car first and pitching camera downward second guarantees the camera ALWAYS
+   * looks down from above the car at every 360-degree angle (chase, drift & garage)! */
   {
     int cy = fast_cos(yaw),   sy = fast_sin(yaw);
     int cp = fast_cos(pitch), sp = fast_sin(pitch);
     int cr = fast_cos(roll),  sr = fast_sin(roll);
 
-    /* Combined matrix rows (16.16) */
-    int m00 = fixmul(cy, cr) + fixmul(fixmul(sy, sp), sr);
-    int m01 = -fixmul(cy, sr) + fixmul(fixmul(sy, sp), cr);
-    int m02 = fixmul(sy, cp);
+    int m00 = fixmul(cy, cr);
+    int m01 = -fixmul(cy, sr);
+    int m02 = sy;
 
-    int m10 = fixmul(cp, sr);
-    int m11 = fixmul(cp, cr);
-    int m12 = -sp;
+    int m10 = fixmul(cp, sr) + fixmul(fixmul(sp, sy), cr);
+    int m11 = fixmul(cp, cr) - fixmul(fixmul(sp, sy), sr);
+    int m12 = -fixmul(sp, cy);
 
-    int m20 = -fixmul(sy, cr) + fixmul(fixmul(cy, sp), sr);
-    int m21 = fixmul(sy, sr) + fixmul(fixmul(cy, sp), cr);
-    int m22 = fixmul(cy, cp);
+    int m20 = fixmul(sp, sr) - fixmul(fixmul(cp, sy), cr);
+    int m21 = fixmul(sp, cr) + fixmul(fixmul(cp, sy), sr);
+    int m22 = fixmul(cp, cy);
 
-    /* Camera distance in car-local units (1024 = 1 car half-width).
-     * Persp factor maps local X/Y onto screen pixels with dramatic 3D foreshortening! */
-    int cam_dist = 4600;
-    int persp_k = (scale_px * 9) >> 1;  /* Tuned so scale_px = 50 -> ~98px wide hero car */
+    /* Camera distance in car-local units (1000 = 1 car half-width).
+     * persp_k = scale_px * 3 gives crisp arcade proportions (~94px wide hero, ~1-lane rival). */
+    int cam_dist = 4800;
+    int persp_k = scale_px * 3;
 
     /* Projected dark ground shadow directly beneath car! */
     if (!hologram) {
-      int sh_w = (scale_px * 10) >> 3;
-      int sh_h = (scale_px >> 2) + 2;
-      int ry0 = clamp_i(ground_y - sh_h, y0, y1 < clip_y ? y1 : clip_y);
-      int ry1 = clamp_i(ground_y + 2, y0, y1 < clip_y ? y1 : clip_y);
+      int sh_w = (scale_px * 15) >> 4;
+      int sh_h = (scale_px >> 3) + 2;
+      int ry0 = clamp_i(ground_y - sh_h, y0, y_clip);
+      int ry1 = clamp_i(ground_y + 3, y0, y_clip);
       unsigned short sh_col = biome_shade_row(biome, 11)[16];
       int y;
       for (y = ry0; y < ry1; ++y) {
-        int d = abs_i(y - (ground_y - (sh_h >> 1)));
-        int w = sh_w - (d * sh_w) / (sh_h + 2);
+        int d = abs_i(y - (ground_y - (sh_h >> 1) + 1));
+        int w = sh_w - (d * sh_w) / (sh_h + 3);
         fill_span_u16(buf + y * VIEW_W, screen_cx - w, screen_cx + w, sh_col);
       }
     }
@@ -896,21 +919,22 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
       }
     }
 
-    /* Rotate directional sun vector into car-local space (or rotate face normal)
-     * Easier: rotate sun vector by R^T (3 dot products once per car!) */
+    /* Rotate directional sun vector into car-local space by R^T */
     {
       int slx = bm->sun_lx, sly = bm->sun_ly, slz = bm->sun_lz;
-      /* Car-local light direction (8.8 fixed point) */
       int lx = (fixmul(m00, slx) + fixmul(m10, sly) + fixmul(m20, slz));
       int ly = (fixmul(m01, slx) + fixmul(m11, sly) + fixmul(m21, slz));
       int lz = (fixmul(m02, slx) + fixmul(m12, sly) + fixmul(m22, slz));
-      /* Halfway vector for metallic specular glints (sun + view (0, 0.25, -0.96)) */
-      int hx = lx;
-      int hy = ly + 70;
-      int hz = lz - 220;
+      /* Halfway vector in car-local space for crisp narrow specular glints */
+      int vx_l = -fixmul(m20, 220);
+      int vy_l = -fixmul(m21, 220);
+      int vz_l = -fixmul(m22, 220);
+      int hx = (lx + vx_l) >> 1;
+      int hy = (ly + vy_l) >> 1;
+      int hz = (lz + vz_l) >> 1;
 
       unsigned short* biome_shades = biome_shade_row(biome, 0);
-      unsigned short* pal_fog = biome_shades + (clamp_i(base_shade, 0, 15) << 8);
+      int sh_lv = clamp_i(base_shade, 0, 15);
 
       /* Backface cull & shade every triangle */
       for (i = 0; i < t_cnt; ++i) {
@@ -921,10 +945,10 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
         int ax = sx_v[i0], ay = sy_v[i0];
         int bx = sx_v[i1], by = sy_v[i1];
         int cx = sx_v[i2], cy = sy_v[i2];
-        /* Screen-space signed area (Y-down screen, CCW outward in 3D => cross < 0 is front!) */
+        /* Outward 3D normal (vb-va)x(vc-va) projects to screen (+X right, +Y down) with cross > 0! */
         int cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         int max_y, min_y;
-        if (cross >= 0) continue;
+        if (cross <= 0) continue;
         /* Early band reject before lighting, sorting, and rasterizing! */
         max_y = ay; if (by > max_y) max_y = by; if (cy > max_y) max_y = cy;
         if (max_y < y0) continue;
@@ -939,41 +963,58 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
           int sum_z = sz_v[i0] + sz_v[i1] + sz_v[i2];
           unsigned short col;
 
+          /* Clean painter decal Z-bias so lights, exhausts, bezel & stripes never Z-fight */
+          if (mat == 6 || mat == 7 || mat == 8) sum_z -= 900;
+          else if (mat == 9) sum_z -= 280;
+          else if (mat == 2) sum_z -= 240;
+          if (sum_z < 64) sum_z = 64;
+
           if (hologram) {
             /* Shimmering translucent Dioptase cyan-emerald hologram! */
             col = (mat == MAT_STRIPE || mat == MAT_CANOPY) ? 0x0FFF : ((mat == MAT_TAILLIGHT) ? 0x0F6F : 0x0DF5);
           } else if (mat == 6) {
-            /* MAT_TAILLIGHT: blaze blazing crimson when braking, bright ruby otherwise! */
-            col = braking ? 0x057F : 0x012D;
+            /* MAT_TAILLIGHT: hot glowing crimson when braking, crisp ruby LEDs when cruising */
+            col = braking ? 0x036F : 0x012D;
           } else if (mat == 8) {
-            /* MAT_EXHAUST: glow bright cyan/gold/magenta when boosting! */
+            /* MAT_EXHAUST: glow bright cyan/gold/magenta when boosting, hot titanium otherwise */
             if (boost_tier >= 3) col = 0x0F6F;
             else if (boost_tier == 2) col = 0x03EF;
             else if (boost_tier == 1) col = 0x0FE4;
-            else col = 0x0247;
+            else col = 0x0358;
           } else if (mat == 7) {
-            /* MAT_HEADLIGHT */
-            col = 0x0CFF;
+            /* MAT_HEADLIGHT: bright warm xenon beam */
+            col = 0x0BFF;
+          } else if (mat == 5) {
+            /* MAT_WHEEL: rich dark rubber tire */
+            int ndl = (nx * lx + ny * ly + nz * lz) >> 8;
+            int off = clamp_i(1 + (ndl >> 7), 0, 2);
+            col = biome_shades[(sh_lv << 8) + 16 + off];
+          } else if (mat == 9) {
+            /* MAT_DIFFUSER / taillight housing bezel: deep carbon fiber */
+            int ndl = (nx * lx + ny * ly + nz * lz) >> 8;
+            int off = clamp_i(2 + (ndl >> 6), 1, 4);
+            col = biome_shades[(sh_lv << 8) + 16 + off];
           } else {
-            /* Diffuse Lambertian + metallic Specular Highlight shading! */
+            /* Crisp arcade cel-shading + subtle metallic sheen (never washes out to white!) */
             int ndl = (nx * lx + ny * ly + nz * lz) >> 8;     /* -256..+256 */
-            int ndh = (nx * hx + ny * hy + nz * hz) >> 9;     /* Specular proxy */
+            int ndh = (nx * hx + ny * hy + nz * hz) >> 8;     /* -256..+256 */
             int p_idx = mat_pal[mat];
             int ramp_base = p_idx & 0xF0;
             int ramp_off = p_idx & 0x0F;
             int lit_off = ramp_off + (ndl >> 5) - 1;
-            int sh_lv = clamp_i(base_shade, 0, 15);
 
-            /* Bright specular sheen across hood, canopy & wing! */
-            if (ndh > 135 && (mat == 0 || mat == 3 || mat == 4 || mat == 2)) {
-              lit_off += 4;
-              if (sh_lv < 12) sh_lv = 13;
+            if (mat == 3) {
+              /* MAT_CANOPY: glossy deep dark windshield with narrow bright reflection glint */
+              lit_off = ramp_off + (ndl >> 6) - 2;
+              if (ndh > 195) lit_off += 4;
+              if (lit_off < 1) lit_off = 1; else if (lit_off > 13) lit_off = 13;
+            } else {
+              /* Painted body / stripe / wing: saturated colors with tasteful specular highlight */
+              if (ndh > 185) lit_off += 2;
+              if (base_shade >= 13) lit_off += 2;
+              if (lit_off < 2) lit_off = 2; else if (lit_off > 14) lit_off = 14;
             }
-            /* Tunnel overhead light reflection boost! */
-            if (base_shade >= 13) lit_off += 2;
-            if (lit_off < 1) lit_off = 1; else if (lit_off > 15) lit_off = 15;
             col = biome_shades[(sh_lv << 8) + ramp_base + lit_off];
-            (void)pal_fog;
           }
 
           order[vis_cnt] = (sum_z << 8) | i;
@@ -1006,12 +1047,12 @@ static void draw_3d_car_band(unsigned short* buf, int model_id,
                   tri_col[tidx], y0, y1, clip_y, hologram);
   }
 
-  /* Animated twin 3D Nitro / Drift-Boost Exhaust Flame Cones! */
-  if (boost_tier > 0 && !hologram && scale_px >= 20) {
-    int f_len = 8 + boost_tier * 6 + ((frame & 1) ? 4 : 0);
-    int f_w = 3 + boost_tier;
-    int fy = ground_y - ((scale_px * 3) >> 4);
-    int dx_ex = (scale_px * 3) >> 3;
+  /* Animated twin 3D Nitro / Drift-Boost Exhaust Flame Cones anchored right at exhaust tips! */
+  if (boost_tier > 0 && !hologram && scale_px >= 20 && abs_i(yaw) < 180) {
+    int f_len = 5 + boost_tier * 4 + ((frame & 1) ? 3 : 0);
+    int f_w = 2 + boost_tier;
+    int fy = ground_y + 5;
+    int dx_ex = (scale_px * 5) >> 4;
     unsigned short f_outer = (boost_tier >= 3) ? 0x0F4F : (boost_tier == 2 ? 0x02BF : 0x0FE4);
     unsigned short f_inner = 0x0FFF;
     int sgn;
@@ -1110,13 +1151,13 @@ void render_band(struct RenderScene* sc, unsigned short* buf, int y0, int y1) {
       }
       if (seg->prop_l.spr_id != 255) {
         int px = ps->sx_l + fixmul(seg->prop_l.offset_x, ps->scale);
-        int sp_scale = (ps->scale * seg->prop_l.scale) >> 1;
+        int sp_scale = (ps->scale * seg->prop_l.scale) >> 2;
         draw_sprite_band(buf, seg->prop_l.spr_id, px, ps->sy, sp_scale, ps->clip_y,
                          sc->biome, ps->shade, y0, y1);
       }
       if (seg->prop_r.spr_id != 255) {
         int px = ps->sx_r + fixmul(seg->prop_r.offset_x, ps->scale);
-        int sp_scale = (ps->scale * seg->prop_r.scale) >> 1;
+        int sp_scale = (ps->scale * seg->prop_r.scale) >> 2;
         draw_sprite_band(buf, seg->prop_r.spr_id, px, ps->sy, sp_scale, ps->clip_y,
                          sc->biome, ps->shade, y0, y1);
       }
@@ -1124,22 +1165,22 @@ void render_band(struct RenderScene* sc, unsigned short* buf, int y0, int y1) {
         if (rival_seg[r] == sidx) {
           struct RivalCar* rv = &sc->rivals[r];
           int rx = cx + fixmul(rv->x, ps->scale);
-          int r_scale = (ps->half_w * 5) >> 3;
-          if (r_scale > 56) r_scale = 56;
+          int r_scale = (ps->half_w * 3) >> 3;
+          if (r_scale > 44) r_scale = 44;
           draw_3d_car_band(buf, rv->model_id, g_rival_mats[rv->color_set % 7],
                            rx, ps->sy, r_scale,
-                           rv->yaw, 0, rv->roll,
+                           rv->yaw, -36, rv->roll,
                            sc->biome, ps->shade, 0, 0, 0, ps->clip_y, y0, y1, sc->frame);
         }
       }
       if (ghost_seg == sidx) {
         int gx = cx + fixmul(sc->ghost_x, ps->scale);
-        int g_scale = (ps->half_w * 5) >> 3;
-        if (g_scale > 56) g_scale = 56;
+        int g_scale = (ps->half_w * 3) >> 3;
+        if (g_scale > 44) g_scale = 44;
         draw_3d_car_band(buf, g_car_specs[sc->player.car_class].model_id,
                          g_car_specs[sc->player.car_class].mat_pal,
                          gx, ps->sy, g_scale,
-                         sc->ghost_yaw, 0, 0,
+                         sc->ghost_yaw, -36, 0,
                          sc->biome, 0, 0, 0, 1, ps->clip_y, y0, y1, sc->frame);
       }
     }
@@ -1151,13 +1192,13 @@ void render_band(struct RenderScene* sc, unsigned short* buf, int y0, int y1) {
     int bounce = (sc->player.speed > 2000 && ((sc->frame >> 1) & 1)) ? 1 : 0;
     int off_jolt = sc->player.offroad ? ((sc->frame & 1) ? 2 : -1) : 0;
     int car_x = (VIEW_W >> 1) - (sc->player.drift_dir * 8);
-    int car_y = (sc->cam_mode == CAM_WIDE ? 220 : 224) + bounce + off_jolt - (sc->player.y >> 5);
-    int car_scale = (sc->cam_mode == CAM_WIDE) ? 40 : 48;
+    int car_y = (sc->cam_mode == CAM_WIDE ? 202 : 206) + bounce + off_jolt - (sc->player.y >> 5);
+    int car_scale = (sc->cam_mode == CAM_WIDE) ? 44 : 52;
     int car_shade = sc->player.in_tunnel ? (g_segs[sc->base_seg].light ? 13 : 10) : 0;
 
     draw_3d_car_band(buf, spec->model_id, spec->mat_pal,
                      car_x, car_y, car_scale,
-                     sc->player.yaw, sc->player.pitch, sc->player.roll,
+                     sc->player.yaw, -40 + sc->player.pitch, sc->player.roll,
                      sc->biome, car_shade, sc->player.braking || (sc->player.drift_dir != 0),
                      sc->player.boost_timer > 0 ? sc->player.boost_tier : 0,
                      0, VIEW_H, y0, y1, sc->frame);
@@ -1194,13 +1235,14 @@ void render_overlays(struct RenderScene* sc, unsigned short* buf) {
   if ((sc->state == STATE_RACE || sc->state == STATE_COUNTDOWN) && g_seg_count > 0) {
     int cx = 290, cy = 54;
     int p_idx;
-    /* Translucent dark radar backing */
-    for (y = cy - 22; y <= cy + 22; ++y) {
-      int xx;
+    /* Crisp opaque dark radar housing with bright cyan tech border */
+    fill_span_u16(buf + (cy - 22) * VIEW_W, cx - 22, cx + 23, 0x0DD3);
+    fill_span_u16(buf + (cy + 22) * VIEW_W, cx - 22, cx + 23, 0x0DD3);
+    for (y = cy - 21; y <= cy + 21; ++y) {
       unsigned short* row = buf + y * VIEW_W;
-      for (xx = cx - 22; xx <= cx + 22; ++xx) {
-        if (((xx + y) & 1) == 0) row[xx] = 0x0111;
-      }
+      row[cx - 22] = 0x0DD3;
+      fill_span_u16(row, cx - 21, cx + 22, 0x0211);
+      row[cx + 22] = 0x0DD3;
     }
     /* Course loop points */
     for (i = 0; i < MINIMAP_PTS; ++i) {
@@ -1315,38 +1357,49 @@ void render_overlays(struct RenderScene* sc, unsigned short* buf) {
 
 void render_garage_band(struct RenderScene* sc, unsigned short* buf, int y0, int y1) {
   const struct CarSpec* spec = &g_car_specs[sc->garage_car % 3];
-  int hor = 114;
+  int hor = 104;
   int y;
 
-  /* 1. Sleek synthwave showroom backdrop + glowing neon floor grid */
+  /* 1. Sleek automotive studio backdrop + subtle perspective showroom floor */
   for (y = y0; y < y1; ++y) {
     unsigned short* row = buf + y * VIEW_W;
     if (y < hor) {
       int t = (y * 15) / hor;
-      unsigned short c0 = lerp_bgr12(0x0201, 0x0623, t);
-      unsigned short c1 = lerp_bgr12(0x0201, 0x0623, t < 15 ? t + 1 : 15);
+      unsigned short c0 = lerp_bgr12(0x0210, 0x0531, t);
+      unsigned short c1 = lerp_bgr12(0x0210, 0x0531, t < 15 ? t + 1 : 15);
       draw_dither_sky_row(row, y, c0, c1, (y & 3));
+      /* Soft studio spotlight halo behind the spinning supercar */
+      if (y >= 46 && y < hor) {
+        int dy = y - 82;
+        int rad2 = 52 * 52 - dy * dy;
+        if (rad2 > 0) {
+          int hw = 0;
+          while ((hw + 1) * (hw + 1) <= rad2 * 3) ++hw;
+          fill_span_u16(row, 160 - hw, 160 + hw, lerp_bgr12(c0, 0x0752, 8));
+        }
+      }
+    } else if (y == hor) {
+      fill_span_u16(row, 0, VIEW_W, 0x0B83);
     } else {
-      int dy = y - hor + 1;
-      int grid_z = (2200 / dy) + (sc->frame << 1);
-      int is_hline = ((grid_z & 31) < 3);
-      unsigned short bg = lerp_bgr12(0x0312, 0x0101, clamp_i(dy >> 3, 0, 15));
-      fill_span_u16(row, 0, VIEW_W, is_hline ? 0x0937 : bg);
-      /* Perspective neon vertical grid lines converging toward horizon */
+      int dy = y - hor;
+      int grid_z = (1800 / (dy + 2)) + (sc->frame << 1);
+      int is_hline = ((grid_z & 31) == 0);
+      unsigned short bg = lerp_bgr12(0x0321, 0x0110, clamp_i(dy >> 3, 0, 15));
+      fill_span_u16(row, 0, VIEW_W, is_hline ? 0x0542 : bg);
       {
         int k;
         for (k = -5; k <= 5; ++k) {
-          int gx = (VIEW_W >> 1) + (k * dy * 3) / 4;
-          if (gx >= 0 && gx < VIEW_W) row[gx] = 0x0C5B;
+          int gx = (VIEW_W >> 1) + (k * dy * 4) / 5;
+          if (gx >= 0 && gx < VIEW_W) row[gx] = 0x0542;
         }
       }
     }
   }
 
-  /* 2. Glowing circular neon turntable pedestal beneath the car */
+  /* 2. Brushed-metal circular turntable pedestal with glowing cyan rim */
   {
-    int cy = 178;
-    int rx = 96, ry = 22;
+    int cy = 152;
+    int rx = 104, ry = 20;
     int ry0 = clamp_i(cy - ry, y0, y1);
     int ry1 = clamp_i(cy + ry + 1, y0, y1);
     for (y = ry0; y < ry1; ++y) {
@@ -1355,17 +1408,18 @@ void render_garage_band(struct RenderScene* sc, unsigned short* buf, int y0, int
       int w = 0;
       if (num <= 0) continue;
       while ((w + 1) * (w + 1) <= (num * rx * rx) / (ry * ry)) ++w;
-      fill_span_u16(buf + y * VIEW_W, 160 - w, 160 + w, (abs_i(dy) >= ry - 2) ? 0x0FE5 : 0x0324);
+      fill_span_u16(buf + y * VIEW_W, 160 - w, 160 + w,
+                    (abs_i(dy) >= ry - 2) ? 0x0EE4 : ((dy < 0) ? 0x0432 : 0x0321));
       if (w > 4) {
-        buf[y * VIEW_W + 160 - w] = 0x0FE5;
-        buf[y * VIEW_W + 160 + w - 1] = 0x0FE5;
+        buf[y * VIEW_W + 160 - w] = 0x0EE4;
+        buf[y * VIEW_W + 160 + w - 1] = 0x0EE4;
       }
     }
   }
 
-  /* 3. Smoothly spinning 3D Polygon Supercar with live specular reflections! */
+  /* 3. Big crisp spinning 3D Polygon Supercar centered above stats panel! */
   draw_3d_car_band(buf, spec->model_id, spec->mat_pal,
-                   160, 178, 56,
-                   sc->garage_angle & TRIG_MASK, -32, 0,
-                   BIOME_NEON, 0, 0, 1, 0, VIEW_H, y0, y1, sc->frame);
+                   160, 150, 68,
+                   sc->garage_angle & TRIG_MASK, -44, 0,
+                   BIOME_EMERALD, 0, 0, 0, 0, VIEW_H, y0, y1, sc->frame);
 }

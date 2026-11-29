@@ -16,17 +16,17 @@ struct MinimapPt g_minimap[MINIMAP_PTS];
 
 /* Six distinct visual biomes (12-bit 0x0BGR sky/horizon colors + 256-color palette indices). */
 const struct BiomeDesc g_biomes[NUM_BIOMES] = {
-  /* 0: EMERALD COAST -- warm sunset beach & turquoise ocean */
+  /* 0: EMERALD COAST -- OutRun sunlit azure sky, lush palms & turquoise bay */
   {
     "EMERALD COAST", "SUNSET BAY HIGHWAY", 0,
-    0x0721, 0x055C, 0x04AF,   /* sky: deep twilight blue -> coral -> warm golden horizon */
-    0x02EF, 0x028F,           /* sun: bright yellow-gold -> sunset orange */
-    0x0644, 0x0442,           /* distant mountains / coastal headland */
-    22, 20,                   /* asphalt dark/light */
-    106, 15,                  /* red / white rumble curbs */
-    140,                      /* gold dashed centerlines */
-    153, 151,                 /* left terrain: golden beach sand */
-    71, 68,                   /* right terrain: animated turquoise ocean! */
+    0x0B41, 0x0C84, 0x06CF,   /* sky: crisp azure zenith -> turquoise mid -> warm golden horizon */
+    0x04FF, 0x02BF,           /* sun: brilliant golden sun -> warm apricot rim */
+    0x0653, 0x0452,           /* deep coastal headland silhouettes */
+    22, 20,                   /* crisp charcoal asphalt */
+    104, 15,                  /* vivid racing red / pure white rumble curbs */
+    140,                      /* solar gold dashed centerlines */
+    168, 165,                 /* left terrain: lush emerald coastal grass! */
+    55, 52,                   /* right terrain: vibrant sparkling turquoise bay! */
     24, 141,                  /* tunnel wall / warm sodium lamps */
     1, 0,                     /* ocean shimmer, daytime */
     140, 170, 130             /* warm afternoon sun vector */
@@ -64,15 +64,15 @@ const struct BiomeDesc g_biomes[NUM_BIOMES] = {
   /* 3: ALPINE MIDNIGHT -- aurora borealis snow mountain pass */
   {
     "ALPINE MIDNIGHT", "AURORA GLACIER SWITCHBACK", 3,
-    0x0210, 0x0431, 0x0463,   /* sky: deep polar black-blue -> emerald aurora -> ice mist */
-    0x0DE8, 0x0AF4,           /* glowing moon / emerald aurora core */
-    0x0543, 0x0432,           /* snow-capped alpine peaks */
-    23, 20,                   /* frost-dusted dark asphalt */
-    61, 189,                  /* ice cyan / snow white curbs */
+    0x0310, 0x0531, 0x0664,   /* sky: polar midnight blue -> aurora teal -> cool ice mist */
+    0x0DF9, 0x0AE5,           /* luminous moon / emerald aurora core */
+    0x0643, 0x0432,           /* snow-capped alpine peaks */
+    22, 19,                   /* crisp dark winter asphalt */
+    60, 189,                  /* electric ice cyan / snow white curbs */
     188,                      /* frosty lane lines */
-    187, 184,                 /* left: deep snowdrifts */
-    186, 182,                 /* right: moonlit glacier */
-    25, 141,                  /* stone snow-shed tunnel / warm golden lamps */
+    181, 178,                 /* left: cool moonlit blue-silver snowbanks */
+    180, 177,                 /* right: shadowed glacier drifts */
+    24, 141,                  /* stone snow-shed tunnel / warm golden lamps */
     3, 1,                     /* falling snow particles, night (headlights!) */
     -110, 165, 160
   },
@@ -549,17 +549,17 @@ void track_generate(int biome, int mode) {
     add_boost_pad(790, -1);
     add_boost_pad(960, 0);
   } else { /* BIOME_STARLIGHT */
-    /* Hyperspeed orbital skyway: colossal hills, crystal tunnels, boost chains! */
-    add_section(&c, 10, 44, 10,   0,  1600, SEG_F_WET);
-    add_section(&c, 20, 44, 20,  52,  3600, SEG_F_WET);
-    add_section(&c, 20, 44, 20, -52, -3800, SEG_F_WET);
-    add_section(&c, 16, 58, 16,  38,  2600, SEG_F_TUNNEL);
-    add_section(&c, 22, 48, 22, -62, -2800, SEG_F_WET);
-    add_section(&c, 22, 48, 22,  62,  3200, SEG_F_WET);
-    add_section(&c, 18, 54, 18, -42, -3200, SEG_F_WET);
-    add_section(&c, 16, 56, 16,  48,  2200, SEG_F_TUNNEL);
-    add_section(&c, 20, 44, 20, -56, -2400, SEG_F_WET);
-    add_section(&c, 16, 78, 16,   0, -1000, SEG_F_WET);
+    /* Hyperspeed orbital skyway: sweeping cosmic hills, crystal tunnels, boost chains! */
+    add_section(&c, 10, 44, 10,   0,   600, SEG_F_WET);
+    add_section(&c, 20, 44, 20,  52,  1800, SEG_F_WET);
+    add_section(&c, 20, 44, 20, -52, -1700, SEG_F_WET);
+    add_section(&c, 16, 58, 16,  38,  1400, SEG_F_TUNNEL);
+    add_section(&c, 22, 48, 22, -62, -1600, SEG_F_WET);
+    add_section(&c, 22, 48, 22,  62,  1800, SEG_F_WET);
+    add_section(&c, 18, 54, 18, -42, -1700, SEG_F_WET);
+    add_section(&c, 16, 56, 16,  48,  1400, SEG_F_TUNNEL);
+    add_section(&c, 20, 44, 20, -56, -1500, SEG_F_WET);
+    add_section(&c, 16, 78, 16,   0,  -500, SEG_F_WET);
     g_seg_count = c;
     add_boost_pad(60, 0);
     add_boost_pad(185, 1);

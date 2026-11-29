@@ -54,26 +54,26 @@ def build_palette():
      11: Ice / Snow / Cool White (176..191)
      12: Volcanic Magma / Ember (192..207)
      13: Bark / Bronze / Earth (208..223)
-     14: Tinted Canopy / Metallic Blue-Gray (224..239)
+     14: Tinted Canopy / Glossy Glass (224..239)
      15: Neon Accents / Special Emissive (240..255)
     """
     ramps = [
         # (dark_rgb, mid_rgb, bright_rgb)
         ((10, 12, 16),   (120, 126, 138), (255, 255, 255)),  # 0: Grays / Chrome
-        ((16, 18, 24),   (64, 68, 78),    (168, 174, 186)),  # 1: Asphalt / Slate
-        ((6, 40, 32),    (16, 176, 132),  (160, 255, 224)),  # 2: Dioptase Emerald
-        ((6, 36, 56),    (18, 192, 242),  (192, 252, 255)),  # 3: Electric Cyan
-        ((8, 18, 56),    (28, 92, 220),   (150, 206, 255)),  # 4: Cobalt / Ocean
-        ((38, 8, 56),    (216, 32, 204),  (255, 170, 250)),  # 5: Neon Magenta
-        ((48, 6, 12),    (224, 24, 38),   (255, 168, 160)),  # 6: Racing Crimson
-        ((56, 18, 4),    (246, 108, 18),  (255, 214, 130)),  # 7: Sunset Orange
-        ((60, 44, 6),    (246, 202, 24),  (255, 250, 185)),  # 8: Solar Gold
-        ((58, 32, 18),   (196, 118, 68),  (252, 218, 164)),  # 9: Sand / Canyon
-        ((10, 38, 14),   (42, 146, 52),   (156, 232, 124)),  # 10: Palm / Pine Green
-        ((48, 68, 96),   (168, 208, 240), (248, 252, 255)),  # 11: Ice / Snow
-        ((42, 8, 6),     (236, 62, 14),   (255, 220, 96)),   # 12: Magma / Ember
-        ((34, 20, 12),   (126, 78, 44),   (218, 170, 124)),  # 13: Wood / Bronze
-        ((12, 20, 36),   (48, 76, 116),   (180, 224, 255)),  # 14: Canopy Glass
+        ((14, 16, 22),   (56, 60, 72),    (168, 174, 188)),  # 1: Asphalt / Slate
+        ((4, 38, 30),    (14, 178, 132),  (138, 255, 218)),  # 2: Dioptase Emerald
+        ((6, 36, 58),    (16, 196, 245),  (180, 252, 255)),  # 3: Electric Cyan
+        ((8, 20, 62),    (24, 108, 224),  (140, 212, 255)),  # 4: Cobalt / Ocean
+        ((40, 8, 58),    (218, 32, 202),  (255, 160, 248)),  # 5: Neon Magenta
+        ((48, 6, 12),    (226, 24, 38),   (255, 152, 146)),  # 6: Racing Crimson
+        ((58, 18, 4),    (246, 112, 18),  (255, 212, 124)),  # 7: Sunset Orange
+        ((64, 44, 6),    (248, 204, 24),  (255, 250, 176)),  # 8: Solar Gold
+        ((64, 38, 20),   (212, 148, 86),  (252, 226, 172)),  # 9: Sand / Canyon
+        ((8, 40, 14),    (38, 156, 56),   (148, 236, 120)),  # 10: Palm / Grass Green
+        ((44, 66, 98),   (152, 194, 232), (242, 248, 255)),  # 11: Ice / Snow
+        ((42, 8, 6),     (238, 66, 14),   (255, 222, 92)),   # 12: Magma / Ember
+        ((32, 18, 10),   (126, 78, 42),   (216, 168, 120)),  # 13: Wood / Bronze
+        ((8, 14, 28),    (26, 54, 96),    (148, 214, 255)),  # 14: Glossy Dark Canopy Glass
         ((24, 16, 48),   (128, 255, 48),  (255, 255, 255)),  # 15: Neon Lime/Special
     ]
     pal = []
@@ -93,20 +93,20 @@ def build_palette():
     return pal
 
 BIOME_FOGS = [
-    (250, 152, 92),   # 0: Emerald Coast (warm golden sunset haze)
-    (26, 16, 58),     # 1: Neon Metropolis (deep electric indigo night haze)
-    (232, 134, 78),   # 2: Red Rock Canyon (warm desert dust haze)
-    (18, 34, 58),     # 3: Alpine Midnight (cold starlit blue mist)
-    (112, 34, 18),    # 4: Volcanic Caldera (smoky ember glow haze)
-    (12, 16, 42),     # 5: Starlight Skyway (deep orbital cosmos)
+    (228, 192, 138),  # 0: Emerald Coast (warm sunlit coastal horizon mist)
+    (28, 16, 62),     # 1: Neon Metropolis (deep electric indigo night haze)
+    (234, 158, 96),   # 2: Red Rock Canyon (warm golden desert haze)
+    (22, 42, 74),     # 3: Alpine Midnight (cold starlit blue mist)
+    (118, 36, 18),    # 4: Volcanic Caldera (smoky ember glow haze)
+    (12, 18, 46),     # 5: Starlight Skyway (deep orbital cosmos)
 ]
 
 def build_shade_tables(pal):
     """
     For each biome (0..5), build 16 shade levels of 256 12-bit 0x0BGR entries:
-      levels 0..9:  normal -> distance fog blend (0 = crisp near, 9 = deep horizon fog)
+      levels 0..9:  normal -> distance fog blend (0 = crisp near, 9 = soft horizon haze)
       levels 10..11: dark shadow / tunnel interior shading
-      levels 12..15: bright specular / headlight / tunnel lamp boost
+      levels 12..15: subtle headlight / lamp / metallic highlight boost
     """
     tables = []
     for b_idx, fog in enumerate(BIOME_FOGS):
@@ -115,19 +115,16 @@ def build_shade_tables(pal):
             row = []
             for ci, (r, g, b) in enumerate(pal):
                 if lv <= 9:
-                    f = (lv / 9.0) ** 1.35 * 0.84
+                    f = (lv / 9.0) ** 1.55 * 0.72
                     nr = lerp(r, fog[0], f)
                     ng = lerp(g, fog[1], f)
                     nb = lerp(b, fog[2], f)
                 elif lv == 10:
-                    # Shadow / downhill / light tunnel dim
-                    nr, ng, nb = r * 0.58, g * 0.58, b * 0.64
+                    nr, ng, nb = r * 0.58, g * 0.58, b * 0.65
                 elif lv == 11:
-                    # Deep tunnel shadow
                     nr, ng, nb = r * 0.34, g * 0.34, b * 0.42
                 else:
-                    # Specular / lamp / headlight boost (12..15)
-                    boost = (lv - 11) * 0.22
+                    boost = (lv - 11) * 0.10
                     nr = lerp(r, 255.0, boost)
                     ng = lerp(g, 255.0, boost)
                     nb = lerp(b, 255.0, boost)
@@ -140,7 +137,6 @@ def build_shade_tables(pal):
 # 2. True 3D Sculpted Supercar Meshes
 # ---------------------------------------------------------------------------
 
-# Material IDs per triangle face
 MAT_BODY = 0
 MAT_BODY_DARK = 1
 MAT_STRIPE = 2
@@ -154,13 +150,14 @@ MAT_DIFFUSER = 9
 
 def make_car_mesh(style='gtr'):
     """
-    Build a sleek low-poly 3D arcade supercar mesh in local coordinates:
+    Build an unmistakable, iconic low-poly 3D arcade supercar mesh in local coords:
       X: -1024..+1024 (right positive)
-      Y: 0..+920      (up positive, 0 = tire contact plane)
-      Z: -1600..+1600 (forward positive, camera looks toward +Z from behind -Z)
-    Returns (verts, tris) where:
-      verts = list of (x, y, z) ints
-      tris  = list of (v0, v1, v2, nx, ny, nz, mat) with outward CCW winding
+      Y: 0..+880      (up positive, 0 = tire contact plane)
+      Z: -1560..+1560 (forward positive; camera looks toward +Z from behind -Z)
+    Winding convention:
+      (vb - va) x (vc - va) aligns with outward normal.
+      In screen space (+X right, +Y down) looking toward +Z, front-facing faces
+      have strictly POSITIVE screen-space cross product (cross > 0)!
     """
     verts = []
     tris = []
@@ -174,7 +171,6 @@ def make_car_mesh(style='gtr'):
         va, vb, vc = verts[a], verts[b], verts[c]
         ux, uy, uz = vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]
         wx, wy, wz = vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]
-        # Normal = u x w (right-handed: +X right, +Y up, +Z forward)
         nx = uy * wz - uz * wy
         ny = uz * wx - ux * wz
         nz = ux * wy - uy * wx
@@ -193,7 +189,8 @@ def make_car_mesh(style='gtr'):
         add_tri(a, b, c, mat, outward)
         add_tri(a, c, d, mat, outward)
 
-    def add_box(x0, x1, y0, y1, z0, z1, mat_all, mat_back=None, mat_top=None):
+    def add_wheel(x0, x1, y0, y1, z0, z1, is_left):
+        """Compact dark tire with visible rear tread and outer metallic rim!"""
         v000 = add_v(x0, y0, z0)
         v100 = add_v(x1, y0, z0)
         v110 = add_v(x1, y1, z0)
@@ -202,89 +199,112 @@ def make_car_mesh(style='gtr'):
         v101 = add_v(x1, y0, z1)
         v111 = add_v(x1, y1, z1)
         v011 = add_v(x0, y1, z1)
-        # Back (-Z)
-        add_quad(v000, v100, v110, v010, mat_back if mat_back is not None else mat_all, (0, 0, -1))
-        # Front (+Z)
-        add_quad(v001, v011, v111, v101, mat_all, (0, 0, 1))
-        # Top (+Y)
-        add_quad(v010, v110, v111, v011, mat_top if mat_top is not None else mat_all, (0, 1, 0))
-        # Left (-X)
-        add_quad(v000, v010, v011, v001, mat_all, (-1, 0, 0))
-        # Right (+X)
-        add_quad(v100, v101, v111, v110, mat_all, (1, 0, 0))
+        # Back (-Z) and Front (+Z) tire tread
+        add_quad(v000, v100, v110, v010, MAT_WHEEL, (0, 0, -1))
+        add_quad(v001, v011, v111, v101, MAT_WHEEL, (0, 0, 1))
+        # Outer sidewall + inner alloy hub cap
+        if is_left:
+            add_quad(v000, v010, v011, v001, MAT_WHEEL, (-1, 0, 0))
+            ym = (y0 + y1) * 0.5
+            zm = (z0 + z1) * 0.5
+            yr = (y1 - y0) * 0.28
+            zr = (z1 - z0) * 0.28
+            r0 = add_v(x0 - 14, ym - yr, zm - zr)
+            r1 = add_v(x0 - 14, ym + yr, zm - zr)
+            r2 = add_v(x0 - 14, ym + yr, zm + zr)
+            r3 = add_v(x0 - 14, ym - yr, zm + zr)
+            add_quad(r0, r1, r2, r3, MAT_STRIPE, (-1, 0, 0))
+        else:
+            add_quad(v100, v101, v111, v110, MAT_WHEEL, (1, 0, 0))
+            ym = (y0 + y1) * 0.5
+            zm = (z0 + z1) * 0.5
+            yr = (y1 - y0) * 0.28
+            zr = (z1 - z0) * 0.28
+            r0 = add_v(x1 + 14, ym - yr, zm - zr)
+            r1 = add_v(x1 + 14, ym - yr, zm + zr)
+            r2 = add_v(x1 + 14, ym + yr, zm + zr)
+            r3 = add_v(x1 + 14, ym + yr, zm - zr)
+            add_quad(r0, r1, r2, r3, MAT_STRIPE, (1, 0, 0))
 
-    # Tuning parameters per supercar model
     if style == 'gtr':
-        w_rear, w_mid, w_front = 960, 920, 820
-        h_belt_r, h_belt_f = 500, 360
-        h_roof, w_roof_r, w_roof_f = 840, 560, 520
-        wing_h, wing_w, wing_z = 740, 960, -1420
+        w_rear, w_mid, w_front = 960, 910, 820
+        h_belt_r, h_belt_f = 510, 350
+        h_roof, w_roof_r, w_roof_f = 840, 560, 510
+        wing_h, wing_w, wing_z = 695, 960, -1420
     elif style == 'f1':
-        w_rear, w_mid, w_front = 980, 880, 520
-        h_belt_r, h_belt_f = 440, 260
-        h_roof, w_roof_r, w_roof_f = 760, 380, 340
-        wing_h, wing_w, wing_z = 780, 980, -1480
+        w_rear, w_mid, w_front = 980, 860, 560
+        h_belt_r, h_belt_f = 460, 270
+        h_roof, w_roof_r, w_roof_f = 760, 410, 360
+        wing_h, wing_w, wing_z = 720, 980, -1460
     elif style == 'kitsune':
         w_rear, w_mid, w_front = 1000, 940, 860
-        h_belt_r, h_belt_f = 520, 380
-        h_roof, w_roof_r, w_roof_f = 820, 600, 560
-        wing_h, wing_w, wing_z = 700, 1020, -1440
-    else:  # rival coupe (compact fast mesh)
-        w_rear, w_mid, w_front = 920, 880, 780
-        h_belt_r, h_belt_f = 480, 350
-        h_roof, w_roof_r, w_roof_f = 800, 520, 480
-        wing_h, wing_w, wing_z = 680, 900, -1380
+        h_belt_r, h_belt_f = 520, 365
+        h_roof, w_roof_r, w_roof_f = 825, 600, 550
+        wing_h, wing_w, wing_z = 665, 1020, -1430
+    else:  # rival coupe
+        w_rear, w_mid, w_front = 920, 870, 780
+        h_belt_r, h_belt_f = 490, 345
+        h_roof, w_roof_r, w_roof_f = 805, 530, 480
+        wing_h, wing_w, wing_z = 660, 910, -1390
 
-    # Lower chassis hull (rear z=-1480, mid-rear z=-700, mid-front z=600, nose z=1520)
-    y_bot = 150
-    rlb = add_v(-w_rear, y_bot, -1460)
-    rrb = add_v( w_rear, y_bot, -1460)
-    rlt = add_v(-w_rear * 0.94, h_belt_r, -1420)
-    rrt = add_v( w_rear * 0.94, h_belt_r, -1420)
+    # --- 1. Sculpted Main Chassis Hull ---
+    y_bot = 195
+    rlb = add_v(-w_rear, y_bot, -1450)
+    rrb = add_v( w_rear, y_bot, -1450)
+    rlt = add_v(-w_rear * 0.94, h_belt_r, -1400)
+    rrt = add_v( w_rear * 0.94, h_belt_r, -1400)
 
-    mlb = add_v(-w_mid, y_bot - 10, 450)
-    mrb = add_v( w_mid, y_bot - 10, 450)
-    mlt = add_v(-w_mid * 0.92, h_belt_r - 50, 480)
-    mrt = add_v( w_mid * 0.92, h_belt_r - 50, 480)
+    mlb = add_v(-w_mid, 145, 420)
+    mrb = add_v( w_mid, 145, 420)
+    mlt = add_v(-w_mid * 0.92, h_belt_r - 55, 450)
+    mrt = add_v( w_mid * 0.92, h_belt_r - 55, 450)
 
-    flb = add_v(-w_front, y_bot - 20, 1480)
-    frb = add_v( w_front, y_bot - 20, 1480)
-    flt = add_v(-w_front * 0.88, h_belt_f, 1420)
-    frt = add_v( w_front * 0.88, h_belt_f, 1420)
+    flb = add_v(-w_front, 130, 1470)
+    frb = add_v( w_front, 130, 1470)
+    flt = add_v(-w_front * 0.88, h_belt_f, 1410)
+    frt = add_v( w_front * 0.88, h_belt_f, 1410)
 
-    # Rear fascia (bumper/tail panel)
+    # Rear fascia (bumper/tail body panel)
     add_quad(rlb, rrb, rrt, rlt, MAT_BODY_DARK, (0, 0, -1))
-    # Rear lower diffuser inset
-    dl0 = add_v(-640, 120, -1490)
-    dr0 = add_v( 640, 120, -1490)
-    dr1 = add_v( 580, 270, -1480)
-    dl1 = add_v(-580, 270, -1480)
+
+    # Rear lower carbon diffuser inset (cleanly between the two rear tires)
+    dl0 = add_v(-610, 135, -1488)
+    dr0 = add_v( 610, 135, -1488)
+    dr1 = add_v( 570, 275, -1482)
+    dl1 = add_v(-570, 275, -1482)
     add_quad(dl0, dr0, dr1, dl1, MAT_DIFFUSER, (0, 0, -1))
 
-    # Glowing Twin / Quad Taillight bar on rear fascia
-    tl_l0 = add_v(-840, 310, -1475)
-    tl_l1 = add_v(-320, 310, -1475)
-    tl_l2 = add_v(-300, 430, -1460)
-    tl_l3 = add_v(-820, 430, -1460)
+    # Dark full-width taillight housing bar (creates razor-sharp contrast!)
+    tb0 = add_v(-860, 320, -1478)
+    tb1 = add_v( 860, 320, -1478)
+    tb2 = add_v( 840, 442, -1462)
+    tb3 = add_v(-840, 442, -1462)
+    add_quad(tb0, tb1, tb2, tb3, MAT_DIFFUSER, (0, 0, -1))
+
+    # Blazing Twin LED Taillight Clusters
+    tl_l0 = add_v(-820, 340, -1512)
+    tl_l1 = add_v(-330, 340, -1512)
+    tl_l2 = add_v(-315, 422, -1498)
+    tl_l3 = add_v(-805, 422, -1498)
     add_quad(tl_l0, tl_l1, tl_l2, tl_l3, MAT_TAILLIGHT, (0, 0, -1))
 
-    tl_r0 = add_v( 320, 310, -1475)
-    tl_r1 = add_v( 840, 310, -1475)
-    tl_r2 = add_v( 820, 430, -1460)
-    tl_r3 = add_v( 300, 430, -1460)
+    tl_r0 = add_v( 330, 340, -1512)
+    tl_r1 = add_v( 820, 340, -1512)
+    tl_r2 = add_v( 805, 422, -1498)
+    tl_r3 = add_v( 315, 422, -1498)
     add_quad(tl_r0, tl_r1, tl_r2, tl_r3, MAT_TAILLIGHT, (0, 0, -1))
 
-    # Twin glowing exhaust tips
-    ex_l0 = add_v(-420, 145, -1505)
-    ex_l1 = add_v(-220, 145, -1505)
-    ex_l2 = add_v(-220, 235, -1500)
-    ex_l3 = add_v(-420, 235, -1500)
+    # Twin glowing exhaust tips inside diffuser
+    ex_l0 = add_v(-440, 158, -1522)
+    ex_l1 = add_v(-250, 158, -1522)
+    ex_l2 = add_v(-250, 232, -1518)
+    ex_l3 = add_v(-440, 232, -1518)
     add_quad(ex_l0, ex_l1, ex_l2, ex_l3, MAT_EXHAUST, (0, 0, -1))
 
-    ex_r0 = add_v( 220, 145, -1505)
-    ex_r1 = add_v( 420, 145, -1505)
-    ex_r2 = add_v( 420, 235, -1500)
-    ex_r3 = add_v( 220, 235, -1500)
+    ex_r0 = add_v( 250, 158, -1522)
+    ex_r1 = add_v( 440, 158, -1522)
+    ex_r2 = add_v( 440, 232, -1518)
+    ex_r3 = add_v( 250, 232, -1518)
     add_quad(ex_r0, ex_r1, ex_r2, ex_r3, MAT_EXHAUST, (0, 0, -1))
 
     # Left & Right side body panels
@@ -293,79 +313,101 @@ def make_car_mesh(style='gtr'):
     add_quad(rrb, mrb, mrt, rrt, MAT_BODY, (1, 0, 0))
     add_quad(mrb, frb, frt, mrt, MAT_BODY, (1, 0, 0))
 
-    # Front nose & headlights
+    # Front nose, dark air intake grille & glowing headlights
     add_quad(flb, flt, frt, frb, MAT_BODY_DARK, (0, 0, 1))
-    add_quad(flt, mlt, mrt, frt, MAT_BODY, (0, 1, 0.25))  # Sloped front hood
-    # Center racing stripe on hood
-    sh0 = add_v(-170, h_belt_f + 8, 1380)
-    sh1 = add_v( 170, h_belt_f + 8, 1380)
-    sh2 = add_v( 190, h_belt_r - 42, 480)
-    sh3 = add_v(-190, h_belt_r - 42, 480)
-    add_quad(sh0, sh3, sh2, sh1, MAT_STRIPE, (0, 1, 0.2))
+    if style != 'rival':
+        fg0 = add_v(-w_front * 0.62, 150, 1500)
+        fg1 = add_v( w_front * 0.62, 150, 1500)
+        fg2 = add_v( w_front * 0.56, 250, 1490)
+        fg3 = add_v(-w_front * 0.56, 250, 1490)
+        add_quad(fg0, fg3, fg2, fg1, MAT_DIFFUSER, (0, 0, 1))
+        hl0 = add_v(-w_front * 0.84, 245, 1492)
+        hl1 = add_v(-w_front * 0.42, 245, 1492)
+        hl2 = add_v(-w_front * 0.40, 325, 1474)
+        hl3 = add_v(-w_front * 0.80, 325, 1474)
+        add_quad(hl0, hl3, hl2, hl1, MAT_HEADLIGHT, (0, 0, 1))
+        hr0 = add_v( w_front * 0.42, 245, 1492)
+        hr1 = add_v( w_front * 0.84, 245, 1492)
+        hr2 = add_v( w_front * 0.80, 325, 1474)
+        hr3 = add_v( w_front * 0.40, 325, 1474)
+        add_quad(hr0, hr3, hr2, hr1, MAT_HEADLIGHT, (0, 0, 1))
 
-    # Rear engine deck (between canopy and tail)
+    # Sloped front hood + rear engine deck
+    add_quad(flt, mlt, mrt, frt, MAT_BODY, (0, 1, 0.25))
     add_quad(rlt, rrt, mrt, mlt, MAT_BODY, (0, 1, 0))
 
-    # Sculpted cockpit canopy greenhouse
-    c_rl = add_v(-w_roof_r, h_roof, -620)
-    c_rr = add_v( w_roof_r, h_roof, -620)
-    c_fl = add_v(-w_roof_f, h_roof - 25, 240)
-    c_fr = add_v( w_roof_f, h_roof - 25, 240)
+    # Crisp center racing stripe on hood
+    sh0 = add_v(-155, h_belt_f + 16, 1360)
+    sh1 = add_v( 155, h_belt_f + 16, 1360)
+    sh2 = add_v( 175, h_belt_r - 36, 480)
+    sh3 = add_v(-175, h_belt_r - 36, 480)
+    add_quad(sh0, sh3, sh2, sh1, MAT_STRIPE, (0, 1, 0.2))
 
-    b_rl = add_v(-w_rear * 0.78, h_belt_r + 10, -1180)
-    b_rr = add_v( w_rear * 0.78, h_belt_r + 10, -1180)
-    b_fl = add_v(-w_mid * 0.80, h_belt_r - 40, 620)
-    b_fr = add_v( w_mid * 0.80, h_belt_r - 40, 620)
+    # --- 2. Sculpted Cockpit Canopy Greenhouse ---
+    c_rl = add_v(-w_roof_r, h_roof, -560)
+    c_rr = add_v( w_roof_r, h_roof, -560)
+    c_fl = add_v(-w_roof_f, h_roof - 25, 220)
+    c_fr = add_v( w_roof_f, h_roof - 25, 220)
 
-    # Roof panel (with stripe!)
+    b_rl = add_v(-w_rear * 0.74, h_belt_r + 12, -1160)
+    b_rr = add_v( w_rear * 0.74, h_belt_r + 12, -1160)
+    b_fl = add_v(-w_mid * 0.78, h_belt_r - 38, 600)
+    b_fr = add_v( w_mid * 0.78, h_belt_r - 38, 600)
+
+    # Painted roof panel + racing stripe on roof
     add_quad(c_rl, c_rr, c_fr, c_fl, MAT_BODY, (0, 1, 0))
-    # Rear fastback glass
-    add_quad(b_rl, b_rr, c_rr, c_rl, MAT_CANOPY, (0, 0.6, -0.8))
-    # Front windshield
-    add_quad(c_fl, c_fr, b_fr, b_fl, MAT_CANOPY, (0, 0.6, 0.8))
-    # Side canopy windows
-    add_quad(b_rl, c_rl, c_fl, b_fl, MAT_CANOPY, (-0.85, 0.45, 0))
-    add_quad(b_rr, b_fr, c_fr, c_rr, MAT_CANOPY, (0.85, 0.45, 0))
+    if style != 'rival':
+        sr0 = add_v(-145, h_roof + 14, -540)
+        sr1 = add_v( 145, h_roof + 14, -540)
+        sr2 = add_v( 145, h_roof - 10, 200)
+        sr3 = add_v(-145, h_roof - 10, 200)
+        add_quad(sr0, sr1, sr2, sr3, MAT_STRIPE, (0, 1, 0))
 
-    # Rear GT Wing Spoiler (raised airfoil + twin pylons!)
-    wl0 = add_v(-wing_w, wing_h, wing_z - 120)
-    wr0 = add_v( wing_w, wing_h, wing_z - 120)
-    wr1 = add_v( wing_w, wing_h - 30, wing_z + 170)
-    wl1 = add_v(-wing_w, wing_h - 30, wing_z + 170)
+    # Glossy dark rear fastback glass, front windshield & side windows
+    add_quad(b_rl, b_rr, c_rr, c_rl, MAT_CANOPY, (0, 0.55, -0.84))
+    add_quad(c_fl, c_fr, b_fr, b_fl, MAT_CANOPY, (0, 0.55, 0.84))
+    add_quad(b_rl, c_rl, c_fl, b_fl, MAT_CANOPY, (-0.86, 0.45, 0))
+    add_quad(b_rr, b_fr, c_fr, c_rr, MAT_CANOPY, (0.86, 0.45, 0))
+
+    # --- 3. Sculpted GT Rear Wing Spoiler ---
+    wl0 = add_v(-wing_w, wing_h, wing_z - 110)
+    wr0 = add_v( wing_w, wing_h, wing_z - 110)
+    wr1 = add_v( wing_w, wing_h - 24, wing_z + 150)
+    wl1 = add_v(-wing_w, wing_h - 24, wing_z + 150)
     add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 1, -0.15))
-    # Wing underside/back edge so it stays thick & readable from Chase cam!
-    wl_b = add_v(-wing_w, wing_h - 65, wing_z - 135)
-    wr_b = add_v( wing_w, wing_h - 65, wing_z - 135)
+
+    wl_b = add_v(-wing_w, wing_h - 58, wing_z - 125)
+    wr_b = add_v( wing_w, wing_h - 58, wing_z - 125)
     add_quad(wl_b, wr_b, wr0, wl0, MAT_STRIPE, (0, 0, -1))
-    # Twin wing struts
+
+    # Twin dark carbon struts anchoring wing cleanly to rear deck
     for sx in (-460, 460):
-        st0 = add_v(sx - 45, h_belt_r - 10, wing_z - 30)
-        st1 = add_v(sx + 45, h_belt_r - 10, wing_z - 30)
-        st2 = add_v(sx + 40, wing_h - 45, wing_z - 60)
-        st3 = add_v(sx - 40, wing_h - 45, wing_z - 60)
+        st0 = add_v(sx - 48, h_belt_r - 12, wing_z - 35)
+        st1 = add_v(sx + 48, h_belt_r - 12, wing_z - 35)
+        st2 = add_v(sx + 42, wing_h - 48, wing_z - 65)
+        st3 = add_v(sx - 42, wing_h - 48, wing_z - 65)
         add_quad(st0, st1, st2, st3, MAT_DIFFUSER, (0, 0, -1))
 
-    # 4 Solid Dark Tires (only rear & outer visible faces needed; compact boxes)
+    # --- 4. Wide Dark Tires (clearly visible under rear fenders!) ---
     if style != 'rival':
-        # Rear left & right wide tires
-        add_box(-w_rear - 45, -w_rear + 230, 0, 310, -1240, -760, MAT_WHEEL)
-        add_box( w_rear - 230,  w_rear + 45, 0, 310, -1240, -760, MAT_WHEEL)
-        # Front left & right tires
-        add_box(-w_front - 30, -w_front + 190, 0, 280, 620, 1080, MAT_WHEEL)
-        add_box( w_front - 190,  w_front + 30, 0, 280, 620, 1080, MAT_WHEEL)
+        add_wheel(-w_rear - 40, -w_rear + 275, 0, 290, -1410, -860, True)
+        add_wheel( w_rear - 275,  w_rear + 40, 0, 290, -1410, -860, False)
+        add_wheel(-w_front - 25, -w_front + 215, 0, 265, 620, 1120, True)
+        add_wheel( w_front - 215,  w_front + 25, 0, 265, 620, 1120, False)
     else:
-        # Lightweight rear tires for rival cars (fewer tris for ultra-fast multi-car races!)
-        rlw0 = add_v(-w_rear - 35, 0, -1200)
-        rlw1 = add_v(-w_rear + 240, 0, -1200)
-        rlw2 = add_v(-w_rear + 240, 260, -1200)
-        rlw3 = add_v(-w_rear - 35, 260, -1200)
+        rlw0 = add_v(-w_rear - 35, 0, -1410)
+        rlw1 = add_v(-w_rear + 270, 0, -1410)
+        rlw2 = add_v(-w_rear + 270, 235, -1410)
+        rlw3 = add_v(-w_rear - 35, 235, -1410)
         add_quad(rlw0, rlw1, rlw2, rlw3, MAT_WHEEL, (0, 0, -1))
-        rrw0 = add_v(w_rear - 240, 0, -1200)
-        rrw1 = add_v(w_rear + 35, 0, -1200)
-        rrw2 = add_v(w_rear + 35, 260, -1200)
-        rrw3 = add_v(w_rear - 240, 260, -1200)
+        rrw0 = add_v(w_rear - 270, 0, -1410)
+        rrw1 = add_v(w_rear + 35, 0, -1410)
+        rrw2 = add_v(w_rear + 35, 235, -1410)
+        rrw3 = add_v(w_rear - 270, 235, -1410)
         add_quad(rrw0, rrw1, rrw2, rrw3, MAT_WHEEL, (0, 0, -1))
 
+    assert len(verts) <= 144, f"Too many verts for {style}: {len(verts)}"
+    assert len(tris) <= 128, f"Too many tris for {style}: {len(tris)}"
     return verts, tris
 
 # ---------------------------------------------------------------------------
@@ -686,157 +728,163 @@ def build_tile_set():
     Build 256 8x8 tiles (16-bit pixels: 0xF000 transparent, 0xC000 tintable fg,
     or explicit 12-bit 0x0BGR).
     Tile mapping:
-      0:      fully transparent
-      1:      solid dark panel background (0x0111)
-      2:      solid black/carbon bar (0x0100) for bottom row 59 mask
-      3:      subtle translucent-style checkerboard panel bg (0x0211 / 0xF000)
-      4..11:  8-level horizontal bar fill tiles (tintable 0xC000 on dark slot)
-      12..19: Sleek tech box borders (TL, T, TR, L, R, BL, B, BR)
-      20:     Checkered flag tile
-      21:     Music note icon (tintable)
-      22:     Trophy icon (gold)
-      23:     Solid tintable block (0xC000)
-      24:     Star / flame icon (tintable)
-      25:     Half-height solid tintable bar (for tachometer)
-      32..127: Bold shadowed ASCII font (uppercase & lowercase mapped cleanly,
-               foreground = 0xC000 tintable, drop shadow = 0x0101 dark!)
-      128..159: Metallic chrome-shaded large double-height logo block tiles
+      0:        fully transparent
+      1:        solid dark slate-navy panel background (0x0210)
+      2:        solid carbon bottom bar (row 59 mask)
+      3:        highlighted menu selection row backing (0x0421)
+      4..11:    8-level opaque horizontal bar fill tiles (tintable fg on dark slot)
+      12..19:   Crisp neon tech box borders with opaque dark interior
+      20:       Checkered flag tile
+      21:       Music note icon (opaque panel-backed)
+      22:       Trophy icon (gold, opaque panel-backed)
+      23:       Solid tintable block (0xC000)
+      24:       Lightning bolt icon (opaque panel-backed)
+      25:       Bold beveled arcade sunset-chrome logo block (with crisp black outline!)
+      26..27:   Rearview mirror chrome bezel bars
+      28:       Empty dark recessed gauge bar slot (opaque panel-backed)
+      32..126:  Transparent-backed drop-shadowed ASCII font (for floating HUD labels)
+      128..222: OPAQUE panel-backed drop-shadowed ASCII font (ch + 96) so text
+                inside ANY panel NEVER punches transparent holes through the box!
     """
-    T_TRANS = 0xF000
-    T_TINT  = 0xC000
-    T_SHAD  = 0x0101
+    T_TRANS  = 0xF000
+    T_TINT   = 0xC000
+    T_SHAD   = 0x0000
+    PANEL_BG = 0x0210   # Rich deep midnight-slate navy (0x0BGR: R=0, G=1, B=2)
+    SEL_BG   = 0x0421   # Highlighted menu row backing (deep royal blue-teal)
+    SLOT_BG  = 0x0100   # Dark recessed bar gauge track
+
     tiles = [[T_TRANS] * 64 for _ in range(256)]
 
-    # Tile 1: Solid dark HUD backing
-    tiles[1] = [0x0211] * 64
-    # Tile 2: Carbon bar (row 59 bottom strip)
+    # Tile 1: Solid dark HUD panel backing
+    tiles[1] = [PANEL_BG] * 64
+    # Tile 2: Carbon bar (row 59 bottom strip) with top highlight rail
     for y in range(8):
-        c = 0x0432 if y == 0 else (0x0110 if (y & 1) else 0x0211)
+        c = 0x0642 if y == 0 else (0x0100 if (y & 1) else 0x0210)
         for x in range(8):
             tiles[2][y * 8 + x] = c
-    # Tile 3: Semi-transparent dithered HUD panel backing!
-    for y in range(8):
-        for x in range(8):
-            tiles[3][y * 8 + x] = 0x0210 if ((x + y) & 1) == 0 else T_TRANS
-    # Tiles 4..11: 8-step horizontal gauge fill (1..8 pixels wide, rows 1..6)
+    # Tile 3: Highlighted menu selection backing
+    tiles[3] = [SEL_BG] * 64
+
+    # Tiles 4..11: Opaque 8-step horizontal gauge fill (1..8 pixels wide, rows 1..6)
     for step in range(8):
-        t = [T_TRANS] * 64
+        t = [PANEL_BG] * 64
         for y in range(1, 7):
             for x in range(8):
-                if x <= step:
-                    t[y * 8 + x] = T_TINT
-                else:
-                    t[y * 8 + x] = 0x0211
+                t[y * 8 + x] = T_TINT if x <= step else SLOT_BG
         tiles[4 + step] = t
-    # Tiles 12..19: Sleek neon box borders (TL, T, TR, L, R, BL, B, BR)
-    # 12: TL
-    for i in range(8):
-        tiles[12][0 * 8 + i] = T_TINT if i >= 1 else T_TRANS
-        tiles[12][i * 8 + 0] = T_TINT if i >= 1 else T_TRANS
-        if i >= 1:
-            for j in range(1, 8):
-                tiles[12][i * 8 + j] = 0x0211
-    # 13: T
-    for x in range(8):
-        tiles[13][x] = T_TINT
-        for y in range(1, 8):
-            tiles[13][y * 8 + x] = 0x0211
-    # 14: TR
-    for i in range(8):
-        tiles[14][0 * 8 + i] = T_TINT if i <= 6 else T_TRANS
-        tiles[14][i * 8 + 7] = T_TINT if i >= 1 else T_TRANS
-        if i >= 1:
-            for j in range(0, 7):
-                tiles[14][i * 8 + j] = 0x0211
-    # 15: L
+
+    # Tiles 12..19: Crisp neon box borders with 1px inner dark bevel + opaque interior
     for y in range(8):
-        tiles[15][y * 8 + 0] = T_TINT
-        for x in range(1, 8):
-            tiles[15][y * 8 + x] = 0x0211
-    # 16: R
-    for y in range(8):
-        tiles[16][y * 8 + 7] = T_TINT
-        for x in range(0, 7):
-            tiles[16][y * 8 + x] = 0x0211
-    # 17: BL
-    for i in range(8):
-        tiles[17][7 * 8 + i] = T_TINT if i >= 1 else T_TRANS
-        tiles[17][i * 8 + 0] = T_TINT if i <= 6 else T_TRANS
-        if i <= 6:
-            for j in range(1, 8):
-                tiles[17][i * 8 + j] = 0x0211
-    # 18: B
-    for x in range(8):
-        tiles[18][7 * 8 + x] = T_TINT
-        for y in range(0, 7):
-            tiles[18][y * 8 + x] = 0x0211
-    # 19: BR
-    for i in range(8):
-        tiles[19][7 * 8 + i] = T_TINT if i <= 6 else T_TRANS
-        tiles[19][i * 8 + 7] = T_TINT if i <= 6 else T_TRANS
-        if i <= 6:
-            for j in range(0, 7):
-                tiles[19][i * 8 + j] = 0x0211
+        for x in range(8):
+            # 12: TL
+            if x == 0 and y == 0:
+                tiles[12][y * 8 + x] = T_TRANS
+            elif (y == 0 and x >= 1) or (x == 0 and y >= 1):
+                tiles[12][y * 8 + x] = T_TINT
+            else:
+                tiles[12][y * 8 + x] = PANEL_BG
+            # 13: T
+            tiles[13][y * 8 + x] = T_TINT if y == 0 else (0x0000 if y == 1 else PANEL_BG)
+            # 14: TR
+            if x == 7 and y == 0:
+                tiles[14][y * 8 + x] = T_TRANS
+            elif (y == 0 and x <= 6) or (x == 7 and y >= 1):
+                tiles[14][y * 8 + x] = T_TINT
+            else:
+                tiles[14][y * 8 + x] = PANEL_BG
+            # 15: L
+            tiles[15][y * 8 + x] = T_TINT if x == 0 else (0x0000 if x == 1 else PANEL_BG)
+            # 16: R
+            tiles[16][y * 8 + x] = T_TINT if x == 7 else (0x0000 if x == 6 else PANEL_BG)
+            # 17: BL
+            if x == 0 and y == 7:
+                tiles[17][y * 8 + x] = T_TRANS
+            elif (y == 7 and x >= 1) or (x == 0 and y <= 6):
+                tiles[17][y * 8 + x] = T_TINT
+            else:
+                tiles[17][y * 8 + x] = PANEL_BG
+            # 18: B
+            tiles[18][y * 8 + x] = T_TINT if y == 7 else (0x0000 if y == 6 else PANEL_BG)
+            # 19: BR
+            if x == 7 and y == 7:
+                tiles[19][y * 8 + x] = T_TRANS
+            elif (y == 7 and x <= 6) or (x == 7 and y <= 6):
+                tiles[19][y * 8 + x] = T_TINT
+            else:
+                tiles[19][y * 8 + x] = PANEL_BG
 
     # Tile 20: Checkered racing flag
     for y in range(8):
         for x in range(8):
             tiles[20][y * 8 + x] = 0x0FFF if (((x >> 1) + (y >> 1)) & 1) == 0 else 0x0111
-    # Tile 21: Music note icon
+    # Tile 21: Music note icon (opaque panel-backed!)
     note_bmp = [0x0E, 0x0A, 0x08, 0x08, 0x18, 0x38, 0x38, 0x00]
+    tiles[21] = [PANEL_BG] * 64
     for y in range(8):
         for x in range(8):
             if (note_bmp[y] >> (7 - x)) & 1:
+                if x + 1 < 8 and y + 1 < 8:
+                    tiles[21][(y + 1) * 8 + x + 1] = T_SHAD
                 tiles[21][y * 8 + x] = T_TINT
-    # Tile 22: Trophy icon
+    # Tile 22: Trophy icon (gold, opaque panel-backed!)
     tr_bmp = [0x7E, 0xFF, 0xBD, 0x7E, 0x3C, 0x18, 0x3C, 0x7E]
+    tiles[22] = [PANEL_BG] * 64
     for y in range(8):
         for x in range(8):
             if (tr_bmp[y] >> (7 - x)) & 1:
-                tiles[22][y * 8 + x] = 0x02DF if y < 4 else 0x019D
+                tiles[22][y * 8 + x] = 0x03EF if y < 4 else 0x019E
     # Tile 23: Solid tintable block
     tiles[23] = [T_TINT] * 64
-    # Tile 24: Lightning / Boost bolt
+    # Tile 24: Lightning / Boost bolt (opaque panel-backed!)
     bolt_bmp = [0x0C, 0x18, 0x30, 0x7E, 0x18, 0x30, 0x60, 0x00]
+    tiles[24] = [PANEL_BG] * 64
     for y in range(8):
         for x in range(8):
             if (bolt_bmp[y] >> (7 - x)) & 1:
                 tiles[24][y * 8 + x] = T_TINT
-    # Tile 25: Sleek chrome gradient solid tile for banners
-    chrome_cols = [0x0FFF, 0x0FEC, 0x0FD8, 0x0FA5, 0x0C74, 0x0846, 0x0F7C, 0x0FDF]
+    # Tile 25: Bold beveled arcade gold-to-flame chrome block for OVERDRIVE banner
+    chrome_cols = [0x0FFF, 0x0BFF, 0x06EF, 0x03CF, 0x029F, 0x026F, 0x033D, 0x0000]
     for y in range(8):
         for x in range(8):
-            tiles[25][y * 8 + x] = chrome_cols[y]
-    # Tile 26: Rearview mirror bezel top/bottom bar (silver chrome)
+            tiles[25][y * 8 + x] = 0x0000 if (x == 7 or y == 7) else chrome_cols[y]
+    # Tile 26..27: Mirror bezel bars
     for y in range(8):
         for x in range(8):
-            tiles[26][y * 8 + x] = 0x0DDD if y in (2, 3) else (0x0556 if y in (1, 4) else T_TRANS)
-    # Tile 27: Rearview mirror bezel left/right bar
+            tiles[26][y * 8 + x] = 0x0DDD if y in (2, 3) else (0x0445 if y in (1, 4) else T_TRANS)
     for y in range(8):
         for x in range(8):
-            tiles[27][y * 8 + x] = 0x0DDD if x in (3, 4) else (0x0556 if x in (2, 5) else T_TRANS)
+            tiles[27][y * 8 + x] = 0x0DDD if x in (3, 4) else (0x0445 if x in (2, 5) else T_TRANS)
+    # Tile 28: Empty dark recessed gauge bar slot (opaque panel-backed)
+    tiles[28] = [PANEL_BG] * 64
+    for y in range(1, 7):
+        for x in range(8):
+            tiles[28][y * 8 + x] = SLOT_BG
 
-    # ASCII 32..126: crisp bold drop-shadowed 5x7 font centered in 8x8
+    # ASCII 32..126:
+    #   tiles[code]      = transparent-backed drop-shadowed 5x7 font (floating HUD labels)
+    #   tiles[code + 96] = OPAQUE PANEL_BG-backed drop-shadowed 5x7 font (crisp inside boxes!)
     for code in range(32, 127):
         ch = chr(code)
         key = ch.upper() if ch.upper() in FONT_5X7 else ' '
         rows = FONT_5X7[key]
-        t = [T_TRANS] * 64
-        # First pass: dark 1px drop shadow (+1, +1)
+        t_tr = [T_TRANS] * 64
+        t_bg = [PANEL_BG] * 64
         for y in range(7):
             bits = rows[y]
             for x in range(5):
                 if (bits >> (4 - x)) & 1:
                     sx, sy = x + 2, y + 1
                     if sx < 8 and sy < 8:
-                        t[sy * 8 + sx] = T_SHAD
-        # Second pass: foreground tintable pixel
+                        t_tr[sy * 8 + sx] = T_SHAD
+                        t_bg[sy * 8 + sx] = T_SHAD
         for y in range(7):
             bits = rows[y]
             for x in range(5):
                 if (bits >> (4 - x)) & 1:
-                    t[y * 8 + (x + 1)] = T_TINT
-        tiles[code] = t
+                    t_tr[y * 8 + (x + 1)] = T_TINT
+                    t_bg[y * 8 + (x + 1)] = T_TINT
+        tiles[code] = t_tr
+        tiles[code + 96] = t_bg
 
     return tiles
 

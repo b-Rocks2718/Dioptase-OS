@@ -46,8 +46,10 @@
 #define T_NOTE    21
 #define T_TROPHY  22
 #define T_SOLID   23
-#define T_BOLT    24
-#define T_CHROME  25
+#define T_BOLT      24
+#define T_CHROME    25
+#define T_SLOT      28
+#define FONT_BG_OFF 96
 
 static const char* g_radio_names[5] = {
   "FM 104.5 EMERALD SUNSET",
@@ -73,6 +75,7 @@ static int g_hud_inited = 0;
 
 static void t_put(int x, int y, int tile, unsigned char col) {
   if (x < 0 || x >= TILE_W || y < 0 || y >= TILE_H) return;
+  if (tile >= 32 && tile < 127) tile += FONT_BG_OFF;
   g_tgrid[y * TILE_W + x] = (unsigned short)((tile & 0xFF) | ((int)col << 8));
   g_row_cur[y] = 1;
 }
@@ -87,7 +90,7 @@ static void t_str(int x, int y, const char* s, unsigned char col) {
   while (*s && x < TILE_W) {
     unsigned char ch = (unsigned char)*s++;
     if (x >= 0 && ch >= 32 && ch < 127) {
-      row[x] = (unsigned short)((int)ch | attr);
+      row[x] = (unsigned short)(((int)ch + FONT_BG_OFF) | attr);
     }
     x++;
   }
@@ -131,10 +134,11 @@ static void t_time(int x, int y, int ticks, unsigned char col) {
   t_int(x + 5, y, t, 1, col);
 }
 
-/* Draw a sleek tech-bordered panel filled with dark or dithered backing. */
+/* Draw a sleek tech-bordered panel filled with crisp solid dark navy backing. */
 static void t_box(int x0, int y0, int w, int h, unsigned char border_col, int dither) {
   int x, y;
-  int fill_t = dither ? T_DITHER : T_DARK;
+  int fill_t = T_DARK;
+  (void)dither;
   t_put(x0, y0, T_BOX_TL, border_col);
   t_put(x0 + w - 1, y0, T_BOX_TR, border_col);
   t_put(x0, y0 + h - 1, T_BOX_BL, border_col);
@@ -160,7 +164,7 @@ static void t_bar(int x, int y, int tiles, int val, int max_val, unsigned char c
   for (i = 0; i < tiles; ++i) {
     int rem = filled - i * 8;
     if (rem <= 0) {
-      t_put(x + i, y, T_DARK, 0);
+      t_put(x + i, y, T_SLOT, 0);
     } else if (rem >= 8) {
       t_put(x + i, y, T_BAR0 + 7, col);
     } else {
@@ -298,53 +302,50 @@ static void draw_overdrive_logo(int y) {
 /* ---- Screen 1: Title Screen (over live 60 FPS AI Attract Race!) ---- */
 static void draw_title_hud(void) {
   static const char* items[6] = {
-    "GRAND TOUR      OUTRUN BRANCHING HIGHWAY",
+    "GRAND TOUR      BRANCHING HIGHWAY",
     "CHAMPIONSHIP GP 8-CAR 3D ARCADE CUP",
-    "TIME ATTACK     RACE YOUR 3D GHOST CAR",
-    "AI SHOWCASE     WATCH 60 FPS AUTOPILOT",
-    "DRIFT MANUAL    CONTROLS & TECHNIQUES",
+    "TIME ATTACK     RACE YOUR 3D GHOST",
+    "AI SHOWCASE     60 FPS AUTOPILOT",
+    "DRIFT MANUAL    CONTROLS & TIPS",
     "EXIT TO SHELL"
   };
   int i;
 
-  /* Checkered racing trim top bar */
-  for (i = 12; i < 68; ++i) {
-    t_put(i, 3, (i & 1) ? T_CHECKER : T_SOLID, C_CYAN);
-  }
-  draw_overdrive_logo(5);
-  t_str_center(11, "3D ARCADE DRIFT GP   *   CREATED BY GEMINI-4-NEON", C_GOLD);
-  t_str_center(13, "TRUE 3D POLYGON SUPERCARS  *  6 BIOMES  *  FM SYNTH & ENGINE DSP", C_CYAN);
+  /* Crisp framed opaque marquee banner across top sky */
+  t_box(10, 1, 60, 11, C_CYAN, 0);
+  draw_overdrive_logo(3);
+  t_str_center(9, "3D ARCADE DRIFT GP   *   CREATED BY GEMINI-4-NEON", C_GOLD);
+  t_str_center(10, "3D POLYGON SUPERCARS  *  6 BIOMES  *  4-CORE ENGINE", C_CYAN);
 
-  /* Main Menu Panel */
-  t_box(16, 17, 48, 17, C_CYAN, 1);
-  t_str_center(19, "- SELECT MODE -", C_WHITE);
+  /* Side-by-side compact opaque panels leaving entire bottom half open for the 3D highway! */
+  t_box(3, 13, 44, 16, C_CYAN, 0);
+  t_str(18, 14, "- SELECT MODE -", C_WHITE);
   for (i = 0; i < 6; ++i) {
-    int ry = 21 + i * 2;
+    int ry = 16 + i * 2;
     int sel = (g_menu_sel == i);
     if (sel) {
-      t_put(18, ry, '>', C_GOLD);
-      t_put(19, ry, '>', C_CYAN);
-      t_str(21, ry, items[i], C_GOLD);
+      t_put(5, ry, '>', C_GOLD);
+      t_put(6, ry, '>', C_CYAN);
+      t_str(8, ry, items[i], C_GOLD);
     } else {
-      t_str(21, ry, items[i], C_SILVER);
+      t_str(8, ry, items[i], C_SILVER);
     }
   }
 
-  /* Compact High Score Strip */
-  t_box(16, 36, 48, 8, C_MAGENTA, 1);
-  t_put(18, 37, T_TROPHY, C_GOLD);
-  t_str(20, 37, "HALL OF FAME", C_GOLD);
-  t_str(44, 37, "LIVE ATTRACT:", C_GRAY);
-  t_str(58, 37, g_biomes[g_biome].name, C_EMERALD);
+  /* Compact Hall of Fame + Live Attract badge on right */
+  t_box(49, 13, 28, 12, C_MAGENTA, 0);
+  t_put(51, 14, T_TROPHY, C_GOLD);
+  t_str(53, 14, "HALL OF FAME", C_GOLD);
   for (i = 0; i < 3; ++i) {
-    int ry = 39 + i;
-    t_int(19, ry, i + 1, 1, C_CYAN);
-    t_put(20, ry, '.', C_CYAN);
-    t_str(22, ry, g_save.scores[i].tag, C_WHITE);
-    t_int(28, ry, g_save.scores[i].score, 6, C_GOLD);
-    t_str(37, ry, g_car_specs[g_save.scores[i].car_class % 3].name, C_EMERALD);
-    t_str(50, ry, g_biomes[g_save.scores[i].biome % NUM_BIOMES].name, C_SILVER);
+    int ry = 16 + i * 2;
+    t_int(51, ry, i + 1, 1, C_CYAN);
+    t_put(52, ry, '.', C_CYAN);
+    t_str(54, ry, g_save.scores[i].tag, C_WHITE);
+    t_int(59, ry, g_save.scores[i].score, 6, C_GOLD);
+    t_str(67, ry, g_car_specs[g_save.scores[i].car_class % 3].name, C_EMERALD);
   }
+  t_str(51, 23, "LIVE:", C_GRAY);
+  t_str(57, 23, g_biomes[g_biome].name, C_EMERALD);
 
   /* Bottom bar hint */
   t_str(2, 59, "[UP/DN] SELECT  [ENTER/SPACE] START  [R] FM RADIO  [M] MUTE  [Q] QUIT", C_CYAN);
@@ -359,13 +360,15 @@ static void draw_garage_hud(void) {
   const char* mode_lbl = (g_mode == MODE_TOUR) ? "GRAND TOUR (3-TIER BRANCHING)" :
                          (g_mode == MODE_GP ? "CHAMPIONSHIP GP (8-CAR CUP)" : "TIME ATTACK + 3D GHOST");
 
-  t_box(12, 2, 56, 5, C_CYAN, 1);
-  t_str_center(3, "OVERDRIVE GARAGE  *  CHOOSE YOUR 3D SUPERCAR", C_GOLD);
-  t_str_center(5, mode_lbl, C_EMERALD);
+  t_box(12, 1, 56, 5, C_CYAN, 0);
+  t_str_center(2, "OVERDRIVE GARAGE  *  CHOOSE YOUR 3D SUPERCAR", C_GOLD);
+  t_str_center(4, mode_lbl, C_EMERALD);
 
-  /* Left/Right Car Switch Prompts framing the live spinning 3D car! */
-  t_str(6, 28, "<<< [A/LEFT]", C_CYAN);
-  t_str(61, 28, "[D/RIGHT] >>>", C_CYAN);
+  /* Framed Left/Right Car Switch Badges cleanly outside the spinning 3D car! */
+  t_box(2, 25, 16, 3, C_CYAN, 0);
+  t_str(4, 26, "<< [A/LEFT]", C_CYAN);
+  t_box(62, 25, 16, 3, C_CYAN, 0);
+  t_str(64, 26, "[D/RIGHT] >>", C_CYAN);
 
   /* Vehicle Stats & Track Selector Card at bottom */
   t_box(10, 41, 60, 16, C_MAGENTA, 0);
@@ -441,10 +444,11 @@ static void draw_race_hud(void) {
     int sec = g_time_left / 60;
     int tenth = ((g_time_left % 60) * 10) / 60;
     unsigned char tc = (sec < 10) ? ((g_race_ticks & 8) ? C_RED : C_GOLD) : C_GOLD;
-    t_str(35, 8, "TIME", C_CYAN);
+    t_str(34, 8, " TIME ", C_CYAN);
     t_int(40, 8, sec, 2, tc);
     t_put(42, 8, '.', tc);
     t_int(43, 8, tenth, 1, tc);
+    t_put(44, 8, ' ', C_CYAN);
   } else if (g_mode == MODE_DEMO) {
     t_str_center(8, "AI AUTOPILOT DEMO  [PRESS ENTER TO PLAY]", C_GOLD);
   }
@@ -479,41 +483,48 @@ static void draw_race_hud(void) {
     t_str_center(15, g_popup.text, g_popup.color);
   }
 
-  /* Bottom-Left: FM Radio Ticker & Slipstream indicator */
-  t_box(1, 53, 30, 5, C_MAGENTA, 1);
+  /* Bottom-Left: Compact FM Radio & Drift/Car Card (clears center 224px for hero car!) */
+  t_box(1, 53, 25, 5, C_MAGENTA, 0);
   t_put(3, 54, T_NOTE, C_GOLD);
-  t_str(5, 54, g_muted ? "RADIO MUTED [M]" : g_radio_names[g_radio_station % 5], C_CYAN);
+  {
+    const char* rname = g_muted ? "RADIO MUTED [M]" : g_radio_names[g_radio_station % 5];
+    char rbuf[20];
+    int k;
+    for (k = 0; k < 19 && rname[k]; ++k) rbuf[k] = rname[k];
+    rbuf[k] = 0;
+    t_str(5, 54, rbuf, C_CYAN);
+  }
   if (pl->slipstream > 15) {
-    t_str(3, 56, "SLIPSTREAM", C_GOLD);
-    t_bar(14, 56, 15, pl->slipstream, 100, C_CYAN);
+    t_str(3, 56, "SLIP", C_GOLD);
+    t_bar(8, 56, 16, pl->slipstream, 100, C_CYAN);
   } else if (pl->drift_dir != 0) {
     unsigned char dc = (pl->drift_tier >= 3) ? C_MAGENTA : (pl->drift_tier == 2 ? C_GOLD : C_CYAN);
-    t_str(3, 56, pl->drift_tier >= 3 ? "DRIFT MAX!" : "DRIFT CHG ", dc);
-    t_bar(14, 56, 15, pl->drift_timer, 115, dc);
+    t_str(3, 56, pl->drift_tier >= 3 ? "MAX!" : "DRFT", dc);
+    t_bar(8, 56, 16, pl->drift_timer, 115, dc);
   } else {
     t_str(3, 56, "CAR:", C_GRAY);
     t_str(8, 56, g_car_specs[pl->car_class].name, C_SILVER);
-    if (pl->in_tunnel) t_str(20, 56, "[TUNNEL]", C_GOLD);
+    if (pl->in_tunnel) t_str(19, 56, "[TUN]", C_GOLD);
   }
 
-  /* Bottom-Right: Digital Speedometer, Gear, RPM Tach & Nitro Bar! */
-  t_box(50, 51, 29, 7, C_CYAN, 1);
-  t_int(52, 52, kmh, 3, kmh >= 300 ? C_MAGENTA : (kmh >= 240 ? C_GOLD : C_WHITE));
-  t_str(56, 52, "KM/H", C_CYAN);
-  t_str(63, 52, "GEAR", C_GRAY);
-  t_int(68, 52, pl->gear, 1, C_GOLD);
+  /* Bottom-Right: Compact Speedometer, Gear, RPM Tach & Nitro Card! */
+  t_box(54, 51, 25, 7, C_CYAN, 0);
+  t_int(56, 52, kmh, 3, kmh >= 300 ? C_MAGENTA : (kmh >= 240 ? C_GOLD : C_WHITE));
+  t_str(60, 52, "KM/H", C_CYAN);
+  t_str(66, 52, "G", C_GRAY);
+  t_int(67, 52, pl->gear, 1, C_GOLD);
   if (pl->boost_timer > 0) {
-    t_put(71, 52, T_BOLT, C_MAGENTA);
-    t_str(72, 52, "BOOST", C_MAGENTA);
+    t_put(70, 52, T_BOLT, C_MAGENTA);
+    t_str(71, 52, "NITRO", C_MAGENTA);
   }
 
-  t_str(52, 54, "RPM", C_GRAY);
+  t_str(56, 54, "RPM", C_GRAY);
   {
     unsigned char rc = (pl->rpm > 8500) ? C_RED : (pl->rpm > 6500 ? C_GOLD : C_EMERALD);
-    t_bar(56, 54, 21, pl->rpm - 2000, 7800, rc);
+    t_bar(60, 54, 17, pl->rpm - 2000, 7800, rc);
   }
-  t_str(52, 56, "NITRO", C_CYAN);
-  t_bar(58, 56, 19, pl->nitro, 1000, pl->nitro >= 250 ? C_MAGENTA : C_GRAY);
+  t_str(56, 56, "BST", C_CYAN);
+  t_bar(60, 56, 17, pl->nitro, 1000, pl->nitro >= 250 ? C_MAGENTA : C_GRAY);
 
   /* Bottom opaque telemetry bar (row 59) */
   t_str(1, 59, "[WASD/ARROWS] DRIVE [SPACE] DRIFT [E] NITRO [V] CAM [R] RADIO [N] MIRROR [P] PAUSE", C_SILVER);
