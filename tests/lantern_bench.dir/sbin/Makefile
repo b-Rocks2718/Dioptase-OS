@@ -27,19 +27,19 @@ all: init
 init: $(LINK_ASM_SRCS) Makefile | $(BUILD_DIR)
 	$(BASM) -bin -o $@ $(LINK_ASM_SRCS)
 
-$(BUILD_DIR)/lantern.s: $(LANTERN_DIR)/lantern.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/lantern.s: $(LANTERN_DIR)/lantern.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -DLANTERN_FORCE_BENCH -s -o $@ $<
 
-$(BUILD_DIR)/render.s: $(LANTERN_DIR)/render.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/render.s: $(LANTERN_DIR)/render.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
-$(BUILD_DIR)/world.s: $(LANTERN_DIR)/world.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/world.s: $(LANTERN_DIR)/world.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
-$(BUILD_DIR)/sound.s: $(LANTERN_DIR)/sound.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/sound.s: $(LANTERN_DIR)/sound.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
-$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile $(CC) | $(BUILD_DIR)
 	$(CC) $(OS_BCC_DEFINES) -s -o $@ $<
 
 $(BUILD_DIR):
