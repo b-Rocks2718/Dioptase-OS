@@ -95,7 +95,7 @@ static int magnitude(int value) {
 static void put_char(int x, int y, int character, int color) {
   if (x >= 0 && y >= 0 && x < TILE_ROW_WIDTH && y < TILE_COL_HEIGHT) {
     /* The documented 80-column stride is 64 + 16, both native shifts. */
-    framebuffer[(y << 6) + (y << 4) + x] =
+    framebuffer[y * 80 + x] =
       (short)((color << 8) | (character & 255));
   }
 }
@@ -127,7 +127,7 @@ static void clear_rect(int x, int y, int width, int height) {
   int right = x + width > TILE_ROW_WIDTH ? TILE_ROW_WIDTH : x + width;
   int bottom = y + height > TILE_COL_HEIGHT ? TILE_COL_HEIGHT : y + height;
   if (left >= right || top >= bottom) return;
-  volatile short* line = framebuffer + (top << 6) + (top << 4) + left;
+  volatile short* line = framebuffer + top * 80 + left;
   short blank = (short)((COLOR_WHITE << 8) | ' ');
   for (int row = top; row < bottom; ++row) {
     volatile short* cell = line;

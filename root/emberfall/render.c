@@ -23,8 +23,8 @@ static volatile short* SPRITES;
 /* Pre-rendered arena background, copied back over dirty rectangles. */
 static short bg[75520];
 
-/* Row offsets so pixel/tile addressing avoids slow multiplies: bcc scales
- * int array indexing with a shift, but lowers y*320 to software smul. */
+/* Row offsets for pixel/tile addressing. They date from when y*320 was a
+ * software multiply; a table load is still as cheap as the mul instruction. */
 static int prow[236];
 static int trow[60];
 
@@ -1027,7 +1027,8 @@ static void draw_enemy_bar(int x, int y, int size, int hp, int max_hp) {
 }
 
 /* Draw gems, enemies, shots, warden, and sparks in painter order.
- * Pools iterate by pointer: bcc lowers struct indexing to software smul. */
+ * Pools iterate by pointer, which steps with one add where indexing would
+ * multiply by the struct size. */
 static void draw_entities(struct Game* game) {
   struct Gem* g = game->gems;
   int i = 0;

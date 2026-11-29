@@ -17,7 +17,7 @@ static int step_scale[48];
 /* Address of single pixel (x, y) in the TLB-shaped 320x192 backbuffer. */
 static unsigned short* view_at(int x, int y){
   int g = x >> 3;
-  unsigned short* p = g_view + (g << 9) + (g << 8) + (x & 7);
+  unsigned short* p = g_view + g * 768 + (x & 7);
   if (y >= VIEW_HALF_H){
     return p + HALF_SHORTS + ((y - VIEW_HALF_H) << 3);
   }
