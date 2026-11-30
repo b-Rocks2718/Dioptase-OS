@@ -36,11 +36,11 @@ static const unsigned char number_face[10][7] = {
 };
 
 /* Each punctuation row begins with the character it installs in the tile set. */
-static const unsigned char marks[10][8] = {
+static const unsigned char marks[11][8] = {
   {'-',0,0,0,14,0,0,0}, {'.',0,0,0,0,0,12,12}, {':',0,12,12,0,12,12,0},
   {'/',1,1,2,4,8,16,16}, {'>',16,8,4,2,4,8,16}, {'+',0,4,4,31,4,4,0},
   {',',0,0,0,0,12,4,8}, {'\'',4,4,8,0,0,0,0}, {'!',4,4,4,4,4,0,4},
-  {'?',14,17,1,6,4,0,4}
+  {'?',14,17,1,6,4,0,4}, {'<',1,2,4,8,4,2,1}
 };
 
 #endif

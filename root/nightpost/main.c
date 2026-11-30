@@ -358,6 +358,12 @@ static void toggle_cab(void) {
 /* Show all departures and due times in one place while the railway waits. */
 static void open_manifest(void) {
   desk.manifest_job = desk.focus >= 0 ? desk.focus : 0;
+  struct WaybillTrace trace;
+  for (int i = 0; i < desk.rail.shift->job_count; ++i) {
+    trace_waybill(&trace, &desk.rail, i);
+    int color = desk.rail.shift->jobs[i].color;
+    desk.manifest_arrival[i] = trace.terminal == color ? trace.arrival : -1;
+  }
   desk.scene = DESK_MANIFEST;
   desk.paused = 1;
   layout_changed = 1;
@@ -374,13 +380,69 @@ static void close_manifest(int follow, int cab) {
   layout_changed = 1;
 }
 
+/* Preview the selected order with the other waybills and signals as set. */
+static void preview_card(void) {
+  struct RailState copy = desk.rail;
+  if (desk.cards.count) copy.orders[desk.focus] = desk.cards.cards[desk.card_index].order;
+  trace_waybill(&desk.card_preview.trace, &copy, desk.focus);
+  forecast_incident(&desk.card_preview.incident, &copy, CARD_FORECAST_TICKS);
+}
+
+/* Hold the clock so the route starts from the same place until it is filed. */
+static void open_route_card(void) {
+  if (desk.rehearsal || desk.focus < 0 || desk.rail.status != RAIL_RUNNING) return;
+  route_cards_make(&desk.cards, &desk.rail, desk.focus);
+  desk.card_index = desk.cards.current < 0 ? 0 : desk.cards.current;
+  desk.paused = 1;
+  desk.scene = DESK_PLAN;
+  preview_card();
+  layout_changed = 1;
+}
+
+/* Walk the alternatives in either direction without changing the railway. */
+static void cycle_card(int step) {
+  if (desk.cards.count < 2) return;
+  desk.card_index = (desk.card_index + step + desk.cards.count) % desk.cards.count;
+  preview_card();
+  sound_cue(SOUND_SWITCH);
+}
+
+/* Return to the board or cab while the clock remains held. */
+static void close_route_card(void) {
+  desk.scene = DESK_ROUTE;
+  forecast_dirty = 1;
+  layout_changed = 1;
+}
+
+/* Filing or withdrawing an order only affects the selected waybill. */
+static void file_route_card(int withdraw) {
+  if (!withdraw && !desk.cards.count) return;
+  if (withdraw && !desk.rail.orders[desk.focus]) return;
+  desk.rail.orders[desk.focus] = withdraw ? 0 : desk.cards.cards[desk.card_index].order;
+  sound_cue(SOUND_SWITCH);
+  close_route_card();
+}
+
+/* Route cards are handled separately from the physical levers. */
+static void card_key(int key) {
+  if (key == KEY_LEFT || key == KEY_UP) cycle_card(-1);
+  else if (key == KEY_RIGHT || key == KEY_DOWN) cycle_card(1);
+  else if (key == KEY_ENTER) file_route_card(0);
+  else if (key == KEY_BACKSPACE) file_route_card(1);
+  else if (key == KEY_ESCAPE || key == 'p') close_route_card();
+}
+
 /* Scroll the manifest even after the selected waybill has been stamped. */
 static void manifest_key(int key) {
   int count = desk.rail.shift->job_count;
   if (key == KEY_UP) desk.manifest_job = (desk.manifest_job + count - 1) % count;
   else if (key == KEY_DOWN || key == KEY_TAB) desk.manifest_job = (desk.manifest_job + 1) % count;
   else if (key == KEY_ENTER) close_manifest(1, 0);
-  else if (key == 'c') close_manifest(1, 1);
+  else if (key == 'p' && !desk.rehearsal && desk.rail.status == RAIL_RUNNING &&
+           !(desk.rail.delivered_jobs & (1u << desk.manifest_job))) {
+    close_manifest(1, 0);
+    open_route_card();
+  } else if (key == 'c') close_manifest(1, 1);
   else if (key == KEY_ESCAPE || key == 'b') close_manifest(0, 0);
 }
 
@@ -414,6 +476,7 @@ static void route_key(int key) {
   else if (key == 'u') recall(desk.rail.ticks - RECALL_TICKS);
   else if (key == 'c') toggle_cab();
   else if (key == 'b') open_manifest();
+  else if (key == 'p') open_route_card();
   else if (key == KEY_TAB) {
     desk.focus = next_waybill(&desk.rail, desk.focus);
     forecast_dirty = 1;
@@ -469,6 +532,8 @@ static void handle_key(int key) {
     route_key(key);
   } else if (desk.scene == DESK_MANIFEST) {
     manifest_key(key);
+  } else if (desk.scene == DESK_PLAN) {
+    card_key(key);
   }
 }
 
@@ -576,20 +641,47 @@ static void click_desk(int x, int y) {
         close_manifest(1, 0);
       } else if (y >= 193) close_manifest(0, 0);
     }
+  } else if (desk.scene == DESK_PLAN) {
+    if (x < CLOCK_X || x >= CLOCK_X + CLOCK_WIDTH) return;
+    if (y >= CARD_ARROWS_Y && y < CARD_ARROWS_Y + CARD_ARROWS_H) {
+      if (x < CLOCK_X + CARD_ARROW_W) cycle_card(-1);
+      else if (x >= CLOCK_X + CLOCK_WIDTH - CARD_ARROW_W) cycle_card(1);
+    } else if (y >= CARD_FILE_Y && y < CARD_FILE_Y + CARD_ACTION_H) {
+      file_route_card(0);
+    } else if (y >= CARD_CLEAR_Y && y < CARD_CLEAR_Y + CARD_ACTION_H) {
+      file_route_card(1);
+    } else if (y >= CLOCK_Y && y < CLOCK_Y + CLOCK_HEIGHT) {
+      close_route_card();
+    }
   } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH &&
              y >= CLOCK_Y && y < CLOCK_Y + CLOCK_HEIGHT) {
     route_confirm();
   } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= FOCUS_Y && y < FOCUS_Y + FOCUS_H) {
     toggle_cab();
+  } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH &&
+             y >= CARD_BUTTON_Y && y < CARD_BUTTON_Y + CARD_BUTTON_H) {
+    open_route_card();
   } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= 39 && y < 61) {
     open_manifest();
+  } else if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= 64 && y < 110) {
+    int job = desk.rail.next_job + (y - 64) / 12;
+    if (job < desk.rail.shift->job_count) {
+      desk.focus = job;
+      forecast_dirty = 1;
+    }
   } else if (x >= TAPE_LEFT && x < TAPE_LEFT + TAPE_WIDTH &&
              y >= TAPE_TOP && y < TAPE_TOP + TAPE_HEIGHT && (desk.paused || desk.rail.status == RAIL_FAULT)) {
     int tick = (x - TAPE_LEFT) * desk.time_span / (TAPE_WIDTH - 1);
     int oldest_x = desk.tape_first * (TAPE_WIDTH - 1) / desk.time_span;
     if (x - TAPE_LEFT >= oldest_x) recall(tick);
   } else if (!desk.cab && desk.rail.status == RAIL_RUNNING) {
-    click_lever(x, y);
+    int job = desk_waybill_at(&desk, x, y);
+    if (job >= 0) {
+      desk.focus = job;
+      forecast_dirty = 1;
+    } else {
+      click_lever(x, y);
+    }
   }
 }
 
@@ -636,7 +728,7 @@ static void update_forecast(void) {
 static void update_sound_context(void) {
   int pace = 0;
   int district = -1;
-  if (desk.scene == DESK_ROUTE || desk.scene == DESK_MANIFEST) {
+  if (desk.scene == DESK_ROUTE || desk.scene == DESK_MANIFEST || desk.scene == DESK_PLAN) {
     district = desk.district;
     if (desk.cab && !desk.paused && desk.rail.status == RAIL_RUNNING) {
       const struct RailTrain *train = train_for_job(&desk.rail, desk.focus);

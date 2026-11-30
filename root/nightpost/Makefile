@@ -39,7 +39,7 @@ $(BUILD) ../sbin:
 test: | $(BUILD)
 	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/rail_test rail.c tests/rail_test.c
 	./$(BUILD)/rail_test
-	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/run_test rail.c run.c tests/run_test.c
+	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/run_test rail.c run.c dispatch.c tests/run_test.c
 	./$(BUILD)/run_test
 	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/dispatch_test rail.c run.c dispatch.c records.c tests/dispatch_test.c
 	./$(BUILD)/dispatch_test

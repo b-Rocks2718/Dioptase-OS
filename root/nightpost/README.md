@@ -20,6 +20,11 @@ the first rose train enter the upper branch, then throw switch 1 to send the
 jade trains down the lower branch. Facing trains take the selected branch.
 Trains from either branch take the common stem.
 
+In Heron Loop, press `P` and Enter to file Route 1 for the first train.
+Use Tab, `P`, the right arrow, and Enter to file Route 2 for the second.
+Space sends them around opposite sides of the lake. Each train's number on
+the map matches its waybill and any warning that mentions it.
+
 ## Night Run
 
 Enter any four-digit code to generate a reproducible four-leg route. Try
@@ -49,9 +54,10 @@ suspended shift. Authored shift stamps live separately in
 | Space or click the clock | Run or hold the railway |
 | Number key or click a numbered switch | Throw the points. Green marks the selected exit. |
 | Signal letter or click its lamp | Change the signal. Red holds the train on its approach block. |
-| `B` or click Waybills | Hold the railway and see every departure, deadline, and status. Select with arrows or click a row. |
-| Tab | Follow the next waybill |
-| `C` | Look out from the selected engine or return to the map |
+| `B` or click Waybills | Hold the railway and see every departure, deadline, status, and projected seconds to spare. Select with arrows or click a row. |
+| Tab or click a locomotive number | Switch the selected waybill |
+| `P` or click Route Card | Hold the railway and inspect routes for the selected train. Arrows choose, Enter files, Backspace withdraws, and Esc closes. |
+| `C` | Look out from the selected engine or return to the map. The cab shows the next signal, point, or depot. |
 | `V` | Toggle the forecast and the selected train's dashed path |
 | `U` | Recall five seconds to try a different route |
 | Click the cyan tape while held | Recall to a particular tick within the last twelve seconds |
@@ -63,20 +69,29 @@ suspended shift. Authored shift stamps live separately in
 | `M` | Toggle audio |
 | `Q` | Return to the shell |
 
-Forecasts assume the controls stay as set. The dashed path shows where the
-selected train would go and the estimate is its arrival time on an empty
-route. The separate incident forecast simulates all trains for six seconds.
-If two trains attempt to share a block or meet at the same junction, the
-clock stops and the tape gives you a way back.
+Filed orders set the facing points for a single train as it reaches them.
+Other trains still follow their own orders or the manual levers. Signals
+hold both kinds of trains, so traffic on shared blocks still needs spacing.
+Route cards show arrival and deadline slack with green signals. The card
+checks the next 20 seconds of traffic using signals and other orders as set.
+Filing, withdrawing, and closing a card all leave the clock held.
+
+The dispatch board forecasts the next six seconds with the controls as set.
+The dashed trace shows the selected journey. An amber pin names the trains
+involved in the first warning, and the footer shows the time left to act.
+If a block or junction conflict happens, the clock stops and the red marker
+stays on the chart. The upper lane of the tape shows the available rewind
+window. Recalling also restores the orders and levers saved at that tick.
 
 ## Build and verify
 
 `make -C Dioptase-OS root-sbin` builds the guest program at
 `Dioptase-OS/root/sbin/nightpost`. `make -C Dioptase-OS/root/nightpost test`
-runs the original shift solutions, seeded dispatcher checks, tape and forecast
-checks, receipt validation, and cab rendering tests with undefined-behavior
-sanitization. `make -C Dioptase-OS/root/nightpost test-codes` also drives all
-40,000 generated legs through the rail engine.
+runs the original shift solutions, seeded dispatcher checks, route cards,
+tape and forecast checks, receipt validation, and cab rendering tests with
+undefined-behavior sanitization. `make -C Dioptase-OS/root/nightpost test-codes`
+drives all 40,000 generated legs through the rail engine and checks that every
+booked path can be filed from its waybill.
 
 `make -C Dioptase-OS TEST_RUNS=1 nightpost_receipt.test` checks the shipping
 receipt codec inside the full emulator. It decodes into a prefilled record to

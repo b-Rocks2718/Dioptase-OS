@@ -1,10 +1,31 @@
-/* Verify that generated timetables reserve a playable route for every train.
- * Rehearse them with the real rail engine, including hits on red and express speed. */
+/* Rehearse the generated timetables with the rail engine, including signals
+ * and express service. Verify that players can file the reserved routes. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "../dispatch.h"
 #include "../run.h"
+
+/* The booking used by rehearsal must be available from the dispatch desk. */
+static void check_cards(struct RailState *state, int job, const struct RunPath *path) {
+  struct RouteCards cards;
+  route_cards_make(&cards, state, job);
+  int found = 0;
+  for (int i = 0; i < cards.count; ++i) {
+    const struct RouteCard *card = cards.cards + i;
+    if (card->count != path->count) continue;
+    if (memcmp(card->nodes, path->nodes, sizeof(*card->nodes) * card->count)) continue;
+    assert(card->arrival + path->hold == path->arrival[path->count - 1]);
+    state->orders[job] = card->order;
+    struct WaybillTrace trace;
+    trace_waybill(&trace, state, job);
+    assert(trace.arrival == card->arrival && trace.terminal == state->shift->jobs[job].color);
+    state->orders[job] = 0;
+    found = 1;
+  }
+  assert(found && "the booked route must be a legal card for this waybill");
+}
 
 /* A district is complete only when every reserved waybill arrives by its due tick. */
 static void rehearse(int code, int leg, int *saw_hold, int *saw_express) {
@@ -15,6 +36,7 @@ static void rehearse(int code, int leg, int *saw_hold, int *saw_express) {
   assert(round.shift.node_count < RUN_MAX_NODES && round.shift.edge_count < RUN_MAX_EDGES);
   assert(round.shift.junction_count <= RAIL_MAX_JUNCTIONS);
   assert(round.shift.signal_count <= RAIL_MAX_SIGNALS);
+  rail_begin(&state, &round.shift);
   int end = 0;
   for (int i = 0; i < round.shift.job_count; ++i) {
     const struct RailJob *job = round.jobs + i;
@@ -24,10 +46,10 @@ static void rehearse(int code, int leg, int *saw_hold, int *saw_express) {
     assert(path->arrival[0] == job->tick && path->nodes[0] == job->start);
     assert(round.nodes[path->nodes[path->count - 1]].terminal == job->color);
     assert(job->due > path->arrival[path->count - 1]);
+    check_cards(&state, i, path);
     if (job->due > end) end = job->due;
     *saw_express |= job->express;
   }
-  rail_begin(&state, &round.shift);
   while (state.status == RAIL_RUNNING && state.ticks <= end) {
     run_reference(&round, &state);
     rail_step(&state);
@@ -35,8 +57,8 @@ static void rehearse(int code, int leg, int *saw_hold, int *saw_express) {
   }
   if (state.status != RAIL_CLEAR || state.on_time != round.shift.job_count) {
     fprintf(stderr, "Code %04d, leg %d stopped at tick %d, node %d. %s (%d of %d on time)\n",
-            code, leg + 1, state.ticks, state.fault_node,
-            state.fault ? state.fault : "Expected all mail delivered by the deadline",
+            code, leg + 1, state.ticks, state.incident.node,
+            state.incident.reason ? state.incident.reason : "Expected all mail delivered by the deadline",
             state.on_time, round.shift.job_count);
   }
   assert(state.status == RAIL_CLEAR && "the reservations must clear in the actual dispatch engine");

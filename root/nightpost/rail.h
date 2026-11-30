@@ -8,6 +8,7 @@
 #define RAIL_MAX_TRAINS 12
 #define RAIL_MAX_JOBS 16
 #define RAIL_YARDS 4
+#define RAIL_POINT_BITS 2
 
 /* Each terminal accepts the mail whose waybill names its color. */
 enum DepotColor { SCARLET, AMBER, TEAL, LILAC };
@@ -18,6 +19,9 @@ enum RailStatus {
   RAIL_CLEAR,
   RAIL_FAULT
 };
+
+/* Facing branches can be encoded in an order. Through moves need no instruction. */
+enum RailTurn { RAIL_THROUGH, RAIL_BRANCH_A, RAIL_BRANCH_B, RAIL_BLOCKED };
 
 /* Events let the dispatcher play cues without depending on presentation timing. */
 enum RailEvent {
@@ -91,6 +95,17 @@ struct RailTrain {
   int motion;
 };
 
+/* A stopped or predicted incident names its trains and the affected track.
+ * A negative edge marks a node incident. A negative second means one train. */
+struct RailIncident {
+  const char *reason;
+  int tick;
+  int node;
+  int edge;
+  int first;
+  int second;
+};
+
 /* A single dispatcher's simulation. Each tick considers all trains together. */
 struct RailState {
   const struct RailShift *shift;
@@ -102,10 +117,11 @@ struct RailState {
   int status;
   int junctions[RAIL_MAX_JUNCTIONS];
   int signals[RAIL_MAX_SIGNALS];
+  /* Each facing point uses two bits. Zero delegates to the manual lever. */
+  unsigned orders[RAIL_MAX_JOBS];
   struct RailTrain trains[RAIL_MAX_TRAINS];
   int next_job;
-  int fault_node;
-  const char *fault;
+  struct RailIncident incident;
 };
 
 /* Look up an immutable shift by its zero-based chapter, or return null. */
@@ -123,8 +139,17 @@ void rail_begin(struct RailState *state, const struct RailShift *shift);
 /* Express services cover a block in three quarters of the usual time. */
 int rail_block_ticks(const struct RailEdge *edge, int express);
 
-/* Read the next block at a junction with the current points, or return -1. */
-int rail_exit_edge(const struct RailState *state, int from, int node);
+/* Read the opposite block endpoint, or return -1 when it misses the node. */
+int rail_neighbor(const struct RailEdge *edge, int node);
+
+/* Check if a move obeys the point geometry and name its facing branch. */
+int rail_turn(const struct RailShift *shift, int from, int node, int to);
+
+/* Resolve the ordered branch or the manual lever for these points. */
+int rail_points(const struct RailState *state, int job, int junction);
+
+/* Read the next block for a service, or use the manual points if job is -1. */
+int rail_job_exit(const struct RailState *state, int job, int from, int node);
 
 /* Advance all trains one tick and report the events that occurred. */
 int rail_step(struct RailState *state);

@@ -67,17 +67,19 @@ int relay_key(int signal) {
   return keys[signal];
 }
 
-/* Trace this engine's route as if present points stay set. The full forecast
- * below checks whether other engines invalidate that itinerary. */
-static void trace_waybill(struct Forecast *forecast, const struct RailState *state,
-                          int job_index) {
+/* Trace one engine; the traffic forecast checks for incompatible moves. */
+void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, int job_index) {
+  trace->count = 0;
+  trace->arrival = -1;
+  trace->terminal = -1;
+  trace->stop_signal = -1;
   const struct RailShift *shift = state->shift;
-  if (job_index < 0 || job_index >= shift->job_count ||
+  if (!shift || job_index < 0 || job_index >= shift->job_count ||
       (state->delivered_jobs & (1u << job_index))) return;
   const struct RailJob *job = shift->jobs + job_index;
   const struct RailTrain *train = train_for_job(state, job_index);
   int from = job->start;
-  int edge = rail_exit_edge(state, -1, from);
+  int edge = rail_job_exit(state, job_index, -1, from);
   int duration = 0;
   int arrival = job->tick;
   if (train) {
@@ -88,24 +90,24 @@ static void trace_waybill(struct Forecast *forecast, const struct RailState *sta
   } else if (edge >= 0) {
     duration = rail_block_ticks(shift->edges + edge, job->express);
   }
-  forecast->nodes[forecast->count++] = from;
+  trace->nodes[trace->count++] = from;
   unsigned seen = 1u << from;
-  while (edge >= 0 && forecast->count < FORECAST_NODES) {
+  while (edge >= 0 && trace->count < ROUTE_NODES) {
     const struct RailEdge *block = shift->edges + edge;
-    int to = block->a == from ? block->b : block->a;
+    int to = rail_neighbor(block, from);
     if (seen & (1u << to)) return;
-    forecast->nodes[forecast->count++] = to;
+    trace->nodes[trace->count++] = to;
     seen |= 1u << to;
     arrival += duration;
     int signal = shift->nodes[to].signal;
     if (signal >= 0 && !state->signals[signal]) {
-      forecast->stop_signal = signal;
+      trace->stop_signal = signal;
       return;
     }
-    edge = rail_exit_edge(state, from, to);
+    edge = rail_job_exit(state, job_index, from, to);
     if (edge < 0) {
-      forecast->terminal = shift->nodes[to].terminal;
-      forecast->arrival = arrival;
+      trace->terminal = shift->nodes[to].terminal;
+      trace->arrival = arrival;
     } else {
       duration = rail_block_ticks(shift->edges + edge, job->express);
     }
@@ -113,22 +115,95 @@ static void trace_waybill(struct Forecast *forecast, const struct RailState *sta
   }
 }
 
-/* Reuse the rail engine to forecast simultaneous arrivals and block conflicts. */
-void forecast_make(struct Forecast *forecast, struct RailState *state, int job) {
-  forecast->count = 0;
-  forecast->arrival = -1;
-  forecast->terminal = -1;
-  forecast->stop_signal = -1;
-  forecast->incident_tick = -1;
-  forecast->incident_node = -1;
-  forecast->incident = 0;
+/* Simulate reservations on a copy so an inspection cannot move a train. */
+void forecast_incident(struct RailIncident *incident, struct RailState *state, int ticks) {
+  struct RailIncident empty = {0, -1, -1, -1, -1, -1};
+  *incident = empty;
   if (!state->shift || state->status != RAIL_RUNNING) return;
-  trace_waybill(forecast, state, job);
   struct RailState copy = *state;
-  for (int i = 0; i < FORECAST_TICKS && copy.status == RAIL_RUNNING; ++i) rail_step(&copy);
-  if (copy.status == RAIL_FAULT) {
-    forecast->incident_tick = copy.ticks;
-    forecast->incident_node = copy.fault_node;
-    forecast->incident = copy.fault;
+  for (int i = 0; i < ticks && copy.status == RAIL_RUNNING; ++i) rail_step(&copy);
+  if (copy.status == RAIL_FAULT) *incident = copy.incident;
+}
+
+/* Keep the selected itinerary and the whole-railway warning independent. */
+void forecast_make(struct Forecast *forecast, struct RailState *state, int job) {
+  trace_waybill(&forecast->trace, state, job);
+  forecast_incident(&forecast->incident, state, FORECAST_TICKS);
+}
+
+/* Search storage is shared by branches. Each accepted card copies the walk. */
+struct CardSearch {
+  const struct RailShift *shift;
+  const struct RailJob *job;
+  struct RouteCards *choices;
+  struct RouteCard walk;
+};
+
+/* A train cannot reverse in a block or pass from one trailing branch to another. */
+static void find_cards(struct CardSearch *search, int from, int here, unsigned seen,
+                       int depth, int arrival, unsigned order) {
+  if (depth >= ROUTE_NODES || search->choices->count == ROUTE_CHOICES) return;
+  const struct RailShift *shift = search->shift;
+  search->walk.nodes[depth] = here;
+  int terminal = shift->nodes[here].terminal;
+  if (from >= 0 && terminal >= 0) {
+    if (terminal == search->job->color) {
+      search->walk.count = depth + 1;
+      search->walk.arrival = arrival;
+      search->walk.order = order;
+      search->choices->cards[search->choices->count++] = search->walk;
+    }
+    return;
+  }
+  seen |= 1u << here;
+  for (int i = 0; i < shift->edge_count; ++i) {
+    const struct RailEdge *edge = shift->edges + i;
+    int next = rail_neighbor(edge, here);
+    if (next < 0 || (seen & (1u << next))) continue;
+    int turn = rail_turn(shift, from, here, next);
+    if (turn == RAIL_BLOCKED) continue;
+    unsigned onward = order;
+    if (turn != RAIL_THROUGH) {
+      onward |= (unsigned)turn << (shift->nodes[here].junction * RAIL_POINT_BITS);
+    }
+    find_cards(search, here, next, seen, depth + 1,
+               arrival + rail_block_ticks(edge, search->job->express), onward);
+  }
+}
+
+/* Select the card that agrees with the points a train would find as set. */
+static int matches_order(unsigned order, const struct RailState *state, int job) {
+  for (int i = 0; i < state->shift->junction_count; ++i) {
+    int branch = order & ((1u << RAIL_POINT_BITS) - 1u);
+    if (branch && branch != rail_points(state, job, i)) return 0;
+    order >>= RAIL_POINT_BITS;
+  }
+  return 1;
+}
+
+/* Include the occupied block in the diagram but count only its remaining time. */
+void route_cards_make(struct RouteCards *cards, const struct RailState *state, int job) {
+  cards->count = 0;
+  cards->current = -1;
+  const struct RailShift *shift = state->shift;
+  if (!shift || state->status != RAIL_RUNNING || job < 0 || job >= shift->job_count ||
+      (state->delivered_jobs & (1u << job))) return;
+  struct CardSearch search = {0};
+  search.shift = shift;
+  search.job = shift->jobs + job;
+  search.choices = cards;
+  const struct RailTrain *train = train_for_job(state, job);
+  if (train) {
+    search.walk.nodes[0] = train->from;
+    find_cards(&search, train->from, train->to, 1u << train->from, 1,
+               state->ticks + train->duration - train->progress, 0);
+  } else {
+    find_cards(&search, -1, search.job->start, 0, 0, search.job->tick, 0);
+  }
+  for (int i = 0; i < cards->count; ++i) {
+    if (matches_order(cards->cards[i].order, state, job)) {
+      cards->current = i;
+      break;
+    }
   }
 }

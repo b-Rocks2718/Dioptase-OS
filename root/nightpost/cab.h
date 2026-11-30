@@ -8,6 +8,17 @@
 #define CAB_WIDTH 208
 #define CAB_HEIGHT 117
 
+/* The windshield and instruments show the same occupied or departing block. */
+struct CabApproach {
+  int from;
+  int to;
+  int ticks;
+};
+
+/* Resolve the next landmark and its distance in timetable ticks. */
+int cab_approach(struct CabApproach *approach, const struct Desk *desk,
+                 const struct RailTrain *train);
+
 /* Prepare the fixed sky and ground colors for one district's windshield. */
 void cab_prepare(int district, unsigned terrain);
 

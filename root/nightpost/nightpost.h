@@ -35,6 +35,15 @@
 #define CLOCK_HEIGHT 22
 #define FOCUS_Y 112
 #define FOCUS_H 21
+#define CARD_BUTTON_Y 136
+#define CARD_BUTTON_H 11
+#define CARD_ARROWS_Y 69
+#define CARD_ARROWS_H 19
+#define CARD_ARROW_W 17
+#define CARD_FILE_Y 133
+#define CARD_CLEAR_Y 146
+#define CARD_ACTION_H 13
+#define CARD_FORECAST_TICKS (20 * RAIL_HZ)
 #define TAPE_LEFT 67
 #define TAPE_WIDTH 237
 #define TAPE_TOP 204
@@ -43,12 +52,16 @@
 #define MANIFEST_ROW 10
 
 /* The desk views share one foreground display and one input loop. */
-enum DeskScene { DESK_TITLE, DESK_ROUTE, DESK_MANUAL, DESK_RUN, DESK_REPORT, DESK_MANIFEST };
+enum DeskScene {
+  DESK_TITLE, DESK_ROUTE, DESK_MANUAL, DESK_RUN, DESK_REPORT, DESK_MANIFEST, DESK_PLAN
+};
 
 /* The desk owns one shift, its playback clock, and the physical pointer. */
 struct Desk {
   struct RailState rail;
   struct Forecast forecast;
+  struct RouteCards cards;
+  struct Forecast card_preview;
   struct Ledger ledger;
   struct Receipt receipt;
   unsigned stamps;
@@ -62,6 +75,8 @@ struct Desk {
   int tick_phase;
   int focus;
   int manifest_job;
+  int manifest_arrival[RAIL_MAX_JOBS];
+  int card_index;
   int cab;
   int forecast_on;
   int time_span;
@@ -87,6 +102,9 @@ int desk_open(void);
 
 /* Cache the scene and copy its stationary artwork into the VGA pixel layer. */
 void desk_scene(const struct Desk *desk);
+
+/* Read the waybill at a live engine's number token, or return -1. */
+int desk_waybill_at(const struct Desk *desk, int x, int y);
 
 /* Paint the changing trains, status, and pointer over the cached scene. */
 void desk_draw(const struct Desk *desk);

@@ -19,15 +19,24 @@
 #define TITLE_LETTER_SCALE 5
 #define CAB_FRAME_STEP 4
 #define POSTCARD_END 194
-#define PLAN_PIXELS 640
+#define PLAN_PIXELS 1024
+#define ENGINE_RADIUS 13
+#define ENGINE_CELLS 729 /* The full 27 by 27 rotation grid bounds the sparse list. */
+#define ENGINE_COLS 26
+#define ENGINE_ROWS 9
+#define ENGINE_MATERIALS 9
+#define ENGINE_INK_BITS 4
+#define ENGINE_UNIT 256
 #define PANEL_INK 0x211
 #define PANEL_LINE 0x653
 #define PANEL_HIGH 0x432
 #define PAPER 0xADF
 #define INK 0x212
-#define RAIL_BED 0x322
+#define RAIL_BED 0x433
 #define RAIL_STEEL 0x876
 #define RAIL_GLINT 0xA98
+#define BOARD_RAIL 0xDCB
+#define LAMP_GOLD 0x6CF
 #define LAMP_RED 0x55E
 #define LAMP_GREEN 0x9E5
 #define TEXT_PAPER 0xFE
@@ -37,8 +46,8 @@
 #define TEXT_RED 0xEE
 #define TEXT_SILVER 0xB7
 
-/* The same integer walker draws wire, sleeper detail, or a dashed forecast. */
-enum StrokeStyle { STROKE_WIRE, STROKE_RAIL, STROKE_PLAN };
+/* The integer walker also records transient pixels for each diagram overlay. */
+enum StrokeStyle { STROKE_WIRE, STROKE_RAIL, STROKE_PLAN, STROKE_CARD, STROKE_ALERT };
 
 /* A sprite's footprint is restored from the cached map before repainting. */
 struct Damage {
@@ -46,6 +55,20 @@ struct Damage {
   int top;
   int right;
   int bottom;
+};
+
+/* A rotated sprite stores only its painted pixels and their palette entries. */
+struct EngineSprite {
+  unsigned marks[ENGINE_CELLS];
+  int count;
+};
+
+/* The engine and its numbered token share the interpolated track position. */
+struct EnginePosition {
+  int x;
+  int y;
+  int tag_y;
+  int heading;
 };
 
 /* Bcc uses a literal array length for the 320 by 236 pixel backdrop. */
@@ -69,6 +92,20 @@ static const unsigned short colors[4] = {0x78F, 0x5CF, 0xAE5, 0xFB9};
 static const unsigned short shadows[4] = {0x336, 0x356, 0x563, 0x755};
 static const unsigned char inks[4] = {0xF2, 0xF9, 0x7E, 0xB7};
 static const char *const yards[4] = {"ROSE", "GOLD", "JADE", "IRIS"};
+
+/* A plan view of the tender, cab windows, boiler, and lit pilot at the right. */
+static const char engine_face[ENGINE_ROWS][27] = {
+  "                          ",
+  "             111111       ",
+  "  1111111  1133333111     ",
+  " 122222211134443333511    ",
+  " 162232211133484333355777 ",
+  " 122222211134443333511    ",
+  "  1111111  1122222111     ",
+  "             111111       ",
+  "                          "
+};
+static struct EngineSprite engines[8];
 
 /* Packed 3x5 glyphs for route chips, independent of the hardware text grid. */
 static const unsigned small_digits[10] = {
@@ -172,6 +209,13 @@ static void time_label(int x, int y, int ticks, int color) {
   letter(x + 16, y, '0' + ticks % RAIL_HZ, color);
 }
 
+/* Sign the seconds a predicted arrival leaves before its deadline. */
+static void slack_label(int x, int y, int ticks) {
+  int color = ticks < 0 ? TEXT_RED : TEXT_MINT;
+  letter(x, y, ticks < 0 ? '-' : '+', color);
+  time_label(x + 4, y, ticks < 0 ? -ticks : ticks, color);
+}
+
 /* Draw a 3x5 label inside small physical objects on the map. */
 static void tiny(int x, int y, unsigned bits, unsigned short color) {
   unsigned mask = 1u << 14;
@@ -188,7 +232,44 @@ static int magnitude(int n) {
   return n < 0 ? -n : n;
 }
 
-/* Walk a straight line and retain sparse pixels when drawing a forecast. */
+/* Round a signed fixed-point coordinate to its nearest sprite pixel. */
+static int engine_coord(int fixed) {
+  int pixel = (magnitude(fixed) + ENGINE_UNIT / 2) / ENGINE_UNIT;
+  return fixed < 0 ? -pixel : pixel;
+}
+
+/* Inverse sampling fills diagonal silhouettes without leaving pixel holes. */
+static void prepare_engines(void) {
+  /* Diagonal components are cos(45 degrees) rounded to eight fraction bits. */
+  static const int east[8] = {256, 181, 0, -181, -256, -181, 0, 181};
+  static const int south[8] = {0, 181, 256, 181, 0, -181, -256, -181};
+  for (int heading = 0; heading < 8; ++heading) {
+    struct EngineSprite *sprite = engines + heading;
+    sprite->count = 0;
+    for (int y = -ENGINE_RADIUS; y <= ENGINE_RADIUS; ++y) {
+      for (int x = -ENGINE_RADIUS; x <= ENGINE_RADIUS; ++x) {
+        int along = engine_coord(x * east[heading] + y * south[heading]) + ENGINE_COLS / 2;
+        int across = engine_coord(y * east[heading] - x * south[heading]) + ENGINE_ROWS / 2;
+        if ((unsigned)along >= ENGINE_COLS || (unsigned)across >= ENGINE_ROWS) continue;
+        int ink = engine_face[across][along];
+        if (ink <= '0' || ink >= '0' + ENGINE_MATERIALS) continue;
+        unsigned at = offset(x + ENGINE_RADIUS, y + ENGINE_RADIUS);
+        sprite->marks[sprite->count++] = (at << ENGINE_INK_BITS) | (ink - '0');
+      }
+    }
+  }
+}
+
+/* Remember a single overlay pixel so long diagonals need no rectangle clear. */
+static void overlay_dot(int x, int y, unsigned short color) {
+  if (plan_count < PLAN_PIXELS && (unsigned)x < DESK_WIDTH && (unsigned)y < DESK_HEIGHT) {
+    int at = offset(x, y);
+    plan_pixels[plan_count++] = at;
+    pixels[at] = color;
+  }
+}
+
+/* Draw ties under the rails and keep dashed routes beside the running line. */
 static void stroke(int x, int y, int x2, int y2, unsigned short color, int style) {
   int dx = magnitude(x2 - x);
   int dy = magnitude(y2 - y);
@@ -209,15 +290,18 @@ static void stroke(int x, int y, int x2, int y2, unsigned short color, int style
         dot(x, y, RAIL_BED);
         dot(x + 1, y, color);
       }
-    } else if (style == STROKE_PLAN) {
-      if ((step & 3) < 2 && plan_count < PLAN_PIXELS) {
-        int px = x + (dx < dy ? 2 : 0);
-        int py = y + (dx >= dy ? 2 : 0);
-        if ((unsigned)px < DESK_WIDTH && (unsigned)py < DESK_HEIGHT) {
-          int at = offset(px, py);
-          plan_pixels[plan_count++] = at;
-          pixels[at] = color;
-        }
+    } else if (style == STROKE_PLAN || style == STROKE_CARD) {
+      int span = step & 7;
+      if (span < (style == STROKE_CARD ? 6 : 4)) {
+        int side_x = dx < dy;
+        int side_y = dx >= dy;
+        overlay_dot(x + 2 * side_x, y + 2 * side_y, color);
+        if (style == STROKE_CARD) overlay_dot(x + 3 * side_x, y + 3 * side_y, color);
+      }
+    } else if (style == STROKE_ALERT) {
+      if ((step & 7) < 5) {
+        overlay_dot(x, y, color);
+        overlay_dot(x - (dx < dy), y - (dx >= dy), color);
       }
     } else {
       dot(x, y, color);
@@ -369,17 +453,25 @@ static int gate_number(const struct RailShift *shift, int source) {
 
 /* Paint the stationary railway and the destination labels over the landscape. */
 static void railway_art(const struct RailShift *shift) {
+  /* Lower the chart's landscape by one quarter on each RGB444 channel. */
+  for (int y = 32; y < 190; ++y) {
+    unsigned short *row = backdrop + offset(0, y);
+    for (int x = 0; x < 227; ++x) {
+      unsigned shade = row[x];
+      row[x] = shade - ((shade & 0xCCC) >> 2);
+    }
+  }
   for (int i = 0; i < shift->edge_count; ++i) {
     const struct RailEdge *edge = shift->edges + i;
     const struct RailNode *a = shift->nodes + edge->a;
     const struct RailNode *b = shift->nodes + edge->b;
-    stroke(a->x, a->y, b->x, b->y, RAIL_GLINT, 1);
+    stroke(a->x, a->y, b->x, b->y, BOARD_RAIL, STROKE_RAIL);
   }
   for (int i = 0; i < shift->job_count; ++i) {
     int start = shift->jobs[i].start;
     const struct RailNode *source = shift->nodes + start;
     if (source->terminal >= 0) continue;
-    box(source->x - 6, source->y - 5, 13, 11, INK);
+    box(source->x - 7, source->y - 6, 15, 13, INK);
     box(source->x - 5, source->y - 4, 11, 9, PANEL_HIGH);
     tiny(source->x - 3, source->y - 2, small_yards[3], RAIL_GLINT);
     tiny(source->x + 1, source->y - 2, small_digits[gate_number(shift, start)], PAPER);
@@ -390,23 +482,32 @@ static void railway_art(const struct RailShift *shift) {
       int x = node->x;
       int y = node->y;
       int c = node->terminal;
-      box(x - 6, y - 5, 13, 12, INK);
-      box(x - 5, y - 5, 11, 9, shadows[c]);
-      box(x - 4, y - 4, 9, 1, colors[c]);
-      box(x - 4, y + 4, 9, 1, RAIL_STEEL);
+      box(x - 7, y - 7, 15, 15, INK);
+      box(x - 6, y - 5, 13, 11, shadows[c]);
+      box(x - 5, y - 5, 11, 1, colors[c]);
+      box(x - 5, y + 5, 11, 1, BOARD_RAIL);
       tiny(x - 1, y - 2, small_yards[c], colors[c]);
     }
   }
 }
 
 /* Give map and cab views the same timetable, clock, and tape controls. */
-static void console_art(void) {
+static void console_art(int planning) {
   panel(7, 5, 306, 25);
   box(79, 8, 1, 19, PANEL_LINE);
   box(225, 8, 1, 19, PANEL_LINE);
-  panel(228, 35, 89, 122);
-  box(234, 110, 77, 1, PANEL_LINE);
-  box(234, 134, 77, 1, PANEL_HIGH);
+  panel(228, 35, 89, 127);
+  if (planning) {
+    panel(CLOCK_X, CARD_ARROWS_Y, CLOCK_WIDTH, CARD_ARROWS_H);
+    box(CLOCK_X + CARD_ARROW_W, CARD_ARROWS_Y + 3, 1, CARD_ARROWS_H - 5, PANEL_LINE);
+    box(CLOCK_X + CLOCK_WIDTH - CARD_ARROW_W, CARD_ARROWS_Y + 3, 1,
+        CARD_ARROWS_H - 5, PANEL_LINE);
+    panel(CLOCK_X, CARD_FILE_Y, CLOCK_WIDTH, CARD_ACTION_H);
+    box(235, CARD_CLEAR_Y + 1, 76, 1, PANEL_HIGH);
+  } else {
+    box(234, 110, 77, 1, PANEL_LINE);
+    box(234, CARD_BUTTON_Y, 77, CARD_BUTTON_H, PANEL_HIGH);
+  }
   panel(CLOCK_X, CLOCK_Y, CLOCK_WIDTH, CLOCK_HEIGHT);
   panel(7, 191, 306, 42);
   box(12, 219, 296, 1, PANEL_HIGH);
@@ -421,17 +522,10 @@ static void cab_housing(void) {
   box(10, 163, 210, 21, 0x322);
   box(10, 163, 210, 1, 0x876);
   box(10, 183, 210, 1, 0x653);
-  box(48, 164, 1, 19, 0x542);
-  box(177, 164, 1, 19, 0x542);
-  for (int y = -8; y <= 8; ++y) {
-    for (int x = -8; x <= 8; ++x) {
-      int r = x * x + y * y;
-      if (r <= 64) {
-        dot(29 + x, 174 + y, r > 47 ? 0x9A7 : INK);
-        dot(198 + x, 174 + y, r > 47 ? 0x9A7 : INK);
-      }
-    }
-  }
+  box(62, 164, 1, 19, 0x653);
+  box(168, 164, 1, 19, 0x653);
+  dot(12, 165, RAIL_GLINT);
+  dot(217, 165, RAIL_GLINT);
 }
 
 /* The departure desk keeps the code and recent receipts within easy reach. */
@@ -517,6 +611,7 @@ int desk_open(void) {
     puts("nightpost: could not map VGA pixel, tile framebuffer, or tileset\n");
     return 0;
   }
+  prepare_engines();
   set_pixel_scale(0);
   set_tile_scale(0);
   set_hscroll(0);
@@ -537,16 +632,16 @@ int desk_open(void) {
 /* Load a stationary scene, leaving text and moving elements to desk_draw. */
 void desk_scene(const struct Desk *desk) {
   pixels = backdrop;
-  if (desk->scene == DESK_ROUTE) {
+  if (desk->scene == DESK_ROUTE || desk->scene == DESK_PLAN) {
     paint_landscape(backdrop, desk->district, desk->terrain);
     sound_update();
-    if (desk->cab) {
+    if (desk->cab && desk->scene == DESK_ROUTE) {
       cab_housing();
       cab_prepare(desk->district, desk->terrain);
     } else {
       railway_art(desk->rail.shift);
     }
-    console_art();
+    console_art(desk->scene == DESK_PLAN);
   } else if (desk->scene == DESK_MANIFEST) {
     paint_landscape(backdrop, desk->district, desk->terrain);
     manifest_art(desk->rail.shift);
@@ -613,63 +708,118 @@ static void signal_art(const struct RailNode *node, int green) {
   dirty(x - 5, y - 10, 10, 11);
 }
 
-/* Interpolate each train on its current block and draw its lit cab and tender. */
-static void train_art(const struct RailShift *shift, const struct RailTrain *train,
-                      int phase, int focused) {
+/* Draw an eight-pixel waybill number independent of the text grid. */
+static void number_chip(int x, int y, int job, unsigned short face, unsigned short rim) {
+  box(x - 1, y - 1, 11, 8, INK);
+  box(x, y - 1, 9, 1, rim);
+  int number = job + 1;
+  tiny(x + 1, y + 1, small_digits[number / 10], face);
+  tiny(x + 5, y + 1, small_digits[number % 10], face);
+}
+
+/* Active trains own nonempty blocks. On red their sprite stops short of the marker. */
+static void engine_position(struct EnginePosition *pose, const struct RailShift *shift,
+                             const struct RailTrain *train, int phase) {
   const struct RailNode *a = shift->nodes + train->from;
   const struct RailNode *b = shift->nodes + train->to;
   int dx = b->x - a->x;
   int dy = b->y - a->y;
   int progress = train->progress * TICK_FRAMES + phase;
   int duration = train->duration * TICK_FRAMES;
-  if (!duration) return;
   if (train->waiting) progress = duration > TICK_FRAMES ? duration - TICK_FRAMES : 0;
   else if (progress > duration) progress = duration;
   int x = a->x + dx * progress / duration;
   int y = a->y + dy * progress / duration;
-  int scale = magnitude(dx) > magnitude(dy) ? magnitude(dx) : magnitude(dy);
-  if (!scale) return;
-  int ax = dx * 3 / scale;
-  int ay = dy * 3 / scale;
-  int px = (dy > 0) - (dy < 0);
-  int py = (dx < 0) - (dx > 0);
-  int color = train->color;
-  stroke(x - 3 * ax + 2 * px, y - 3 * ay + 2 * py,
-         x + ax + 2 * px, y + ay + 2 * py, INK, 0);
-  stroke(x - 3 * ax + px, y - 3 * ay + py, x + ax + px, y + ay + py, INK, 0);
-  stroke(x - 3 * ax - px, y - 3 * ay - py, x + ax - px, y + ay - py, INK, 0);
-  stroke(x - 3 * ax, y - 3 * ay, x - ax, y - ay, shadows[color], 0);
-  stroke(x - ax + px, y - ay + py, x + ax + px, y + ay + py, colors[color], 0);
-  stroke(x - ax, y - ay, x + ax, y + ay, colors[color], 0);
-  dot(x - 2 * ax + px, y - 2 * ay + py, colors[color]);
-  dot(x, y, PAPER);
-  dot(x - 2 * ax, y - 2 * ay, colors[color]);
-  dot(x - 3 * ax, y - 3 * ay, 0x36C);
-  dot(x + ax, y + ay, 0xCFF);
-  if (!train->waiting) {
-    dot(x + 2 * ax, y + 2 * ay, 0x899);
-    dot(x + 2 * ax + px, y + 2 * ay + py, 0x566);
-  }
-  if (shift->jobs[train->job].express) dot(x + ax - px, y + ay - py, 0x5EF);
-  if (focused) {
-    box(x - 8, y - 6, 3, 1, PAPER);
-    box(x - 8, y - 6, 1, 3, PAPER);
-    box(x + 6, y + 6, 3, 1, PAPER);
-    box(x + 8, y + 4, 1, 3, PAPER);
-  }
-  dirty(x - 11, y - 11, 23, 23);
+  /* Keep the tender clear of the timetable when it starts from the far yard. */
+  if (x < 15) x = 15;
+  if (x > 213) x = 213;
+  pose->x = x;
+  pose->y = y;
+  pose->tag_y = y - 16;
+  if (pose->tag_y < 36 || (b->signal >= 0 && magnitude(x - b->x) < 11)) pose->tag_y = y + 8;
+  if (magnitude(dy) * 2 < magnitude(dx)) pose->heading = dx < 0 ? 4 : 0;
+  else if (magnitude(dx) * 2 < magnitude(dy)) pose->heading = dy < 0 ? 6 : 2;
+  else if (dy < 0) pose->heading = dx < 0 ? 5 : 7;
+  else pose->heading = dx < 0 ? 3 : 1;
 }
 
-/* Highlight the incident without obscuring neighboring switch detail. */
-static void incident_art(const struct RailShift *shift, int node, unsigned short color) {
+/* Clicking a numbered engine token follows that waybill without moving a lever. */
+int desk_waybill_at(const struct Desk *desk, int x, int y) {
+  for (int i = RAIL_MAX_TRAINS - 1; i >= 0; --i) {
+    const struct RailTrain *train = desk->rail.trains + i;
+    if (!train->active) continue;
+    struct EnginePosition pose;
+    engine_position(&pose, desk->rail.shift, train, desk->tick_phase);
+    if (x >= pose.x - 5 && x < pose.x + 6 && y >= pose.tag_y - 1 && y < pose.tag_y + 7) {
+      return train->job;
+    }
+  }
+  return -1;
+}
+
+/* Recolor the running gear and headlamp without rotating artwork every frame. */
+static void train_art(const struct RailShift *shift, const struct RailTrain *train,
+                      int phase, int focused) {
+  struct EnginePosition pose;
+  engine_position(&pose, shift, train, phase);
+  const struct EngineSprite *sprite = engines + pose.heading;
+  int color = train->color;
+  unsigned short palette[ENGINE_MATERIALS];
+  palette[1] = INK;
+  palette[2] = shadows[color];
+  palette[3] = colors[color];
+  palette[4] = PAPER;
+  palette[5] = 0xEFF;
+  palette[6] = LAMP_RED;
+  palette[7] = LAMP_GOLD;
+  palette[8] = shift->jobs[train->job].express ? LAMP_GOLD : 0xBAC;
+  int anchor = offset(pose.x - ENGINE_RADIUS, pose.y - ENGINE_RADIUS);
+  for (int i = 0; i < sprite->count; ++i) {
+    unsigned mark = sprite->marks[i];
+    int ink = mark & ((1u << ENGINE_INK_BITS) - 1u);
+    pixels[anchor + (mark >> ENGINE_INK_BITS)] = palette[ink];
+  }
+  number_chip(pose.x - 4, pose.tag_y, train->job,
+              focused ? 0xEFF : colors[color], focused ? 0xEFF : shadows[color]);
+  dirty(pose.x - ENGINE_RADIUS, pose.y - 18, 2 * ENGINE_RADIUS + 1, 35);
+}
+
+/* Mark the exact block or node and put the waybill numbers beside it. */
+static void incident_art(const struct RailShift *shift, const struct RailIncident *incident,
+                         unsigned short color) {
+  int node = incident->node;
+  if (node < 0 || node >= shift->node_count) return;
+  if (incident->edge >= 0) {
+    const struct RailEdge *edge = shift->edges + incident->edge;
+    const struct RailNode *a = shift->nodes + edge->a;
+    const struct RailNode *b = shift->nodes + edge->b;
+    stroke(a->x, a->y, b->x, b->y, color, STROKE_ALERT);
+  }
+}
+
+/* Put a pin and matching numbers over the incident's center. */
+static void incident_pin(const struct RailShift *shift, const struct RailIncident *incident,
+                         unsigned short color) {
+  int node = incident->node;
   if (node < 0 || node >= shift->node_count) return;
   int x = shift->nodes[node].x;
   int y = shift->nodes[node].y;
-  box(x - 9, y - 9, 19, 1, color);
-  box(x - 9, y + 9, 19, 1, color);
-  box(x - 9, y - 8, 1, 17, color);
-  box(x + 9, y - 8, 1, 17, color);
-  dirty(x - 9, y - 9, 19, 19);
+  if (incident->edge >= 0) {
+    const struct RailEdge *edge = shift->edges + incident->edge;
+    x = (shift->nodes[edge->a].x + shift->nodes[edge->b].x) / 2;
+    y = (shift->nodes[edge->a].y + shift->nodes[edge->b].y) / 2;
+  }
+  box(x - 2, y - 2, 5, 5, INK);
+  box(x - 1, y - 1, 3, 3, color);
+  int label_y = y + 5;
+  if (y > 176) label_y = y - 13;
+  if (incident->second >= 0) {
+    number_chip(x - 11, label_y, incident->first, color, color);
+    number_chip(x + 1, label_y, incident->second, color, color);
+  } else if (incident->first >= 0) {
+    number_chip(x - 4, label_y, incident->first, color, color);
+  }
+  dirty(x - 12, y - 14, 24, 27);
 }
 
 /* Distinguish every train's yard by a physical chip and letters in the desk. */
@@ -677,21 +827,87 @@ static void yard_label(int x, int y, int c) {
   field(x, y, 4, yards[c], inks[c]);
 }
 
-/* Shade the route with the points as set, distinct from the solid track. */
-static void forecast_art(const struct Desk *desk) {
-  if (!desk->forecast_on || desk->rail.status != RAIL_RUNNING) return;
-  const struct Forecast *forecast = &desk->forecast;
+/* Shade an itinerary beside the tracks so the physical path stays legible. */
+static void trace_art(const struct Desk *desk, const int *nodes, int count, int style) {
+  if (desk->focus < 0) return;
   const struct RailShift *shift = desk->rail.shift;
-  if (desk->focus >= 0) {
-    int color = shift->jobs[desk->focus].color;
-    for (int i = 1; i < forecast->count; ++i) {
-      const struct RailNode *a = shift->nodes + forecast->nodes[i - 1];
-      const struct RailNode *b = shift->nodes + forecast->nodes[i];
-      stroke(a->x, a->y, b->x, b->y, colors[color], STROKE_PLAN);
-    }
+  int color = shift->jobs[desk->focus].color;
+  for (int i = 1; i < count; ++i) {
+    const struct RailNode *a = shift->nodes + nodes[i - 1];
+    const struct RailNode *b = shift->nodes + nodes[i];
+    stroke(a->x, a->y, b->x, b->y, colors[color], style);
   }
-  if (forecast->incident_tick >= desk->rail.ticks) {
-    incident_art(shift, forecast->incident_node, 0x59F);
+}
+
+/* Share the same announced incident between the chart, tape, and footer. */
+static const struct RailIncident *visible_incident(const struct Desk *desk) {
+  if (desk->rail.status == RAIL_FAULT) return &desk->rail.incident;
+  if (desk->scene == DESK_PLAN) {
+    return desk->cards.count && desk->card_preview.incident.reason ? &desk->card_preview.incident : 0;
+  }
+  if (desk->rail.status == RAIL_RUNNING && desk->forecast_on &&
+      desk->forecast.incident.reason && desk->forecast.incident.tick >= desk->rail.ticks) {
+    return &desk->forecast.incident;
+  }
+  return 0;
+}
+
+/* Describe the live approach, including the selected branch for filed trains. */
+static void cab_instruments(const struct Desk *desk) {
+  const struct RailState *rail = &desk->rail;
+  const struct RailTrain *train = train_for_job(rail, desk->focus);
+  struct CabApproach approach;
+  field(16, 168, 10, "MAIL FOR", TEXT_MUTED);
+  field(68, 176, 7, "NEXT IN", TEXT_MUTED);
+  field(176, 168, 9, "PACE", TEXT_MUTED);
+  const char *motion = "PLATFORM";
+  int tone = TEXT_MUTED;
+  if (rail->status == RAIL_FAULT) {
+    motion = "STOPPED";
+    tone = TEXT_RED;
+  } else if (train && train->waiting) {
+    motion = "AT RED";
+    tone = TEXT_AMBER;
+  } else if (desk->focus < 0) {
+    motion = "DONE";
+  } else if (desk->paused) {
+    motion = "HELD";
+  } else if (train) {
+    motion = rail->shift->jobs[train->job].express ? "EXPRESS" : "LOCAL";
+    tone = TEXT_MINT;
+  }
+  field(176, 176, 9, motion, tone);
+  if (!cab_approach(&approach, desk, train)) {
+    field(16, 176, 10, "", TEXT_MUTED);
+    field(68, 168, 24, "ALL WAYBILLS DELIVERED", TEXT_MINT);
+    field(100, 176, 6, "-", TEXT_MUTED);
+    return;
+  }
+  const struct RailShift *shift = rail->shift;
+  const struct RailNode *node = shift->nodes + approach.to;
+  yard_label(16, 176, shift->jobs[desk->focus].color);
+  time_label(100, 176, approach.ticks, TEXT_PAPER);
+  letter(120, 176, 'S', TEXT_MUTED);
+  if (node->signal >= 0) {
+    int green = rail->signals[node->signal];
+    field(68, 168, 12, "NEXT SIGNAL", TEXT_PAPER);
+    letter(116, 168, relay_key(node->signal) - 'a' + 'A', TEXT_PAPER);
+    field(120, 168, 11, green ? "  GREEN" : "  RED", green ? TEXT_MINT : TEXT_RED);
+  } else if (node->junction >= 0) {
+    field(68, 168, 11, "NEXT POINT", TEXT_PAPER);
+    letter(112, 168, '1' + node->junction, TEXT_PAPER);
+    const struct RailSwitch *points = shift->switches + node->junction;
+    const char *exit = " TO STEM";
+    if (points->stem == approach.from) {
+      exit = rail_points(rail, desk->focus, node->junction) == RAIL_BRANCH_A ? " BRANCH A" : " BRANCH B";
+    }
+    field(116, 168, 12, exit, TEXT_MINT);
+  } else if (node->terminal >= 0) {
+    field(68, 168, 11, "NEXT DEPOT", TEXT_PAPER);
+    yard_label(112, 168, node->terminal);
+    field(128, 168, 9, "", TEXT_MUTED);
+  } else {
+    field(68, 168, 24, "NEXT TRACK MARKER", TEXT_PAPER);
   }
 }
 
@@ -708,29 +924,15 @@ static void draw_cab(const struct Desk *desk) {
     cab_frame = desk->visual_frame;
     cab_focus = desk->focus;
   }
-  const struct RailTrain *train = train_for_job(&desk->rail, desk->focus);
-  int moving = train && !train->waiting && !desk->paused && desk->rail.status == RAIL_RUNNING;
-  int idle = moving ? 4 : -5;
-  int up = moving ? 5 : 1;
-  stroke(29, 174, 29 + idle, 174 - up, 0xACF, STROKE_WIRE);
-  stroke(198, 174, 198 + idle, 174 - up, 0xADF, STROKE_WIRE);
-  dirty(23, 168, 13, 8);
-  dirty(192, 168, 13, 8);
-  const char *status = "AT THE PLATFORM";
-  if (desk->focus < 0) status = "ALL WAYBILLS DELIVERED";
-  else if (desk->rail.status == RAIL_FAULT) status = "EMERGENCY STOP";
-  else if (train && train->waiting) status = "WAITING AT RED";
-  else if (train && moving) status = "RUNNING DOWN THE LINE";
-  else if (desk->paused) status = "CLOCK ON HOLD";
-  field(56, 168, 29, status, TEXT_PAPER);
-  field(56, 176, 29, "C MAP    TAB NEXT TRAIN", TEXT_MUTED);
+  cab_instruments(desk);
 }
 
 /* Display the waybills in order, with a plus beside faster express services. */
-static void departure_rows(const struct RailState *rail) {
+static void departure_rows(const struct Desk *desk) {
+  const struct RailState *rail = &desk->rail;
   const struct RailShift *shift = rail->shift;
   field(236, 44, 19, "B  WAYBILLS", TEXT_AMBER);
-  field(236, 56, 19, "SEC    FROM   TO", TEXT_MUTED);
+  field(236, 56, 19, "NO SEC   FROM  TO", TEXT_MUTED);
   for (int i = 0; i < 4; ++i) {
     int y = 64 + i * 12;
     int index = rail->next_job + i;
@@ -739,16 +941,19 @@ static void departure_rows(const struct RailState *rail) {
       continue;
     }
     const struct RailJob *job = shift->jobs + index;
-    time_label(236, y, job->tick, TEXT_PAPER);
-    letter(256, y, job->express ? '+' : ' ', TEXT_AMBER);
+    two_digits(236, y, index + 1, index == desk->focus ? TEXT_MINT : TEXT_PAPER);
+    letter(244, y, job->express ? '+' : ' ', TEXT_AMBER);
+    time_label(248, y, job->tick, TEXT_PAPER);
+    letter(268, y, ' ', TEXT_MUTED);
     int origin = shift->nodes[job->start].terminal;
     if (origin >= 0) {
-      yard_label(264, y, origin);
+      yard_label(272, y, origin);
     } else {
-      field(264, y, 2, "IN", TEXT_MUTED);
-      letter(272, y, '0' + gate_number(shift, job->start), TEXT_PAPER);
-      letter(276, y, ' ', TEXT_MUTED);
+      field(272, y, 2, "IN", TEXT_MUTED);
+      letter(280, y, '0' + gate_number(shift, job->start), TEXT_PAPER);
+      letter(284, y, ' ', TEXT_MUTED);
     }
+    letter(288, y, ' ', TEXT_MUTED);
     yard_label(292, y, job->color);
   }
 }
@@ -777,45 +982,89 @@ static void focus_fields(const struct Desk *desk) {
   field(284, 124, 7, desk->cab ? "C MAP" : "C CAB", TEXT_MINT);
 }
 
-/* State the as-set arrival and the first incompatible move in the next six seconds. */
+/* Put the selected service's arrival or first red under its order button. */
 static void forecast_fields(const struct Desk *desk) {
-  const struct Forecast *forecast = &desk->forecast;
-  if (desk->rail.status == RAIL_RUNNING && desk->forecast_on) {
-    if (forecast->stop_signal >= 0) {
-      field(236, 140, 14, "RED AT SIGNAL", TEXT_AMBER);
-      letter(292, 140, relay_key(forecast->stop_signal) - 'a' + 'A', TEXT_AMBER);
-      field(296, 140, 4, "", TEXT_MUTED);
-    } else if (forecast->arrival >= 0 && desk->focus >= 0) {
-      const struct RailJob *job = desk->rail.shift->jobs + desk->focus;
-      if (forecast->terminal != job->color) field(236, 140, 19, "AS SET  WRONG YARD", TEXT_RED);
-      else {
-        field(236, 140, 8, "AS SET", TEXT_MUTED);
-        time_label(268, 140, forecast->arrival, job->due && forecast->arrival > job->due ? TEXT_RED : TEXT_MINT);
-        field(288, 140, 6, "", TEXT_MUTED);
-      }
-    } else {
-      field(236, 140, 19, "AS SET  NO ARRIVAL", TEXT_MUTED);
+  const struct RailState *rail = &desk->rail;
+  if (rail->status != RAIL_RUNNING) {
+    if (desk->run_leg < 0) {
+      field(236, 140, 19, "", TEXT_MUTED);
+      field(236, 152, 19, desk->muted ? "M SOUND OFF" : "M SOUND ON", TEXT_MUTED);
+      return;
     }
-    if (forecast->incident_tick >= desk->rail.ticks) {
-      field(236, 148, 10, "FAULT IN", TEXT_AMBER);
-      time_label(276, 148, forecast->incident_tick - desk->rail.ticks, TEXT_AMBER);
-      field(296, 148, 4, "", TEXT_MUTED);
-    } else {
-      field(236, 148, 19, "V  CLEAR NEXT 6S", TEXT_MUTED);
-    }
-  } else if (desk->run_leg >= 0 && desk->rail.status != RAIL_RUNNING) {
     field(236, 140, 8, "ON TIME", TEXT_MINT);
-    two_digits(268, 140, desk->rail.on_time, TEXT_PAPER);
+    two_digits(268, 140, rail->on_time, TEXT_PAPER);
     letter(276, 140, '/', TEXT_MUTED);
-    two_digits(280, 140, desk->rail.shift->job_count, TEXT_PAPER);
+    two_digits(280, 140, rail->shift->job_count, TEXT_PAPER);
     field(288, 140, 6, "", TEXT_MUTED);
-    field(236, 148, 10, "RECALLS", TEXT_MUTED);
-    recovery_count(276, 148, desk->receipt.recoveries, TEXT_AMBER);
-    field(288, 148, 6, "", TEXT_MUTED);
-  } else {
-    field(236, 140, 19, desk->rail.status == RAIL_RUNNING ? "V FORECAST OFF" : "", TEXT_MUTED);
-    field(236, 148, 19, desk->muted ? "M SOUND OFF" : "M SOUND ON", TEXT_MUTED);
+    field(236, 152, 10, "RECALLS", TEXT_MUTED);
+    recovery_count(276, 152, desk->receipt.recoveries, TEXT_AMBER);
+    field(288, 152, 6, "", TEXT_MUTED);
+    return;
   }
+  const char *button = "P  ROUTE CARD";
+  if (desk->rehearsal) button = "WATCHING REHEARSAL";
+  else if (desk->focus >= 0 && rail->orders[desk->focus]) button = "P  EDIT FILED ORDER";
+  field(236, 140, 19, button, desk->rehearsal ? TEXT_MUTED : TEXT_MINT);
+  const struct WaybillTrace *trace = &desk->forecast.trace;
+  if (!desk->forecast_on) field(236, 152, 19, "V FORECAST OFF", TEXT_MUTED);
+  else if (trace->stop_signal >= 0) {
+    field(236, 152, 14, "STOPS AT RED", TEXT_AMBER);
+    letter(292, 152, relay_key(trace->stop_signal) - 'a' + 'A', TEXT_AMBER);
+    field(296, 152, 4, "", TEXT_MUTED);
+  } else if (trace->arrival >= 0 && desk->focus >= 0) {
+    const struct RailJob *job = rail->shift->jobs + desk->focus;
+    if (trace->terminal != job->color) field(236, 152, 19, "AS SET  WRONG YARD", TEXT_RED);
+    else {
+      field(236, 152, 8, "ETA SET", TEXT_MUTED);
+      time_label(268, 152, trace->arrival, job->due && trace->arrival > job->due ? TEXT_RED : TEXT_MINT);
+      field(288, 152, 6, "", TEXT_MUTED);
+    }
+  } else {
+    field(236, 152, 19, "AS SET  NO ARRIVAL", TEXT_MUTED);
+  }
+}
+
+/* Show the proposed route's travel time and the stop it would meet as set. */
+static void card_fields(const struct Desk *desk) {
+  const struct RailJob *job = desk->rail.shift->jobs + desk->focus;
+  field(236, 44, 19, "P  ROUTE CARD", TEXT_AMBER);
+  field(236, 56, 6, "TRAIN", TEXT_MUTED);
+  two_digits(260, 56, desk->focus + 1, TEXT_PAPER);
+  yard_label(292, 56, job->color);
+  if (desk->cards.count > 1) {
+    letter(240, 76, '<', TEXT_MINT);
+    letter(304, 76, '>', TEXT_MINT);
+  }
+  field(256, 76, 6, "ROUTE", TEXT_MUTED);
+  letter(280, 76, desk->cards.count ? '1' + desk->card_index : '-', TEXT_PAPER);
+  letter(284, 76, '/', TEXT_MUTED);
+  letter(288, 76, '0' + desk->cards.count, TEXT_PAPER);
+  if (desk->cards.count) {
+    const struct RouteCard *card = desk->cards.cards + desk->card_index;
+    field(236, 96, 10, "GREEN ETA", TEXT_MUTED);
+    time_label(280, 96, card->arrival, TEXT_PAPER);
+    if (job->due) {
+      field(236, 104, 11, "DUE SLACK", TEXT_MUTED);
+      slack_label(280, 104, job->due - card->arrival);
+    }
+    int signal = desk->card_preview.trace.stop_signal;
+    if (signal >= 0) {
+      field(236, 116, 13, "STOPS AT RED", TEXT_AMBER);
+      letter(288, 116, relay_key(signal) - 'a' + 'A', TEXT_AMBER);
+      field(292, 116, 5, "", TEXT_MUTED);
+    } else {
+      field(236, 116, 19, "SIGNALS OPEN", TEXT_MINT);
+    }
+    if (desk->card_preview.incident.reason) {
+      field(236, 124, 19, "TRAFFIC WARNING", TEXT_AMBER);
+    } else {
+      field(236, 124, 19, "20S WINDOW CLEAR", TEXT_MUTED);
+    }
+  } else {
+    field(236, 96, 19, "NO PATH TO YARD", TEXT_RED);
+  }
+  field(240, 137, 18, "ENTER  FILE", desk->cards.count ? TEXT_MINT : TEXT_MUTED);
+  field(240, 152, 18, "BKSP  WITHDRAW", desk->rail.orders[desk->focus] ? TEXT_AMBER : TEXT_MUTED);
 }
 
 /* Place dispatch, due, and incident ticks on the same scale as mouse recall. */
@@ -825,35 +1074,55 @@ static int tape_x(const struct Desk *desk, int tick) {
 }
 
 /* Show the colored departures and the cyan section that can still be recalled. */
-static void tape_art(const struct Desk *desk) {
+static void tape_art(const struct Desk *desk, const struct RailIncident *incident) {
   const struct RailState *rail = &desk->rail;
   int elapsed = tape_x(desk, rail->ticks);
   int first = tape_x(desk, desk->tape_first);
-  int y = TAPE_TOP + 5;
+  int y = TAPE_TOP + 8;
   box(TAPE_LEFT - 1, TAPE_TOP, TAPE_WIDTH + 2, TAPE_HEIGHT, PANEL_INK);
-  box(TAPE_LEFT, y, TAPE_WIDTH, 4, PANEL_HIGH);
-  box(first, y, elapsed - first + 1, 4, desk->paused || rail->status == RAIL_FAULT ? 0xAB5 : 0x754);
+  box(TAPE_LEFT, y - 6, TAPE_WIDTH, 2, PANEL_HIGH);
+  box(TAPE_LEFT, y, TAPE_WIDTH, 1, PANEL_HIGH);
+  box(first, y - 7, elapsed - first + 1, 3,
+      desk->paused || rail->status == RAIL_FAULT ? 0xCF6 : 0x865);
   for (int job = 0; job < rail->shift->job_count; ++job) {
     const struct RailJob *waybill = rail->shift->jobs + job;
     int x = tape_x(desk, waybill->tick);
     unsigned short color = colors[waybill->color];
     if (rail->late_jobs & (1u << job)) color = LAMP_RED;
-    box(x, y - 2, 2, 8, color);
-    if (waybill->express) dot(x, y - 3, PAPER);
+    box(x, y - 1, 2, 4, color);
+    if (waybill->express) dot(x, y - 2, PAPER);
   }
   if (desk->focus >= 0) {
     int due = rail->shift->jobs[desk->focus].due;
-    if (due) box(tape_x(desk, due), y - 4, 2, 2, PAPER);
+    if (due) box(tape_x(desk, due), y + 2, 2, 2, PAPER);
   }
-  if (desk->forecast_on && rail->status == RAIL_RUNNING && desk->forecast.incident_tick >= rail->ticks) {
-    box(tape_x(desk, desk->forecast.incident_tick), y - 5, 2, 10, 0x59F);
+  if (incident) {
+    box(tape_x(desk, incident->tick), y - 8, 2, 8,
+        rail->status == RAIL_FAULT ? LAMP_RED : LAMP_GOLD);
   }
-  box(elapsed, y - 4, 1, 11, PAPER);
-  field(12, 208, 13, "U  TAPE", TEXT_MINT);
+  box(elapsed, y - 8, 1, 12, PAPER);
+  field(12, 204, 13, rail->status == RAIL_CLEAR ? "HISTORY" : "U RECALL", TEXT_MINT);
+  field(12, 212, 13, "DEPART", TEXT_MUTED);
+}
+
+/* Match the board's conflict labels and show the remaining reaction time. */
+static void incident_fields(const struct RailIncident *incident, int now, int stopped) {
+  int tone = stopped ? TEXT_RED : TEXT_AMBER;
+  field(12, 196, 9, stopped ? "STOPPED" : "FORECAST", tone);
+  if (incident->first >= 0) two_digits(48, 196, incident->first + 1, tone);
+  else field(48, 196, 2, "", tone);
+  letter(56, 196, incident->second >= 0 ? '/' : ' ', tone);
+  if (incident->second >= 0) two_digits(60, 196, incident->second + 1, tone);
+  else field(60, 196, 2, "", tone);
+  letter(68, 196, ' ', tone);
+  field(72, 196, 42, incident->reason, tone);
+  field(240, 196, 4, stopped ? "AT" : "IN", tone);
+  time_label(256, 196, stopped ? incident->tick : incident->tick - now, tone);
+  field(276, 196, 7, "S", tone);
 }
 
 /* Set the route heading, clock, and actionable dispatcher's note. */
-static void route_labels(const struct Desk *desk) {
+static void route_labels(const struct Desk *desk, const struct RailIncident *incident) {
   const struct RailState *rail = &desk->rail;
   const struct RailShift *shift = rail->shift;
   if (desk->run_leg < 0) field(12, 12, 14, "NIGHT POST", TEXT_AMBER);
@@ -873,9 +1142,13 @@ static void route_labels(const struct Desk *desk) {
   two_digits(276, 12, rail->delivered, TEXT_PAPER);
   letter(284, 12, '/', TEXT_MUTED);
   two_digits(288, 12, shift->job_count, TEXT_PAPER);
-  departure_rows(rail);
-  focus_fields(desk);
-  forecast_fields(desk);
+  int planning = desk->scene == DESK_PLAN;
+  if (planning) card_fields(desk);
+  else {
+    departure_rows(desk);
+    focus_fields(desk);
+    forecast_fields(desk);
+  }
 
   field(240, 168, 4, "NOW", TEXT_MUTED);
   time_label(256, 168, rail->ticks, TEXT_PAPER);
@@ -883,8 +1156,8 @@ static void route_labels(const struct Desk *desk) {
   const char *clock = desk->paused ? "SPACE  /  RUN" : "SPACE  /  HOLD";
   const char *message = shift->brief;
   int ink = TEXT_PAPER;
-  const char *keys = "1-8 POINTS  SIGNAL LETTER  B WAYBILLS  C CAB  V PLAN  X SPEED  H HELP";
-  if (desk->cab) keys = "C MAP   TAB TRAIN   SPACE HOLD   U RECALL   X SPEED   H HELP";
+  const char *keys = "1-8 POINTS  SIGNAL LETTER  TAB TRAIN  P ORDER  B WAYBILLS  H HELP";
+  if (desk->cab) keys = "C MAP   TAB TRAIN   P ORDER   SPACE HOLD   U RECALL   H HELP";
   if (desk->rehearsal) keys = "REHEARSAL   TAB TRAIN   C CAB   X SPEED   SPACE HOLD   ESC DESK";
   if (rail->status == RAIL_CLEAR) {
     clock = "ENTER  /  NEXT";
@@ -906,20 +1179,27 @@ static void route_labels(const struct Desk *desk) {
     }
   } else if (rail->status == RAIL_FAULT) {
     clock = "ENTER  /  RETRY";
-    message = rail->fault;
-    ink = TEXT_RED;
     keys = "U RECALL FIVE SECONDS    ENTER RETRY    ESC BACK    H HELP";
+  } else if (planning) {
+    clock = "ESC  /  BACK";
+    keys = "ARROWS CHOOSE     ENTER FILE     BACKSPACE WITHDRAW     ESC BACK";
+    if (!desk->cards.count) {
+      message = "NO ROUTE LEFT TO THIS YARD. RECALL BEFORE THE LAST TURN.";
+      ink = TEXT_AMBER;
+    } else if (desk->card_preview.trace.stop_signal >= 0) {
+      message = "ETA ASSUMES GREEN SIGNALS. FILED POINTS APPLY TO THIS TRAIN.";
+    } else {
+      message = "FILED POINTS APPLY TO THIS TRAIN. SIGNALS STILL HOLD IT.";
+    }
   } else if (desk->recalled) {
-    message = "TAPE RECALLED. CHECK THE LEVERS AND PRESS SPACE.";
+    message = "TAPE RECALLED. CHECK THE POINTS OR FILE AN ORDER WITH P.";
     ink = TEXT_MINT;
-  } else if (desk->forecast_on && desk->forecast.incident_tick >= rail->ticks) {
-    message = desk->forecast.incident;
-    ink = TEXT_AMBER;
   }
   field(240, 177, 17, clock, rail->status == RAIL_FAULT ? TEXT_RED : TEXT_MINT);
-  field(12, 196, 73, message, ink);
+  if (incident) incident_fields(incident, rail->ticks, rail->status == RAIL_FAULT);
+  else field(12, 196, 73, message, ink);
   field(12, 224, 73, keys, TEXT_MUTED);
-  tape_art(desk);
+  tape_art(desk, incident);
 }
 
 /* Keep the authored ledger and its separate Night Run entry on the title. */
@@ -1009,7 +1289,7 @@ static void manifest_labels(const struct Desk *desk) {
   field(152, 28, 35, shift->name, TEXT_AMBER);
   field(152, 36, 6, "HELD", TEXT_MUTED);
   time_label(176, 36, rail->ticks, TEXT_PAPER);
-  field(36, 55, 65, "NO      DEPART     FROM     TO      DUE       STATUS", TEXT_AMBER);
+  field(36, 55, 65, "NO      DEPART     FROM     TO      DUE      STATUS       SLACK", TEXT_AMBER);
   for (int i = 0; i < shift->job_count; ++i) {
     int y = MANIFEST_TOP + 2 + i * MANIFEST_ROW;
     const struct RailJob *job = shift->jobs + i;
@@ -1026,24 +1306,29 @@ static void manifest_labels(const struct Desk *desk) {
     yard_label(148, y, job->color);
     if (job->due) time_label(180, y, job->due, TEXT_PAPER);
     else field(180, y, 5, "-", TEXT_MUTED);
-    const char *status = "AT PLATFORM";
+    const char *status = rail->orders[i] ? "ORDER FILED" : "AT PLATFORM";
     int tone = TEXT_MUTED;
     if (rail->delivered_jobs & (1u << i)) {
       int late = (rail->late_jobs & (1u << i)) != 0;
-      status = late ? "ARRIVED LATE" : "STAMPED";
+      status = late ? "LATE" : "STAMPED";
       tone = late ? TEXT_AMBER : TEXT_MINT;
     } else {
       const struct RailTrain *train = train_for_job(rail, i);
       if (train) {
-        status = train->waiting ? "HELD AT RED" : "EN ROUTE";
+        status = train->waiting ? "HELD AT RED" : rail->orders[i] ? "ORDER FILED" : "EN ROUTE";
         tone = train->waiting ? TEXT_AMBER : TEXT_PAPER;
         if (job->due && job->due < rail->ticks) tone = TEXT_RED;
       }
     }
-    field(220, y, 17, status, tone);
+    field(216, y, 12, status, tone);
+    if (job->due && desk->manifest_arrival[i] >= 0) {
+      slack_label(268, y, job->due - desk->manifest_arrival[i]);
+    } else {
+      field(268, y, 6, "-", TEXT_MUTED);
+    }
   }
-  field(28, 181, 66, "+ EXPRESS   /   DUE AND DEPARTURE TIMES IN SECONDS", TEXT_MUTED);
-  field(28, 204, 66, "ARROWS SELECT     ENTER OR CLICK FOLLOW     C CAB     ESC BACK", TEXT_PAPER);
+  field(28, 181, 66, "+ EXPRESS   /   SLACK ESTIMATES SECONDS TO SPARE AS SET", TEXT_MUTED);
+  field(28, 204, 66, "ARROWS SELECT    ENTER FOLLOW    P ORDER    C CAB    ESC BACK", TEXT_PAPER);
 }
 
 /* Teach the points first, then the forecast and methods of recalling the tape. */
@@ -1052,15 +1337,16 @@ static void manual_labels(void) {
   field(28, 51, 46, "THE RAILWAY", TEXT_PAPER);
   field(28, 61, 46, "Match each train to its colored yard.", TEXT_MUTED);
   field(28, 69, 46, "Click a switch or press its number.", TEXT_MUTED);
-  field(28, 77, 46, "The green line shows the selected exit.", TEXT_MUTED);
+  field(28, 77, 46, "Green points show the manual exit.", TEXT_MUTED);
   field(28, 85, 46, "Either branch feeds the common stem.", TEXT_MUTED);
   field(28, 97, 46, "Click a signal or press its letter.", TEXT_MUTED);
-  field(28, 105, 46, "Red holds a train on its approach block.", TEXT_MUTED);
-  field(28, 120, 64, "THE DISPATCH TAPE", TEXT_PAPER);
-  field(28, 130, 64, "V forecasts the next six seconds with the points as set.", TEXT_MUTED);
-  field(28, 138, 64, "U recalls five seconds. Click the cyan tape while held.", TEXT_MUTED);
-  field(28, 146, 64, "B shows every waybill. TAB follows one train. C opens its cab.", TEXT_MUTED);
-  field(28, 159, 64, "Night Run  /  Plus marks express. Deliver before the due tick.", TEXT_AMBER);
+  field(28, 105, 46, "Red holds a train in its approach block.", TEXT_MUTED);
+  field(28, 120, 64, "WAYBILLS AND RECALL", TEXT_PAPER);
+  field(28, 130, 64, "TAB selects a train. P picks a route and files its own points.", TEXT_MUTED);
+  field(28, 138, 64, "V forecasts six seconds. Amber pins mark conflicting trains.", TEXT_MUTED);
+  field(28, 146, 64, "U recalls five seconds. Click the cyan tape while held.", TEXT_MUTED);
+  field(28, 154, 64, "B shows the waybills. C opens the selected train's cab.", TEXT_MUTED);
+  field(28, 165, 64, "Night Run   /   + marks express. Deliver by the due time.", TEXT_AMBER);
   field(28, 185, 64, "SPACE Run or hold    . Step    X Speed    R Retry    M Sound", TEXT_PAPER);
   field(28, 197, 64, "ENTER / H / ESC / CLICK  Back to desk", TEXT_MINT);
 }
@@ -1077,10 +1363,20 @@ static void pointer_art(const struct Desk *desk) {
   dirty(x, y, 8, 8);
 }
 
-/* Layer waybills' future paths behind the live signal lamps and locomotives. */
-static void draw_railway(const struct Desk *desk) {
+/* Layer routes behind the locomotives and incident pins above the chart. */
+static void draw_railway(const struct Desk *desk, const struct RailIncident *incident) {
   const struct RailState *rail = &desk->rail;
-  forecast_art(desk);
+  if (desk->scene == DESK_PLAN) {
+    if (desk->cards.count) {
+      const struct RouteCard *card = desk->cards.cards + desk->card_index;
+      trace_art(desk, card->nodes, card->count, STROKE_CARD);
+    }
+  } else if (desk->forecast_on && rail->status == RAIL_RUNNING) {
+    const struct WaybillTrace *trace = &desk->forecast.trace;
+    trace_art(desk, trace->nodes, trace->count, STROKE_PLAN);
+  }
+  unsigned short alert = rail->status == RAIL_FAULT ? LAMP_RED : LAMP_GOLD;
+  if (incident) incident_art(rail->shift, incident, alert);
   for (int i = 0; i < rail->shift->node_count; ++i) {
     const struct RailNode *node = rail->shift->nodes + i;
     if (node->junction >= 0) switch_art(rail, i);
@@ -1090,7 +1386,7 @@ static void draw_railway(const struct Desk *desk) {
     const struct RailTrain *train = rail->trains + i;
     if (train->active) train_art(rail->shift, train, desk->tick_phase, train->job == desk->focus);
   }
-  if (rail->status == RAIL_FAULT) incident_art(rail->shift, rail->fault_node, LAMP_RED);
+  if (incident) incident_pin(rail->shift, incident, alert);
 }
 
 /* Compose changing parts after restoring the previous frame's sprites. */
@@ -1104,9 +1400,10 @@ void desk_draw(const struct Desk *desk) {
   else if (desk->scene == DESK_REPORT) report_labels(desk);
   else if (desk->scene == DESK_MANIFEST) manifest_labels(desk);
   else {
-    if (desk->cab) draw_cab(desk);
-    else draw_railway(desk);
-    route_labels(desk);
+    const struct RailIncident *incident = visible_incident(desk);
+    if (desk->cab && desk->scene == DESK_ROUTE) draw_cab(desk);
+    else draw_railway(desk, incident);
+    route_labels(desk, incident);
   }
   if (desk->mouse_visible) pointer_art(desk);
 }

@@ -38,6 +38,7 @@ struct CabPose {
   int approach;
   int signal;
   int yard;
+  int points;
   int gliding;
 };
 
@@ -197,13 +198,35 @@ void cab_prepare(int district, unsigned terrain) {
   }
 }
 
-/* Use the current approach and the selected exit to steer the horizon. */
+/* A pending train looks down the outgoing block from its platform. */
+int cab_approach(struct CabApproach *approach, const struct Desk *desk,
+                 const struct RailTrain *train) {
+  if (desk->focus < 0) return 0;
+  if (train) {
+    approach->from = train->from;
+    approach->to = train->to;
+    approach->ticks = train->duration - train->progress;
+    return 1;
+  }
+  const struct RailState *rail = &desk->rail;
+  const struct RailJob *job = rail->shift->jobs + desk->focus;
+  int edge = rail_job_exit(rail, desk->focus, -1, job->start);
+  if (edge < 0) return 0;
+  const struct RailEdge *block = rail->shift->edges + edge;
+  approach->from = job->start;
+  approach->to = rail_neighbor(block, job->start);
+  approach->ticks = rail_block_ticks(block, job->express);
+  return 1;
+}
+
+/* Use the current approach and the selected waybill's exit to steer the horizon. */
 static void cab_pose(struct CabPose *pose, const struct Desk *desk) {
   pose->distance = 0;
   pose->bend = 0;
   pose->approach = FAR_DEPTH;
   pose->signal = -1;
   pose->yard = -1;
+  pose->points = 0;
   pose->gliding = 0;
   if (desk->focus < 0) return;
   const struct RailState *rail = &desk->rail;
@@ -211,30 +234,26 @@ static void cab_pose(struct CabPose *pose, const struct Desk *desk) {
   const struct RailTrain *train = train_for_job(rail, desk->focus);
   const struct RailJob *job = shift->jobs + desk->focus;
   int pace = job->express ? EXPRESS_PACE : LOCAL_PACE;
-  int from = job->start;
-  int edge = rail_exit_edge(rail, -1, from);
-  if (edge < 0) return;
-  int remaining = rail_block_ticks(shift->edges + edge, job->express);
+  struct CabApproach approach;
+  if (!cab_approach(&approach, desk, train)) return;
+  int from = approach.from;
+  int to = approach.to;
   if (train) {
-    from = train->from;
-    edge = train->edge;
-    remaining = train->duration - train->progress;
     pose->distance = train->motion * pace;
     if (!train->waiting && rail->status == RAIL_RUNNING) {
       pose->distance += desk->tick_phase * pace / TICK_FRAMES;
       pose->gliding = 1;
     }
   }
-  const struct RailEdge *block = shift->edges + edge;
-  int to = block->a == from ? block->b : block->a;
-  pose->approach = remaining * pace + NEAR_DEPTH + 5;
+  pose->approach = approach.ticks * pace + NEAR_DEPTH + 5;
   int signal = shift->nodes[to].signal;
   if (signal >= 0) pose->signal = rail->signals[signal];
   pose->yard = shift->nodes[to].terminal;
-  int next_edge = rail_exit_edge(rail, from, to);
+  pose->points = shift->nodes[to].junction >= 0;
+  int next_edge = rail_job_exit(rail, desk->focus, from, to);
   if (next_edge < 0) return;
   const struct RailEdge *next_block = shift->edges + next_edge;
-  int next = next_block->a == to ? next_block->b : next_block->a;
+  int next = rail_neighbor(next_block, to);
   int dx = shift->nodes[to].x - shift->nodes[from].x;
   int dy = shift->nodes[to].y - shift->nodes[from].y;
   int tx = shift->nodes[next].x - shift->nodes[to].x;
@@ -338,9 +357,9 @@ static void wayside(unsigned short *pixels, const struct CabPose *pose) {
   }
 }
 
-/* Draw the actual signal aspect or the destination depot on the approach. */
+/* Draw the actual aspect and the lineside fixtures that identify a landmark. */
 static void landmark(unsigned short *pixels, const struct CabPose *pose) {
-  if (pose->approach > FAR_DEPTH || (pose->yard < 0 && pose->signal < 0)) return;
+  if (pose->approach > FAR_DEPTH || (pose->yard < 0 && pose->signal < 0 && !pose->points)) return;
   int z = pose->approach;
   int y = HORIZON + FOCAL_Y / z;
   int x = rail_center(y, pose->bend) - 16 * FOCAL_X / z;
@@ -356,12 +375,26 @@ static void landmark(unsigned short *pixels, const struct CabPose *pose) {
       span(pixels, y - height - 2, x - 4, x - 2, light);
       span(pixels, y - height - 2, x + 4, x + 6, light);
     }
-  } else {
+  } else if (pose->yard >= 0) {
     int width = 700 / z + 5;
-    slab(pixels, x - width, y - height, width, height, 0x655);
-    slab(pixels, x - width - 2, y - height - 2, width + 4, 3, 0x333);
-    slab(pixels, x - width / 2, y - height / 2, width / 2, 3, yard_inks[pose->yard]);
-    span(pixels, y, x - width, x + 8, 0xBAC);
+    int wall = x - width;
+    int roof = y - height;
+    slab(pixels, wall - 2, y, width + 8, 2, 0x786);
+    slab(pixels, wall, roof, width, height, 0x655);
+    slab(pixels, wall + 2, roof + 3, width - 3, height - 3, 0x766);
+    span(pixels, roof - 3, wall + 3, x - 3, 0x554);
+    span(pixels, roof - 2, wall, x, 0x665);
+    slab(pixels, wall - 2, roof - 1, width + 4, 2, 0x333);
+    slab(pixels, wall + 2, roof + 2, width - 4, 2, yard_inks[pose->yard]);
+    for (int bay = wall + 3; bay < x - 2; bay += 6) {
+      slab(pixels, bay, y - height / 2, 3, 3, 0x323);
+      span(pixels, y - height / 2, bay, bay + 2, 0x8DF);
+    }
+  } else {
+    int stand = height / 2 + 2;
+    slab(pixels, x, y - stand, 2, stand, 0x766);
+    slab(pixels, x - 1, y - stand - 3, 4, 4, 0x332);
+    span(pixels, y - stand - 2, x, x + 2, 0x7CD);
   }
 }
 

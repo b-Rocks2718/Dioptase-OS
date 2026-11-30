@@ -192,15 +192,6 @@ static void build_railway(struct RunRound *round, unsigned *seed, int layout) {
   turnout(round, east, right, RAIL_YARDS + TEAL, RAIL_YARDS + LILAC);
 }
 
-/* A facing train may take either branch. A trailing train goes to the stem. */
-static int legal_exit(const struct RunRound *round, int from, int node, int next) {
-  int junction = round->nodes[node].junction;
-  if (junction < 0 || from < 0) return 1;
-  const struct RailSwitch *sw = round->switches + junction;
-  if (from == sw->stem) return next == sw->branch_a || next == sw->branch_b;
-  return next == sw->stem;
-}
-
 /* Collect simple routes in a stable order. An ordinary yard is a dead end. */
 static void find_routes(struct RouteSearch *search, int from, int here,
                         unsigned seen, int depth) {
@@ -215,8 +206,9 @@ static void find_routes(struct RouteSearch *search, int from, int here,
   seen |= 1u << here;
   for (int i = 0; i < search->round->shift.edge_count; ++i) {
     const struct RailEdge *edge = search->round->edges + i;
-    int next = edge->a == here ? edge->b : edge->b == here ? edge->a : -1;
-    if (next < 0 || (seen & (1u << next)) || !legal_exit(search->round, from, here, next)) continue;
+    int next = rail_neighbor(edge, here);
+    if (next < 0 || (seen & (1u << next)) ||
+        rail_turn(&search->round->shift, from, here, next) == RAIL_BLOCKED) continue;
     search->walk.edges[depth] = i;
     find_routes(search, here, next, seen, depth + 1);
   }

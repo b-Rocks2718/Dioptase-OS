@@ -40,8 +40,8 @@ static void clear_shift(int chapter, const struct Lever *changes, size_t count) 
   }
   if (state.status != RAIL_CLEAR) {
     fprintf(stderr, "%s stopped at tick %d, node %d: %s (%d delivered)\n",
-            state.shift->name, state.ticks, state.fault_node,
-            state.fault ? state.fault : "dispatch did not finish", state.delivered);
+            state.shift->name, state.ticks, state.incident.node,
+            state.incident.reason ? state.incident.reason : "dispatch did not finish", state.delivered);
     for (int i = 0; i < RAIL_MAX_TRAINS; ++i) {
       const struct RailTrain *train = &state.trains[i];
       if (!train->active) continue;
@@ -104,14 +104,14 @@ static void expect_incident(int chapter, const char *reason, int node) {
   while (state.status == RAIL_RUNNING && state.ticks < 300) events = rail_step(&state);
   assert(events & RAIL_EVENT_FAULT);
   assert(state.status == RAIL_FAULT);
-  assert(!strcmp(state.fault, reason));
-  assert(state.fault_node == node);
+  assert(!strcmp(state.incident.reason, reason));
+  assert(state.incident.node == node && state.incident.tick == state.ticks);
   int failed_tick = state.ticks;
   assert(!rail_step(&state));
   assert(state.ticks == failed_tick);
   assert(!rail_switch(&state, 0));
   rail_start(&state, chapter);
-  assert(state.status == RAIL_RUNNING && state.ticks == 0 && !state.fault);
+  assert(state.status == RAIL_RUNNING && state.ticks == 0 && !state.incident.reason);
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) assert(!state.trains[i].active);
 }
 

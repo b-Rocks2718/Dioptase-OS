@@ -1,5 +1,5 @@
-/* Exercise dispatcher tools that must use the same ticks, fields, and routes
- * as actual rail motion. Cover tape wrap, forecast isolation, and damaged saves. */
+/* Compare route cards and forecasts with live trains. Cover tape wrap,
+ * per-service routing through a loop, deadline scoring, and damaged saves. */
 #include <assert.h>
 #include <stdio.h>
 
@@ -39,20 +39,80 @@ static void test_forecast(void) {
   struct Forecast forecast;
   rail_start(&state, 0);
   forecast_make(&forecast, &state, 0);
-  assert(forecast.terminal == SCARLET && forecast.arrival == 8 + 40 + 27 + 32);
-  assert(forecast.incident_tick < 0 && state.ticks == 0);
+  assert(forecast.trace.terminal == SCARLET && forecast.trace.arrival == 8 + 40 + 27 + 32);
+  assert(forecast.incident.tick < 0 && state.ticks == 0);
   assert(rail_switch(&state, 0));
   for (int tick = 0; tick < 60; ++tick) rail_step(&state);
   int progress = state.trains[0].progress;
   forecast_make(&forecast, &state, 0);
-  assert(forecast.terminal == TEAL);
-  assert(forecast.incident_tick == 8 + 40 + 27 + 32);
+  assert(forecast.trace.terminal == TEAL);
+  assert(forecast.incident.tick == 8 + 40 + 27 + 32);
+  assert(forecast.incident.first == 0 && forecast.incident.second == -1);
   assert(state.ticks == 60 && state.trains[0].progress == progress && state.status == RAIL_RUNNING);
 
   rail_start(&state, 1);
   assert(rail_signal(&state, 1));
   forecast_make(&forecast, &state, 1);
-  assert(forecast.stop_signal == 1 && forecast.arrival < 0);
+  assert(forecast.trace.stop_signal == 1 && forecast.trace.arrival < 0);
+}
+
+/* File opposite routes for the first Heron wave while the levers disagree. */
+static void test_route_cards(void) {
+  struct RailShift pair = *rail_shift(2);
+  pair.job_count = 2;
+  struct RailState state;
+  rail_begin(&state, &pair);
+  tape_start(&tape, &state);
+  struct RailIncident warning;
+  forecast_incident(&warning, &state, 200);
+  assert(warning.tick == 75 && warning.edge == 3 && warning.first == 0 && warning.second == 1);
+  assert(state.ticks == 0 && !state.incident.reason);
+
+  struct RouteCards left;
+  struct RouteCards right;
+  route_cards_make(&left, &state, 0);
+  route_cards_make(&right, &state, 1);
+  assert(left.count == 2 && left.current == 0 && right.count == 2 && right.current == 0);
+  assert(left.cards[0].arrival == 9 + 17 + 19 + 29 + 28 + 29 + 18);
+  assert(right.cards[1].arrival == 9 + 18 + 28 + 28 + 28 + 19 + 17);
+  state.orders[0] = left.cards[0].order;
+  state.orders[1] = right.cards[1].order;
+  assert(rail_switch(&state, 0));
+  assert(rail_signal(&state, 0));
+  for (int tick = 0; tick < 34; ++tick) {
+    assert(!(rail_step(&state) & RAIL_EVENT_FAULT));
+    tape_capture(&tape, &state);
+  }
+  struct WaybillTrace trace;
+  trace_waybill(&trace, &state, 0);
+  assert(trace.stop_signal == 0 && train_for_job(&state, 0)->waiting);
+  route_cards_make(&left, &state, 0);
+  assert(left.count == 2 && left.current == 0 && left.cards[0].arrival == 34 + 19 + 29 + 28 + 29 + 18);
+  route_cards_make(&right, &state, 1);
+  assert(right.count == 1 && right.current == 0 && right.cards[0].arrival == 147);
+
+  state.orders[0] = 0;
+  route_cards_make(&left, &state, 0);
+  assert(left.current == 1);
+  assert(tape_rewind(&tape, &state, 30));
+  assert(state.orders[0] && state.orders[1] && !state.signals[0]);
+  assert(rail_signal(&state, 0));
+  forecast_incident(&warning, &state, 200);
+  assert(warning.tick < 0 && state.ticks == 30);
+  while (state.status == RAIL_RUNNING && state.ticks < 200) rail_step(&state);
+  assert(state.status == RAIL_CLEAR && state.on_time == 2);
+  assert(state.junctions[0] == 1 && state.junctions[1] == 0 && state.ticks == 153);
+}
+
+/* A route card cannot reverse a train after it has left the last useful point. */
+static void test_missed_turn(void) {
+  struct RailState state;
+  rail_start(&state, 0);
+  assert(rail_switch(&state, 0));
+  for (int tick = 0; tick < 49; ++tick) rail_step(&state);
+  struct RouteCards cards;
+  route_cards_make(&cards, &state, 0);
+  assert(!cards.count && cards.current == -1);
 }
 
 /* Express time rounds up block by block, and a train may deliver one tick late. */
@@ -101,8 +161,10 @@ static void test_ledger(void) {
 int main(void) {
   rewind_tape();
   test_forecast();
+  test_route_cards();
+  test_missed_turn();
   test_deadline();
   test_ledger();
-  puts("NIGHT POST: recall, forecast, deadlines, and receipt checks passed");
+  puts("NIGHT POST: route cards, recall, forecast, deadlines, and receipt checks passed");
   return 0;
 }

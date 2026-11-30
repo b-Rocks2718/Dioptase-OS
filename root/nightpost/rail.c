@@ -155,11 +155,12 @@ void rail_begin(struct RailState *state, const struct RailShift *shift) {
   state->delivered_jobs = 0;
   state->late_jobs = 0;
   state->next_job = 0;
-  state->fault_node = -1;
-  state->fault = 0;
+  struct RailIncident empty_incident = {0, -1, -1, -1, -1, -1};
+  state->incident = empty_incident;
   state->status = RAIL_RUNNING;
   for (int i = 0; i < RAIL_MAX_JUNCTIONS; ++i) state->junctions[i] = 0;
   for (int i = 0; i < RAIL_MAX_SIGNALS; ++i) state->signals[i] = 1;
+  for (int i = 0; i < RAIL_MAX_JOBS; ++i) state->orders[i] = 0;
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) {
     struct RailTrain empty = {0};
     state->trains[i] = empty;
@@ -192,23 +193,47 @@ int rail_signal(struct RailState *state, int index) {
 }
 
 /* Resolve a neighbor, or -1 if the given block does not touch this node. */
-static int other_end(const struct RailEdge *edge, int node) {
+int rail_neighbor(const struct RailEdge *edge, int node) {
   if (edge->a == node) return edge->b;
   if (edge->b == node) return edge->a;
   return -1;
 }
 
+/* Facing trains choose a branch, and trailing trains merge onto the stem. */
+int rail_turn(const struct RailShift *shift, int from, int node, int to) {
+  int junction = shift->nodes[node].junction;
+  if (junction < 0 || from < 0) return RAIL_THROUGH;
+  const struct RailSwitch *points = shift->switches + junction;
+  if (from != points->stem) return to == points->stem ? RAIL_THROUGH : RAIL_BLOCKED;
+  if (to == points->branch_a) return RAIL_BRANCH_A;
+  return to == points->branch_b ? RAIL_BRANCH_B : RAIL_BLOCKED;
+}
+
+/* A waybill may reserve a facing branch without changing the manual lever. */
+int rail_points(const struct RailState *state, int job, int junction) {
+  if (job >= 0) {
+    unsigned order = state->orders[job] >> (junction * RAIL_POINT_BITS);
+    int branch = order & ((1u << RAIL_POINT_BITS) - 1u);
+    if (branch) return branch;
+  }
+  return state->junctions[junction] ? RAIL_BRANCH_B : RAIL_BRANCH_A;
+}
+
 /* Try every adjacent block to find the one on the chosen route. */
-int rail_exit_edge(const struct RailState *state, int from, int node) {
+int rail_job_exit(const struct RailState *state, int job, int from, int node) {
   const struct RailShift *shift = state->shift;
   int junction = shift->nodes[node].junction;
   int neighbor = -1;
   if (from >= 0 && junction >= 0) {
     const struct RailSwitch *points = &shift->switches[junction];
-    neighbor = from == points->stem ? rail_branch(state, node) : points->stem;
+    neighbor = points->stem;
+    if (from == points->stem) {
+      neighbor = rail_points(state, job, junction) == RAIL_BRANCH_A
+          ? points->branch_a : points->branch_b;
+    }
   }
   for (int i = 0; i < shift->edge_count; ++i) {
-    int end = other_end(&shift->edges[i], node);
+    int end = rail_neighbor(&shift->edges[i], node);
     if (end >= 0 && end != from && (neighbor < 0 || end == neighbor)) return i;
   }
   return -1;
@@ -222,7 +247,7 @@ int rail_block_ticks(const struct RailEdge *edge, int express) {
 /* Claim a block and place an engine at its entrance. */
 static void enter(const struct RailShift *shift, struct RailTrain *train, int edge, int node) {
   train->from = node;
-  train->to = other_end(&shift->edges[edge], node);
+  train->to = rail_neighbor(&shift->edges[edge], node);
   train->edge = edge;
   train->progress = 0;
   train->duration = rail_block_ticks(shift->edges + edge, shift->jobs[train->job].express);
@@ -230,10 +255,11 @@ static void enter(const struct RailShift *shift, struct RailTrain *train, int ed
 }
 
 /* Preserve the incident on the board until the dispatcher retries. */
-static int halt(struct RailState *state, const char *reason, int node) {
+static int halt(struct RailState *state, const char *reason, int node, int edge,
+                int first, int second) {
+  struct RailIncident incident = {reason, state->ticks, node, edge, first, second};
   state->status = RAIL_FAULT;
-  state->fault = reason;
-  state->fault_node = node;
+  state->incident = incident;
   return RAIL_EVENT_FAULT;
 }
 
@@ -247,7 +273,7 @@ static int red_ahead(const struct RailState *state, const struct RailTrain *trai
 static int at_end(const struct RailShift *shift, const struct RailTrain *train) {
   int adjacent = 0;
   for (int i = 0; i < shift->edge_count; ++i) {
-    if (other_end(&shift->edges[i], train->to) >= 0) ++adjacent;
+    if (rail_neighbor(&shift->edges[i], train->to) >= 0) ++adjacent;
   }
   return adjacent == 1;
 }
@@ -279,8 +305,8 @@ int rail_step(struct RailState *state) {
         train->waiting = 1;
         continue;
       }
-      int edge = rail_exit_edge(state, train->from, train->to);
-      if (edge < 0) return halt(state, "NO ROUTE FROM SWITCH", train->to);
+      int edge = rail_job_exit(state, train->job, train->from, train->to);
+      if (edge < 0) return halt(state, "NO ROUTE FROM SWITCH", train->to, -1, train->job, -1);
       enter(shift, train, edge, train->to);
     }
     ++train->progress;
@@ -297,8 +323,8 @@ int rail_step(struct RailState *state) {
     const struct RailJob *job = &shift->jobs[job_index];
     if (job->tick > state->ticks) break;
     if (proposed[i].active) continue;
-    int edge = rail_exit_edge(state, -1, job->start);
-    if (edge < 0) return halt(state, "NO TRACK AT DISPATCH", job->start);
+    int edge = rail_job_exit(state, job_index, -1, job->start);
+    if (edge < 0) return halt(state, "NO TRACK AT DISPATCH", job->start, -1, job_index, -1);
     proposed[i].active = 1;
     proposed[i].color = job->color;
     proposed[i].job = job_index;
@@ -309,7 +335,7 @@ int rail_step(struct RailState *state) {
     events |= RAIL_EVENT_INCOMING;
   }
   if (job_index < shift->job_count && shift->jobs[job_index].tick <= state->ticks) {
-    return halt(state, "TOO MANY TRAINS ON TRACK", shift->jobs[job_index].start);
+    return halt(state, "TOO MANY TRAINS ON TRACK", shift->jobs[job_index].start, -1, job_index, -1);
   }
 
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) state->trains[i] = proposed[i];
@@ -319,16 +345,18 @@ int rail_step(struct RailState *state) {
     for (int j = i + 1; j < RAIL_MAX_TRAINS; ++j) {
       if (!proposed[j].active) continue;
       if (crossing[i] >= 0 && crossing[i] == crossing[j]) {
-        return halt(state, "TWO TRAINS AT ONE JUNCTION", crossing[i]);
+        return halt(state, "TWO TRAINS AT ONE JUNCTION", crossing[i], -1,
+                    proposed[i].job, proposed[j].job);
       }
       if (proposed[i].edge == proposed[j].edge) {
         int node = crossing[i] >= 0 ? crossing[i] : crossing[j];
         if (node < 0) node = proposed[j].from;
-        return halt(state, "TWO TRAINS ON ONE BLOCK", node);
+        return halt(state, "TWO TRAINS ON ONE BLOCK", node, proposed[i].edge,
+                    proposed[i].job, proposed[j].job);
       }
     }
     if (endpoint[i] != NOT_A_TERMINUS && endpoint[i] != proposed[i].color) {
-      return halt(state, "MAIL AT THE WRONG DEPOT", proposed[i].to);
+      return halt(state, "MAIL AT THE WRONG DEPOT", proposed[i].to, -1, proposed[i].job, -1);
     }
   }
 
