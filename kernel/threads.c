@@ -28,6 +28,12 @@
 struct SpinQueue global_ready_queue[PRIORITY_LEVELS][MLFQ_LEVELS];
 struct SpinQueue reaper_queue;
 
+// Holds the reaper thread's TCB while it is parked with nothing to free, and
+// is empty otherwise. Protected by reaper_queue.spinlock, the lock that also
+// guards the queue's contents, so that "is anything queued" and "park the
+// reaper" are a single step to a core that is queueing a TCB (see reaper()).
+static struct Queue reaper_parked;
+
 volatile int n_active = 0;
 bool bootstrapping = true;
 
@@ -182,16 +188,63 @@ static void free_tcb(struct TCB* tcb) {
   __atomic_fetch_add((int*)&n_active, -1);
 }
 
-// reaper thread that runs forever and frees resources of threads that have been stopped
+// Whether a stopped thread is queued for the reaper. acquire_or_block() calls
+// this with reaper_queue.spinlock held, once before the reaper blocks and once
+// more from its block() continuation; it reads the queue and changes nothing.
+static bool reaper_has_work(void* unused){
+  return reaper_queue.head != NULL;
+}
+
+// Reaper thread: runs forever, freeing the resources of stopped threads.
+//
+// It sleeps while reaper_queue is empty and is woken by reap_tcb(), instead
+// of yielding in a loop: a thread that is always runnable keeps one core out
+// of its idle sleep for good and takes a share of whichever core it lands on.
+//
+// Preconditions: kernel mode, a daemon TCB of its own, interrupts enabled, no
+// spinlock held; threads_init() has initialized reaper_queue and
+// reaper_parked.
+//
+// Why no wakeup is lost. Everything below happens under reaper_queue.spinlock,
+// so the steps of two cores cannot interleave inside one another:
+//   - reaper: acquire_or_block() takes the lock and looks at the queue. If it
+//     is empty the thread blocks, and its block() continuation, which runs
+//     once the thread's context is saved, takes the lock again, looks again,
+//     and only then either parks the TCB on reaper_parked (still empty) or
+//     wakes it at once (a TCB arrived in between).
+//   - reap_tcb(): appends the TCB under the lock, then takes the lock again to
+//     detach whatever is on reaper_parked, and wakes it after releasing.
+// So if the reaper parks, the queue was empty under the lock at that moment;
+// any TCB appended later is appended by a reap_tcb() whose detach step comes
+// after the parking and therefore finds the reaper and wakes it. And a parked
+// TCB is detached by exactly one reap_tcb(), so the reaper is never made
+// runnable twice.
+//
+// There is deliberately no flag saying "work arrived" for a later wait to
+// consume. An earlier version waited on an InterruptWaiter, whose continuation
+// publishes the waiter and then clears such a flag in two separate atomic
+// steps. A core held up between those two steps (a host thread of the emulator
+// can be descheduled there) could let the reaper be woken, drain, and begin
+// its next wait, and then clear the flag set for that next wait: the TCB that
+// set it stayed queued with the reaper asleep.
+//
+// Shutdown: the last normal thread's TCB is freed here like any other, which
+// takes n_active to zero. The reaper then finds the queue empty and parks; it
+// stays on reaper_parked through shutdown (docs/threading.md), in no scheduler
+// queue, and holds no lock while parked, so scheduler teardown may destroy
+// reaper_queue.
 static void reaper(void){
   while (true){
     struct TCB* tcb = spin_queue_remove_all(&reaper_queue);
+    if (tcb == NULL){
+      acquire_or_block(&reaper_queue.spinlock, &reaper_parked, reaper_has_work, NULL);
+      continue;
+    }
     while (tcb != NULL){
       struct TCB* prev = tcb;
       tcb = tcb->next;
       free_tcb(prev);
     }
-    yield();
   }
   panic("reaper thread tried to exit\n");
 }
@@ -273,6 +326,7 @@ void daemon(struct Fun* thread_fun, enum ThreadPriority priority, enum CoreAffin
 // initialize thread structures; should only be called once on one core
 void threads_init(void){
   scheduler_init();
+  queue_init(&reaper_parked);
 
   shutdown_barrier = CONFIG.num_cores;
 
@@ -723,12 +777,31 @@ static void reap_tcb(void* tcb){
    * manufacture a terminal transition by placing a blocked TCB here.
    *
    * Postcondition: reaper_queue is the sole owner responsible for freeing the
-   * TCB. parent_promise == NULL is the locally checkable proof that any child
-   * descriptor and wait_child() promise were handled before publication.
+   * TCB, and the reaper thread is awake or about to be. parent_promise == NULL
+   * is the locally checkable proof that any child descriptor and wait_child()
+   * promise were handled before publication.
+   *
+   * CPU state: kernel mode on this core's idle thread, as a block()
+   * continuation run with interrupts enabled, holding no spinlock on entry.
+   * That is thread context: the scheduler wake below may take a ready
+   * queue's spin lock, as acquire_or_block_enqueue() does from the same kind
+   * of continuation.
+   *
+   * Ordering (see reaper()): the TCB is appended first, and only then is the
+   * parked reaper detached, both under reaper_queue.spinlock. The lock is
+   * released before the wake, so it is never held across the scheduler's
+   * locks. The terminal TCB is not touched after the append: from then on the
+   * reaper may free it.
    */
   assert(terminal->parent_promise == NULL,
     "thread reap: TCB still has a parent descriptor; termination bypassed stop()/exit publication.\n");
   spin_queue_add(&reaper_queue, terminal);
+  clh_lock_acquire(&reaper_queue.spinlock);
+  struct TCB* parked = queue_remove(&reaper_parked);
+  clh_lock_release(&reaper_queue.spinlock);
+  if (parked != NULL){
+    scheduler_wake_thread(parked);
+  }
 }
 
 // Block the current thread until a target jiffy count is reached.
