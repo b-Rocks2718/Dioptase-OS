@@ -57,7 +57,7 @@ static int fixmul(int a, int b) {
 #else
 /* Hardware 64-bit signed multiply using fable/isa-arith mulh + mul. */
 static int fixmul(int a, int b) {
-  return (__builtin_mulh(a, b) << 16) | ((unsigned)(a * b) >> 16);
+  return (int)(((unsigned)__builtin_mulh(a, b) << 16) | (((unsigned)a * (unsigned)b) >> 16));
 }
 #endif
 
@@ -357,6 +357,8 @@ struct RenderScene {
   struct Particle particles[MAX_PARTICLES];
   int speed_lines;         /* 0..15 intensity of anime/arcade speed lines */
   int flash_timer;         /* White/cyan screen edge flash on boost/checkpoint */
+  int countdown;           /* 180..0 ticks for glowing 3-2-1 countdown lights */
+  int go_timer;            /* 45..0 ticks for glowing GO! banner */
 };
 
 /* ---- Global State ---- */
@@ -385,6 +387,8 @@ extern int g_score;
 extern int g_time_left;      /* Checkpoint timer in 60Hz ticks */
 extern int g_race_ticks;     /* Elapsed race time in 60Hz ticks */
 extern int g_countdown;      /* 180..0 ticks for 3-2-1-GO */
+extern int g_go_timer;       /* 45..0 ticks after GO! */
+extern int g_ta_new_pb;      /* 1 if last Time Attack run beat personal best */
 extern int g_position;       /* 1..8 race rank */
 extern int g_total_cars;
 extern int g_radio_station;  /* 0..4 */

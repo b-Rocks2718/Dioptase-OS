@@ -30,6 +30,8 @@ int g_score = 0;
 int g_time_left = 0;
 int g_race_ticks = 0;
 int g_countdown = 0;
+int g_go_timer = 0;
+int g_ta_new_pb = 0;
 int g_position = 1;
 int g_total_cars = 8;
 int g_radio_station = 0;
@@ -139,7 +141,7 @@ static void handle_key_press(int code) {
     } else if (code == KEY_ENTER || code == ' ') {
       audio_play_sfx(SFX_MENU_OK);
       launch_selected_race();
-    } else if (code == 0x1B || code == KEY_BACKSPACE || code == 'q' || code == 'Q') {
+    } else if (code == KEY_BACKSPACE || code == 'q' || code == 'Q') {
       audio_play_sfx(SFX_MENU_MOVE);
       start_title_attract();
     }
@@ -160,7 +162,7 @@ static void handle_key_press(int code) {
     }
   } else if (g_state == STATE_PAUSE) {
     if (code == 'p' || code == 'P' || code == KEY_ENTER || code == ' ') {
-      g_state = STATE_RACE;
+      g_state = (g_countdown > 0) ? STATE_COUNTDOWN : STATE_RACE;
       audio_play_sfx(SFX_MENU_OK);
     } else if (code == 'v' || code == 'V') {
       g_cam_mode = (g_cam_mode + 1) % 3;
@@ -437,8 +439,14 @@ int main(int argc, char** argv) {
 
   while (g_running) {
     unsigned now_vf = get_vga_frame_counter();
-    int ticks = (int)(now_vf - last_vf);
-    int t;
+    int ticks, t, wait_spins = 0;
+    /* Lock fast frames cleanly to 60 Hz VGA VBlank instead of running physics >60 Hz! */
+    while (now_vf == last_vf && wait_spins < 200) {
+      yield();
+      now_vf = get_vga_frame_counter();
+      wait_spins++;
+    }
+    ticks = (int)(now_vf - last_vf);
     if (ticks < 1) ticks = 1;
     if (ticks > 4) ticks = 4; /* Cap catch-up ticks on slow frames */
     last_vf = now_vf;

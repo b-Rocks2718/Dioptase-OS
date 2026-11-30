@@ -51,6 +51,7 @@ struct SfxVoice {
   int vol;
   int vol_decay;
   int samples_left;
+  int hold_smp;       /* Sample-and-hold noise output for pitched whoosh/crash */
 };
 
 struct AudioEngineState {
@@ -64,6 +65,8 @@ struct AudioEngineState {
   /* Engine & car telemetry */
   int eng_active;
   int eng_rpm;
+  int eng_rpm_smooth;
+  int eng_shift_cut;
   int eng_speed;
   int eng_drift;
   int eng_boost;
@@ -95,6 +98,8 @@ static void ae_init_state(unsigned char* bank_ptr) {
   g_ae.muted = 0;
   g_ae.eng_active = 0;
   g_ae.eng_rpm = 2200;
+  g_ae.eng_rpm_smooth = 2200;
+  g_ae.eng_shift_cut = 0;
   g_ae.eng_speed = 0;
   g_ae.eng_drift = 0;
   g_ae.eng_boost = 0;
@@ -124,6 +129,7 @@ static void ae_trigger_sfx(int id) {
     struct SfxVoice* v = &g_ae.sfx[slot];
     v->active = 1;
     v->phase = 0;
+    v->hold_smp = 0;
     if (id == SFX_COUNTDOWN) {
       v->kind = 0; v->step = 4500; v->step_delta = 0; v->vol = 5200; v->vol_decay = 90; v->samples_left = 4200;
     } else if (id == SFX_GO) {
@@ -135,15 +141,15 @@ static void ae_trigger_sfx(int id) {
     } else if (id == SFX_DRIFT_T3) {
       v->kind = 2; v->step = 11200; v->step_delta = 320; v->vol = 5800; v->vol_decay = 85; v->samples_left = 5000;
     } else if (id == SFX_BOOST) {
-      v->kind = 1; v->step = 2400; v->step_delta = 420; v->vol = 6800; v->vol_decay = 65; v->samples_left = 9000;
+      v->kind = 1; v->step = 12000; v->step_delta = 1400; v->vol = 6600; v->vol_decay = 65; v->samples_left = 9000;
     } else if (id == SFX_BOOST_PAD) {
       v->kind = 2; v->step = 7400; v->step_delta = 360; v->vol = 5600; v->vol_decay = 90; v->samples_left = 5200;
     } else if (id == SFX_CHECKPOINT) {
       v->kind = 2; v->step = 6200; v->step_delta = 220; v->vol = 6200; v->vol_decay = 55; v->samples_left = 9500;
     } else if (id == SFX_NEAR_MISS) {
-      v->kind = 1; v->step = 9000; v->step_delta = -260; v->vol = 4400; v->vol_decay = 110; v->samples_left = 3600;
+      v->kind = 1; v->step = 34000; v->step_delta = -1800; v->vol = 4400; v->vol_decay = 110; v->samples_left = 3600;
     } else if (id == SFX_CRASH) {
-      v->kind = 1; v->step = 1800; v->step_delta = -60; v->vol = 8200; v->vol_decay = 130; v->samples_left = 5500;
+      v->kind = 1; v->step = 9600; v->step_delta = -320; v->vol = 7800; v->vol_decay = 130; v->samples_left = 5500;
     } else if (id == SFX_FORK) {
       v->kind = 2; v->step = 5400; v->step_delta = 190; v->vol = 5800; v->vol_decay = 60; v->samples_left = 7200;
     } else if (id == SFX_MENU_OK) {
@@ -174,7 +180,7 @@ static void ae_step_song_row(void) {
     unsigned char vol  = g_song_pats[row_off + ch * 3 + 2];
     struct MusicVoice* mv = &g_ae.mvoices[ch];
     if (note == 255) {
-      mv->active = 0;
+      if (mv->active) mv->env_ticks = 1;
     } else if (note > 0 && inst < NUM_INSTRUMENTS) {
       int base_note = g_inst_meta[inst * 6 + 4];
       int rel = clamp_i((int)note - base_note + 60, 0, 127);
@@ -260,23 +266,44 @@ void audio_render_chunk(short* out_buf, int count) {
       done += n;
       g_ae.step_rem -= n;
     }
+    /* Smooth ~40 ms release ramp for released music notes (eliminates click pops!) */
+    for (ch = 0; ch < MUSIC_CHANS; ++ch) {
+      struct MusicVoice* mv = &g_ae.mvoices[ch];
+      if (mv->active && mv->env_ticks > 0) {
+        mv->vol -= 14;
+        if (mv->vol <= 0) {
+          mv->vol = 0;
+          mv->active = 0;
+          mv->env_ticks = 0;
+        }
+      }
+    }
   }
 
-  /* 2. Real-Time Automotive DSP (V10 Engine + Turbo Whine + Tire Screech + Gravel) */
+  /* 2. Real-Time Automotive DSP (V10 Engine + 6-Gear Cut + 3x Turbo Whistle + Screech + Gravel) */
   if (g_ae.eng_active) {
+    int rpm;
+    int eng_step, eng_vol, turbo_step, screech_vol, gravel_vol;
+    int ep, tp, slp, glp;
+    unsigned lfsr;
+    g_ae.eng_rpm_smooth += (g_ae.eng_rpm - g_ae.eng_rpm_smooth) >> 2;
+    rpm = g_ae.eng_rpm_smooth;
     /* Map RPM (2000..9800) to fundamental ~52 Hz .. 245 Hz (256-entry wavetable @ 25 kHz) */
-    int eng_step = 32000 + ((g_ae.eng_rpm - 1800) * 18);
-    int eng_vol = 20 + (g_ae.eng_speed / 1200); /* Smoothly swells with throttle/speed */
-    int turbo_step = 260000 + g_ae.eng_rpm * 32;
-    int screech_vol = g_ae.eng_drift > 0 ? (1100 + g_ae.eng_drift * 550) : 0;
-    int gravel_vol = g_ae.eng_offroad ? 1500 : 0;
-    int ep = g_ae.eng_phase;
-    int tp = g_ae.turbo_phase;
-    unsigned lfsr = g_ae.noise_lfsr;
-    int slp = g_ae.screech_lp;
-    int glp = g_ae.gravel_lp;
-
+    eng_step = 32000 + ((rpm - 1800) * 18);
+    eng_vol = 20 + (g_ae.eng_speed / 1200); /* Smoothly swells with throttle/speed */
     if (eng_vol > 52) eng_vol = 52;
+    if (g_ae.eng_shift_cut > 0) {
+      eng_vol >>= 1; /* Crisp ~50 ms 6-gear upshift ignition cut! */
+      g_ae.eng_shift_cut--;
+    }
+    turbo_step = 780000 + rpm * 96; /* 3x higher genuine twin-turbo spool whistle! */
+    screech_vol = g_ae.eng_drift > 0 ? (1100 + g_ae.eng_drift * 550) : 0;
+    gravel_vol = g_ae.eng_offroad ? 1500 : 0;
+    ep = g_ae.eng_phase;
+    tp = g_ae.turbo_phase;
+    lfsr = g_ae.noise_lfsr;
+    slp = g_ae.screech_lp;
+    glp = g_ae.gravel_lp;
     for (i = 0; i < count; ++i) {
       int idx = (ep >> 16) & 255;
       int s = (g_engine_wave[idx] * eng_vol) >> 7;
@@ -326,9 +353,16 @@ void audio_render_chunk(short* out_buf, int count) {
     for (i = 0; i < run; ++i) {
       int smp;
       if (v->kind == 1) {
-        int bit = ((g_ae.noise_lfsr >> 0) ^ (g_ae.noise_lfsr >> 2) ^ (g_ae.noise_lfsr >> 3)) & 1;
-        g_ae.noise_lfsr = (g_ae.noise_lfsr >> 1) | ((unsigned)bit << 15);
-        smp = (((int)(g_ae.noise_lfsr & 0xFF) - 128) * v->vol) >> 7;
+        /* Pitched sample-and-hold LFSR noise (boost whoosh, near-miss Doppler, crash rumble!) */
+        if (v->phase >= 65536) {
+          v->phase &= 65535;
+          {
+            int bit = ((g_ae.noise_lfsr >> 0) ^ (g_ae.noise_lfsr >> 2) ^ (g_ae.noise_lfsr >> 3)) & 1;
+            g_ae.noise_lfsr = (g_ae.noise_lfsr >> 1) | ((unsigned)bit << 15);
+            v->hold_smp = ((int)(g_ae.noise_lfsr & 0xFF) - 128);
+          }
+        }
+        smp = (v->hold_smp * v->vol) >> 7;
       } else if (v->kind == 2) {
         /* Bright fifth chord for triumphant chimes! */
         int p1 = (v->phase >> 8) & TRIG_MASK;
@@ -362,7 +396,9 @@ void audio_set_song(int song_id) { g_ae.song_id = song_id; g_ae.order_pos = 0; g
 void audio_play_sfx(int sfx_id) { ae_trigger_sfx(sfx_id); }
 void audio_set_mute(int muted) { g_ae.muted = muted; }
 void audio_update_engine(int rpm, int speed, int gear, int drift_tier, int boost, int offroad, int tunnel, int active) {
-  (void)gear;
+  static int s_host_gear = 1;
+  if (active && gear > s_host_gear) g_ae.eng_shift_cut = 5;
+  s_host_gear = gear;
   g_ae.eng_rpm = rpm; g_ae.eng_speed = speed; g_ae.eng_drift = drift_tier;
   g_ae.eng_boost = boost; g_ae.eng_offroad = offroad; g_ae.eng_tunnel = tunnel; g_ae.eng_active = active;
 }
@@ -384,7 +420,10 @@ static void send_cmd4(unsigned char b0, unsigned char b1, unsigned char b2, unsi
   unsigned char pkt[4];
   if (g_audio_pipe_w < 0) return;
   pkt[0] = b0; pkt[1] = b1; pkt[2] = b2; pkt[3] = b3;
-  write(g_audio_pipe_w, pkt, 4);
+  if (write(g_audio_pipe_w, pkt, 4) < 0) {
+    close(g_audio_pipe_w);
+    g_audio_pipe_w = -1;
+  }
 }
 
 static void audio_child_main(int pipe_r) {
@@ -440,6 +479,7 @@ static void audio_child_main(int pipe_r) {
         g_ae.eng_offroad = (pkt[3] >> 4) & 1;
         g_ae.eng_tunnel = (pkt[3] >> 5) & 1;
         g_ae.eng_active = (pkt[3] >> 6) & 1;
+        if (pkt[3] & 0x80) g_ae.eng_shift_cut = 5;
       } else if (pkt[0] == ACMD_HEARTBEAT) {
         last_hb = get_vga_frame_counter();
         quiet_ticks = 0;
@@ -522,12 +562,18 @@ void audio_set_mute(int muted) {
 }
 
 void audio_update_engine(int rpm, int speed, int gear, int drift_tier, int boost, int offroad, int tunnel, int active) {
-  unsigned char flags = (unsigned char)((drift_tier & 3) | ((boost & 3) << 2) |
-                                        ((offroad ? 1 : 0) << 4) | ((tunnel ? 1 : 0) << 5) |
-                                        ((active ? 1 : 0) << 6));
-  (void)gear;
-  send_cmd4(ACMD_ENGINE, (unsigned char)clamp_i(rpm / 40, 0, 255),
-            (unsigned char)clamp_i(speed / 160, 0, 255), flags);
+  static int s_last_gear = 1;
+  static unsigned char s_last_b1 = 255, s_last_b2 = 255, s_last_b3 = 255;
+  int upshift = (active && gear > s_last_gear) ? 1 : 0;
+  unsigned char b1 = (unsigned char)clamp_i(rpm / 40, 0, 255);
+  unsigned char b2 = (unsigned char)clamp_i(speed / 160, 0, 255);
+  unsigned char b3 = (unsigned char)((drift_tier & 3) | ((boost & 3) << 2) |
+                                     ((offroad ? 1 : 0) << 4) | ((tunnel ? 1 : 0) << 5) |
+                                     ((active ? 1 : 0) << 6) | (upshift << 7));
+  s_last_gear = gear;
+  if (!upshift && b1 == s_last_b1 && b2 == s_last_b2 && b3 == s_last_b3) return;
+  s_last_b1 = b1; s_last_b2 = b2; s_last_b3 = b3;
+  send_cmd4(ACMD_ENGINE, b1, b2, b3);
 }
 
 void audio_heartbeat(unsigned vga_frame) {

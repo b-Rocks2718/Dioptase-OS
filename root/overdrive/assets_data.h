@@ -30,8 +30,8 @@
 #define SPR_BUSH 15
 
 extern unsigned short g_pal_shade[24576];
-extern short g_car_verts[2280];
-extern short g_car_tris[4240];
+extern short g_car_verts[2328];
+extern short g_car_tris[4352];
 extern int g_car_mesh_meta[16];
 extern unsigned char g_spr_pixels[26120];
 extern int g_spr_meta[64];

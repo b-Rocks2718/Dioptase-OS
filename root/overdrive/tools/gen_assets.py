@@ -364,30 +364,36 @@ def make_car_mesh(style='gtr'):
         ex_r2 = add_v( 240, 155, -1426); ex_r3 = add_v( 125, 155, -1426)
         add_quad(ex_r0, ex_r1, ex_r2, ex_r3, MAT_EXHAUST, (0, 0, -1), bias=-1300)
 
-        # --- 6. High-Set F1 Rear Wing + Tall Red/Carbon Endplates + Twin Carbon Pylons ---
-        wing_w, wing_h, wing_z = 740, 610, -1380
-        wl0 = add_v(-wing_w, wing_h, wing_z - 90); wr0 = add_v( wing_w, wing_h, wing_z - 90)
+        # --- 6. High-Set F1 Rear Wing + Closed Front/Underside + Solid Deck-Mounted Pylons ---
+        wing_w, wing_h, wing_z = 740, 585, -1290
+        wl0 = add_v(-wing_w, wing_h,      wing_z - 95); wr0 = add_v( wing_w, wing_h,      wing_z - 95)
         wr1 = add_v( wing_w, wing_h - 18, wing_z + 135); wl1 = add_v(-wing_w, wing_h - 18, wing_z + 135)
-        add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 0.98, -0.18), bias=-700)
-        wl_b = add_v(-wing_w, wing_h - 50, wing_z - 100); wr_b = add_v( wing_w, wing_h - 50, wing_z - 100)
-        add_quad(wl_b, wr_b, wr0, wl0, MAT_WING, (0, 0, -1), bias=-700)
+        wl_b = add_v(-wing_w, wing_h - 52, wing_z - 102); wr_b = add_v( wing_w, wing_h - 52, wing_z - 102)
+        wl_fb = add_v(-wing_w, wing_h - 52, wing_z + 135); wr_fb = add_v( wing_w, wing_h - 52, wing_z + 135)
+        add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 0.98, -0.18), bias=-700)       # Top airfoil
+        add_quad(wl_b, wr_b, wr0, wl0, MAT_WING, (0, 0, -1), bias=-700)           # Rear flap face
+        add_quad(wl_fb, wl1, wr1, wr_fb, MAT_WING, (0, 0.15, 1.0), bias=-700)     # Front leading edge (visible front-3/4!)
+        add_quad(wl_b, wl_fb, wr_fb, wr_b, MAT_BODY_DARK, (0, -1, 0), bias=-660)  # Closed underside
 
         for sgn in (-1, 1):
             ex = sgn * (wing_w + 10)
-            ep0 = add_v(ex, wing_h - 115, wing_z - 115)
+            ep0 = add_v(ex, wing_h - 125, wing_z - 115)
             ep1 = add_v(ex, wing_h + 18,  wing_z - 100)
-            ep2 = add_v(ex, wing_h + 8,   wing_z + 150)
-            ep3 = add_v(ex, wing_h - 95,  wing_z + 135)
+            ep2 = add_v(ex, wing_h + 6,   wing_z + 150)
+            ep3 = add_v(ex, wing_h - 105, wing_z + 135)
             add_quad(ep0, ep1, ep2, ep3, MAT_WING, (sgn, 0, 0), bias=-720)
             add_quad(ep0, ep3, ep2, ep1, MAT_BODY_DARK, (-sgn, 0, 0), bias=-680)
 
-        for sx in (-200, 200):
-            st_b0 = add_v(sx - 30, 320, wing_z - 40); st_b1 = add_v(sx + 30, 320, wing_z - 40)
-            st_t1 = add_v(sx + 26, wing_h - 28, wing_z - 60); st_t0 = add_v(sx - 26, wing_h - 28, wing_z - 60)
-            add_quad(st_b0, st_b1, st_t1, st_t0, MAT_DIFFUSER, (0, 0, -1), bias=0)
-            st_f0 = add_v(sx, 320, wing_z + 85); st_ft = add_v(sx, wing_h - 28, wing_z + 75)
-            add_quad(st_b0, st_t0, st_ft, st_f0, MAT_DIFFUSER, (-1, 0, 0), bias=0)
-            add_quad(st_b1, st_f0, st_ft, st_t1, MAT_DIFFUSER, ( 1, 0, 0), bias=0)
+        # Sturdy F1 swan-neck pylons planted firmly ON the rear gearbox deck (z=-1345..-1170 -> y=wing_h-10!)
+        for sx in (-190, 190):
+            st_b0 = add_v(sx - 34, 315, wing_z - 55); st_b1 = add_v(sx + 34, 315, wing_z - 55)
+            st_t1 = add_v(sx + 30, wing_h - 10, wing_z - 65); st_t0 = add_v(sx - 30, wing_h - 10, wing_z - 65)
+            st_f0 = add_v(sx - 28, 315, wing_z + 120); st_f1 = add_v(sx + 28, 315, wing_z + 120)
+            st_ft0 = add_v(sx - 24, wing_h - 10, wing_z + 110); st_ft1 = add_v(sx + 24, wing_h - 10, wing_z + 110)
+            add_quad(st_b0, st_b1, st_t1, st_t0, MAT_BODY_DARK, (0, 0, -1), bias=-120)
+            add_quad(st_f0, st_ft0, st_ft1, st_f1, MAT_BODY_DARK, (0, 0, 1), bias=-120)
+            add_quad(st_b0, st_t0, st_ft0, st_f0, MAT_BODY_DARK, (-1, 0, 0), bias=-120)
+            add_quad(st_b1, st_f1, st_ft1, st_t1, MAT_BODY_DARK, ( 1, 0, 0), bias=-120)
 
         # --- 7. Dark Carbon Front & Rear Suspension Wishbone Arms! ---
         for sgn in (-1, 1):
@@ -553,9 +559,12 @@ def make_car_mesh(style='gtr'):
     wl1 = add_v(-wing_w, wing_h - 18, wing_z + 150)
     add_quad(wl0, wr0, wr1, wl1, MAT_WING, (0, 0.98, -0.18), bias=-720)
 
-    wl_b = add_v(-wing_w, wing_h - 38, wing_z - 106)
-    wr_b = add_v( wing_w, wing_h - 38, wing_z - 106)
+    wl_b = add_v(-wing_w, wing_h - 40, wing_z - 106)
+    wr_b = add_v( wing_w, wing_h - 40, wing_z - 106)
+    wl_f = add_v(-wing_w, wing_h - 48, wing_z + 150)
+    wr_f = add_v( wing_w, wing_h - 48, wing_z + 150)
     add_quad(wl_b, wr_b, wr0, wl0, MAT_WING, (0, 0, -1), bias=-720)
+    add_quad(wl_f, wl1, wr1, wr_f, MAT_WING, (0, 0.1, 1.0), bias=-720)
 
     # Sculpted Vertical Wing Endplates (left & right!)
     if style != 'rival':
@@ -1240,13 +1249,13 @@ def synth_instruments():
             total = n_attack + loop_len
             t = np.arange(total) / SAMPLE_RATE
             sig = fn(t, freq)
-            # Crossfade loop seam cleanly
-            fade = min(64, loop_len // 8)
+            # Crossfade loop tail seamlessly into pre-loop region so le-1 meets ls-1!
+            fade = min(64, loop_len // 8, n_attack)
             for k in range(fade):
-                u = k / fade
+                u = (k + 1) / (fade + 1)
                 sig[n_attack + loop_len - fade + k] = (
                     sig[n_attack + loop_len - fade + k] * (1.0 - u) +
-                    sig[n_attack + k] * u
+                    sig[n_attack - fade + k] * u
                 )
             ls, le = n_attack, n_attack + loop_len
         else:
@@ -1495,7 +1504,7 @@ def main():
     mulaw_f = decode_mulaw_table()
     mulaw_vol = []
     for lv in range(64):
-        gain = (lv / 63.0) * 4400.0
+        gain = (lv / 63.0) * 3500.0
         for b in range(256):
             mulaw_vol.append(int(round(mulaw_f[b] * gain)))
 

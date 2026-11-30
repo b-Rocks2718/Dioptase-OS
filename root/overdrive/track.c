@@ -441,8 +441,8 @@ static void build_minimap(void) {
     int cy = (min_y + max_y) >> 1;
     if (span < 16) span = 16;
     for (i = 0; i < MINIMAP_PTS; ++i) {
-      g_minimap[i].x = (signed char)(((px[i] - cx) * 32) / span);
-      g_minimap[i].y = (signed char)(((py[i] - cy) * 26) / span);
+      g_minimap[i].x = (signed char)clamp_i(((px[i] - cx) * 24) / span, -12, 12);
+      g_minimap[i].y = (signed char)clamp_i(((py[i] - cy) * 24) / span, -12, 12);
     }
   }
 }

@@ -360,8 +360,13 @@ static void draw_overdrive_logo(int y) {
   }
 }
 
-/* ---- Screen 1: Title Screen (floating OutRun logo over open live 3D attract race!) ---- */
-static void draw_title_hud(void) {
+/* ---- Screen 1: Title Screen (retained static tile layer over live 3D attract race!) ---- */
+static int g_title_last_sel = -1;
+static int g_title_last_biome = -1;
+static int g_title_last_blink = -1;
+static int g_title_last_fps = -1;
+
+static void draw_title_hud(int full_redraw) {
   static const char* items[6] = {
     "GRAND TOUR      BRANCHING GP",
     "CHAMPIONSHIP    8-CAR CUP",
@@ -371,52 +376,79 @@ static void draw_title_hud(void) {
     "EXIT TO SHELL"
   };
   static const char* car_short[3] = { "GT-R", "F1", "RS" };
+  int blink = ((g_race_ticks >> 4) & 1);
   int i;
 
-  /* Bold chrome-gold OVERDRIVE logo floating cleanly over the open sunlit sky (no navy box!) */
-  draw_overdrive_logo(2);
-  t_str_center_tr(8, "3D ARCADE DRIFT GP   *   CREATED BY GEMINI-4-NEON", C_GOLD);
+  if (full_redraw) {
+    /* Bold chrome-gold OVERDRIVE logo floating cleanly over the open sunlit sky */
+    draw_overdrive_logo(2);
+    t_str_center(8, "  3D ARCADE DRIFT GP   *   CREATED BY GEMINI-4-NEON  ", C_GOLD);
 
-  /* Compact Mode Selector on upper-left sky, leaving entire center & lower highway wide open! */
-  t_box(2, 11, 35, 15, C_CYAN, 0);
-  t_str(12, 12, "- SELECT MODE -", C_WHITE);
-  for (i = 0; i < 6; ++i) {
-    int ry = 14 + i * 2;
-    int sel = (g_menu_sel == i);
-    if (sel) {
-      t_put(4, ry, '>', C_GOLD);
-      t_put(5, ry, '>', C_CYAN);
-      t_str(7, ry, items[i], C_GOLD);
-    } else {
-      t_str(7, ry, items[i], C_SILVER);
+    /* Compact Mode Selector on upper-left sky, leaving entire center & lower highway wide open! */
+    t_box(2, 11, 35, 15, C_CYAN, 0);
+    t_str(12, 12, "- SELECT MODE -", C_WHITE);
+
+    /* Compact Hall of Fame on upper-right sky with generous safe right margin (x=52..78) */
+    t_box(52, 11, 26, 11, C_MAGENTA, 0);
+    t_put(54, 12, T_TROPHY, C_GOLD);
+    t_str(56, 12, "HALL OF FAME", C_GOLD);
+    for (i = 0; i < 3; ++i) {
+      int ry = 14 + i * 2;
+      t_int(54, ry, i + 1, 1, C_CYAN);
+      t_put(55, ry, '.', C_CYAN);
+      t_str(57, ry, g_save.scores[i].tag, C_WHITE);
+      t_int(62, ry, g_save.scores[i].score, 6, C_GOLD);
+      t_str(70, ry, car_short[g_save.scores[i].car_class % 3], C_EMERALD);
+    }
+    t_str(54, 20, "LIVE:", C_GRAY);
+
+    /* Clean bottom hint bar with safe margins */
+    t_str(2, 59, "[UP/DN] MODE  [ENTER] START  [R] RADIO  [M] MUTE  [Q] QUIT", C_CYAN);
+    t_str(75, 59, "FPS", C_SILVER);
+    hud_hide_all_sprites();
+    g_title_last_sel = -1;
+    g_title_last_biome = -1;
+    g_title_last_blink = -1;
+    g_title_last_fps = -1;
+  }
+
+  if (g_menu_sel != g_title_last_sel) {
+    g_title_last_sel = g_menu_sel;
+    for (i = 0; i < 6; ++i) {
+      int ry = 14 + i * 2;
+      int sel = (g_menu_sel == i);
+      if (sel) {
+        t_put(4, ry, '>', C_GOLD);
+        t_put(5, ry, '>', C_CYAN);
+        t_str(7, ry, items[i], C_GOLD);
+      } else {
+        t_put(4, ry, T_DARK, 0);
+        t_put(5, ry, T_DARK, 0);
+        t_str(7, ry, items[i], C_SILVER);
+      }
     }
   }
 
-  /* Compact Hall of Fame on upper-right sky with generous safe right margin (x=52..78) */
-  t_box(52, 11, 26, 11, C_MAGENTA, 0);
-  t_put(54, 12, T_TROPHY, C_GOLD);
-  t_str(56, 12, "HALL OF FAME", C_GOLD);
-  for (i = 0; i < 3; ++i) {
-    int ry = 14 + i * 2;
-    t_int(54, ry, i + 1, 1, C_CYAN);
-    t_put(55, ry, '.', C_CYAN);
-    t_str(57, ry, g_save.scores[i].tag, C_WHITE);
-    t_int(62, ry, g_save.scores[i].score, 6, C_GOLD);
-    t_str(70, ry, car_short[g_save.scores[i].car_class % 3], C_EMERALD);
-  }
-  t_str(54, 20, "LIVE:", C_GRAY);
-  t_str(60, 20, g_biomes[g_biome].name, C_EMERALD);
-
-  /* Pulsing arcade PRESS ENTER prompt cleanly in bottom sky margin */
-  if ((g_race_ticks >> 4) & 1) {
-    t_str_center_tr(28, "PRESS [ENTER] TO START", C_GOLD);
+  if (g_biome != g_title_last_biome) {
+    g_title_last_biome = g_biome;
+    t_str(60, 20, "                 ", C_EMERALD);
+    t_str(60, 20, g_biomes[g_biome].name, C_EMERALD);
   }
 
-  /* Clean bottom hint bar with safe margins */
-  t_str(2, 59, "[UP/DN] MODE  [ENTER] START  [R] RADIO  [M] MUTE  [Q] QUIT", C_CYAN);
-  t_int(72, 59, g_fps, 2, C_EMERALD);
-  t_str(75, 59, "FPS", C_SILVER);
-  hud_hide_all_sprites();
+  if (blink != g_title_last_blink) {
+    g_title_last_blink = blink;
+    if (blink) {
+      t_str_center(27, "  PRESS [ENTER] TO START  ", C_GOLD);
+    } else {
+      int x;
+      for (x = 24; x < 56; ++x) t_put_tr(x, 27, 0, 0);
+    }
+  }
+
+  if (g_fps != g_title_last_fps) {
+    g_title_last_fps = g_fps;
+    t_int(72, 59, g_fps, 2, C_EMERALD);
+  }
 }
 
 /* ---- Screen 2: Spinning 3D Supercar Garage & Track Select ---- */
@@ -429,9 +461,9 @@ static void draw_garage_hud(void) {
   t_str_center_tr(2, "OVERDRIVE GARAGE  *  CHOOSE YOUR SUPERCAR", C_GOLD);
   t_str_center_tr(4, mode_lbl, C_CYAN);
 
-  /* Subtle floating car-switch arrows flanking the turntable */
-  t_str_tr(3, 27, "<< [A]", C_CYAN);
-  t_str_tr(71, 27, "[D] >>", C_CYAN);
+  /* Crisp car-switch arrows flanking the turntable cleanly below horizon */
+  t_str(3, 30, " << [A] ", C_CYAN);
+  t_str(69, 30, " [D] >> ", C_CYAN);
 
   /* Vehicle Stats & Track Selector Card cleanly BELOW the turntable pedestal (y=43..57)! */
   t_box(10, 43, 60, 14, C_CYAN, 0);
@@ -468,53 +500,58 @@ static void draw_garage_hud(void) {
   }
   t_str_center(55, ">>> PRESS [ENTER] TO LAUNCH RACE! <<<", C_GOLD);
 
-  t_str(2, 59, "[A/D] CAR  [W/S] STAGE  [ENTER] LAUNCH  [ESC] BACK  BY GEMINI-4-NEON", C_CYAN);
+  t_str(2, 59, "[A/D] CAR  [W/S] STAGE  [ENTER] RACE  [Q] BACK   BY GEMINI-4-NEON", C_CYAN);
   t_int(72, 59, g_fps, 2, C_EMERALD);
   t_str(75, 59, "FPS", C_SILVER);
   hud_hide_all_sprites();
 }
 
-/* ---- Screen 3: Sleek Boxless Floating Arcade Race HUD & Hardware Sprites ---- */
+/* ---- Screen 3: Sleek Dark-Backed Compact Arcade Race HUD (Zero Particle Bleed!) ---- */
 static void draw_race_hud(void) {
   struct PlayerCar* pl = &g_scene.player;
   int kmh = pl->speed / 100;
   int seg_idx = (g_seg_count > 0) ? ((pl->z / SEG_LEN) % g_seg_count) : 0;
 
-  /* Top-Left: Crisp transparent outlined Position, Stage/Lap, Biome & Score (ZERO heavy box!) */
+  /* Top-Left: Crisp dark-backed Position, Stage/Lap, Biome & Score (100% weather-proof!) */
   if (g_mode == MODE_TIME_ATTACK) {
-    t_str_tr(2, 1, "TIME", C_CYAN);
-    t_time_tr(7, 1, g_race_ticks, C_GOLD);
+    t_str(1, 1, " TIME ", C_CYAN);
+    t_time(7, 1, g_race_ticks, C_GOLD);
+    t_put(13, 1, ' ', C_SILVER);
   } else {
-    t_str_tr(2, 1, "POS", C_SILVER);
-    t_str_tr(6, 1, g_rank_str[clamp_i(g_position - 1, 0, 7)], g_position == 1 ? C_GOLD : C_WHITE);
-    t_put_tr(9, 1, '/', C_SILVER);
-    t_int_tr(10, 1, g_total_cars, 1, C_SILVER);
+    t_str(1, 1, " POS ", C_SILVER);
+    t_str(6, 1, g_rank_str[clamp_i(g_position - 1, 0, 7)], g_position == 1 ? C_GOLD : C_WHITE);
+    t_put(9, 1, '/', C_SILVER);
+    t_int(10, 1, g_total_cars, 1, C_SILVER);
     if (g_mode == MODE_GP) {
-      t_str_tr(13, 1, "LAP", C_SILVER);
-      t_int_tr(17, 1, g_lap, 1, C_GOLD);
-      t_put_tr(18, 1, '/', C_SILVER);
-      t_int_tr(19, 1, g_total_laps, 1, C_SILVER);
+      t_str(11, 1, "  LAP ", C_SILVER);
+      t_int(17, 1, g_lap, 1, C_GOLD);
+      t_put(18, 1, '/', C_SILVER);
+      t_int(19, 1, g_total_laps, 1, C_SILVER);
+      t_put(20, 1, ' ', C_SILVER);
     } else {
-      t_str_tr(13, 1, "STG", C_SILVER);
-      t_int_tr(17, 1, g_stage_num, 1, C_GOLD);
-      t_str_tr(18, 1, "/3", C_SILVER);
+      t_str(11, 1, "  STG ", C_SILVER);
+      t_int(17, 1, g_stage_num, 1, C_GOLD);
+      t_str(18, 1, "/3 ", C_SILVER);
     }
   }
-  t_str_tr(2, 3, g_biomes[g_biome].name, C_EMERALD);
-  t_str_tr(2, 5, "SCORE", C_SILVER);
-  t_int_tr(8, 5, g_score, 7, C_GOLD);
+  t_str(1, 2, " SCORE ", C_SILVER);
+  t_int(8, 2, g_score, 7, C_GOLD);
+  t_put(15, 2, ' ', C_SILVER);
+  t_put(1, 4, ' ', C_EMERALD);
+  t_str(2, 4, g_biomes[g_biome].name, C_EMERALD);
 
   /* Top-Center (below chrome Rearview Mirror): Checkpoint Timer or quiet Demo tag */
   if (g_mode == MODE_TOUR) {
     int sec = g_time_left / 60;
     int tenth = ((g_time_left % 60) * 10) / 60;
     unsigned char tc = (sec < 10) ? ((g_race_ticks & 8) ? C_RED : C_GOLD) : C_GOLD;
-    t_str_tr(35, 8, "TIME", C_CYAN);
-    t_int_tr(40, 8, sec, 2, tc);
-    t_put_tr(42, 8, '.', tc);
-    t_int_tr(43, 8, tenth, 1, tc);
+    t_str(34, 8, " TIME ", C_CYAN);
+    t_int(40, 8, sec, 2, tc);
+    t_put(42, 8, '.', tc);
+    t_int(43, 8, tenth, 1, tc);
+    t_put(44, 8, ' ', tc);
   } else if (g_mode == MODE_DEMO) {
-    t_str_center_tr(8, "DEMO  [ENTER TO RACE]", C_GOLD);
+    t_str_center(8, " DEMO  [ENTER TO RACE] ", C_GOLD);
   }
 
   /* Live Y-Fork Choice Banner when approaching fork! */
@@ -529,90 +566,87 @@ static void draw_race_hud(void) {
     t_str(59, 11, " >>", rc);
   }
 
-  /* Top-Right: Compact Course % above sleek 36x36 radar minimap, quiet FPS below it */
+  /* Top-Right: Crisp dark-backed Course % above radar minimap & FPS below it */
   {
     int pct = (g_seg_count > 0) ? (seg_idx * 100) / g_seg_count : 0;
-    t_str_tr(69, 1, "DIST", C_SILVER);
-    t_int_tr(74, 1, pct, 2, C_GOLD);
-    t_put_tr(76, 1, '%', C_GOLD);
+    t_str(68, 1, " DIST ", C_SILVER);
+    t_int(74, 1, pct, 2, C_GOLD);
+    t_str(76, 1, "% ", C_GOLD);
     t_bar(69, 2, 9, pct, 100, C_EMERALD);
   }
-  t_int_tr(71, 16, g_fps, 2, C_EMERALD);
-  t_str_tr(74, 16, "FPS", C_SILVER);
+  t_put(70, 16, ' ', C_EMERALD);
+  t_int(71, 16, g_fps, 2, C_EMERALD);
+  t_str(73, 16, " FPS ", C_SILVER);
 
-  /* Floating Bonus Popup anchored cleanly just above the hero car (NOT mid-sky!) */
+  /* Floating Bonus Popup cleanly at row 17 (clears sky sun/moon AND Y-fork banner!) */
   if (g_popup.timer > 0) {
-    t_str_center_tr(11, g_popup.text, g_popup.color);
+    t_str_center(17, g_popup.text, g_popup.color);
   }
 
-  /* Bottom-Left: Sleek floating FM Radio & active Drift/Slip gauge (100% clear of car!) */
-  t_put_tr(2, 55, T_NOTE_TR, C_GOLD);
+  /* Crisp flashing Hairpin Turn Warning Badges (exact tile coords for both Left & Right!) */
+  if (g_state == STATE_RACE && g_seg_count > 0 && ((g_race_ticks >> 3) & 1)) {
+    int look_c = 0;
+    int k;
+    for (k = 6; k < 24; ++k) {
+      look_c += g_segs[(seg_idx + k) % g_seg_count].curve;
+    }
+    if (look_c > 680) {
+      t_str(62, 18, " >>> TURN >>> ", C_GOLD);
+    } else if (look_c < -680) {
+      t_str(4, 18, " <<< TURN <<< ", C_GOLD);
+    }
+  }
+
+  /* Bottom-Left: Sleek dark-backed FM Radio & active Drift/Slip gauge (DRFT/MAX! prioritized!) */
+  t_put(1, 55, ' ', C_GOLD);
+  t_put(2, 55, T_NOTE, C_GOLD);
+  t_put(3, 55, ' ', C_CYAN);
   {
     const char* rname = g_muted ? "RADIO MUTED" : g_radio_names[g_radio_station % 5];
-    t_str_tr(4, 55, rname, C_CYAN);
+    t_str(4, 55, rname, C_CYAN);
   }
-  if (pl->slipstream > 15) {
-    t_str_tr(2, 57, "SLIP", C_GOLD);
-    t_bar(7, 57, 14, pl->slipstream, 100, C_CYAN);
-  } else if (pl->drift_dir != 0) {
+  if (pl->drift_dir != 0) {
     unsigned char dc = (pl->drift_tier >= 3) ? C_MAGENTA : (pl->drift_tier == 2 ? C_GOLD : C_CYAN);
-    t_str_tr(2, 57, pl->drift_tier >= 3 ? "MAX!" : "DRFT", dc);
-    t_bar(7, 57, 14, pl->drift_timer, 115, dc);
+    t_str(1, 57, pl->drift_tier >= 3 ? " MAX! " : " DRFT ", dc);
+    t_bar(7, 57, 14, pl->drift_timer, 11500, dc);
+  } else if (pl->slipstream > 15) {
+    t_str(1, 57, " SLIP ", C_GOLD);
+    t_bar(7, 57, 14, pl->slipstream, 100, C_CYAN);
   } else {
-    t_str_tr(2, 57, g_car_specs[pl->car_class].name, C_SILVER);
-    if (pl->in_tunnel) t_str_tr(14, 57, "[TUN]", C_GOLD);
+    t_put(1, 57, ' ', C_SILVER);
+    t_str(2, 57, g_car_specs[pl->car_class].name, C_SILVER);
+    if (pl->in_tunnel) t_str(14, 57, " [TUN] ", C_GOLD);
   }
 
-  /* Bottom-Right: Sleek floating Speedometer, Gear, RPM & Boost bars (x=59..78, clears car!) */
-  t_int_tr(kmh >= 100 ? 59 : (kmh >= 10 ? 60 : 61), 54, kmh, 1, kmh >= 280 ? C_GOLD : C_WHITE);
-  t_str_tr(63, 54, "KM/H", C_CYAN);
-  t_str_tr(69, 54, "G", C_SILVER);
-  t_int_tr(70, 54, pl->gear, 1, C_GOLD);
+  /* Bottom-Right: Spacious dark-backed Speedometer (row 53), RPM (row 55) & BST (row 57)! */
+  t_put(58, 53, ' ', C_WHITE);
+  if (kmh < 100) t_put(59, 53, ' ', C_WHITE);
+  if (kmh < 10) t_put(60, 53, ' ', C_WHITE);
+  t_int(kmh >= 100 ? 59 : (kmh >= 10 ? 60 : 61), 53, kmh, 1, kmh >= 280 ? C_GOLD : C_WHITE);
+  t_str(62, 53, " KM/H ", C_CYAN);
+  t_str(68, 53, " G", C_SILVER);
+  t_int(70, 53, pl->gear, 1, C_GOLD);
   if (pl->boost_timer > 0) {
-    t_put_tr(72, 54, T_BOLT_TR, C_CYAN);
-    t_str_tr(73, 54, "BOOST", C_CYAN);
+    t_put(71, 53, ' ', C_CYAN);
+    t_put(72, 53, T_BOLT, C_CYAN);
+    t_str(73, 53, "BOOST ", C_CYAN);
+  } else {
+    t_put(71, 53, ' ', C_SILVER);
   }
 
-  t_str_tr(59, 56, "RPM", C_SILVER);
+  t_str(58, 55, " RPM ", C_SILVER);
   {
     unsigned char rc = (pl->rpm > 8500) ? C_RED : (pl->rpm > 6500 ? C_GOLD : C_EMERALD);
-    t_bar(63, 56, 15, pl->rpm - 2000, 7800, rc);
+    t_bar(63, 55, 15, pl->rpm - 2000, 7800, rc);
   }
-  t_str_tr(59, 57, "BST", C_CYAN);
+  t_str(58, 57, " BST ", C_CYAN);
   t_bar(63, 57, 15, pl->nitro, 1000, pl->nitro >= 250 ? C_CYAN : C_GRAY);
 
   /* Bottom opaque telemetry bar (row 59) -- fits 100% cleanly within 80 columns! */
   t_str(1, 59, "[WASD] DRIVE  [SPC] DRIFT  [E] NITRO  [V] CAM  [R] RADIO  [N] MIRR  [P] PAUSE", C_SILVER);
 
-  /* ---- Hardware Sprites: 3-2-1-GO Countdown & Flashing Hairpin Arrows! ---- */
-#ifndef HOST_TEST
-  {
-    int active_sp = -1, ax = 700, ay = 520, asc = 0;
-    int arrow_sp = -1, arx = 700, ary = 520;
-    int s;
-    if (g_state == STATE_COUNTDOWN) {
-      active_sp = (g_countdown > 120) ? 3 : (g_countdown > 60 ? 4 : 5);
-      ax = 256; ay = 150; asc = 2;
-    } else if (g_race_ticks < 40) {
-      active_sp = 6;
-      ax = 256; ay = 150; asc = 2;
-    }
-    if (g_state == STATE_RACE && g_seg_count > 0 && ((g_race_ticks >> 3) & 1)) {
-      int look_c = 0;
-      int k;
-      for (k = 6; k < 24; ++k) {
-        look_c += g_segs[(seg_idx + k) % g_seg_count].curve;
-      }
-      if (look_c > 680) { arrow_sp = 2; arx = 530; ary = 120; }
-      else if (look_c < -680) { arrow_sp = 1; arx = 46; ary = 120; }
-    }
-    for (s = 1; s <= 6; ++s) {
-      if (s == active_sp) hud_set_sprite(s, ax, ay, asc);
-      else if (s == arrow_sp) hud_set_sprite(s, arx, ary, 1);
-      else hud_set_sprite(s, 700, 520, 0);
-    }
-  }
-#endif
+  /* Keep hardware sprites parked offscreen (3-2-1-GO! & hairpin cues render natively!). */
+  hud_hide_all_sprites();
 }
 
 /* ---- Screen 4: Pause, Results & Help Overlays ---- */
@@ -623,7 +657,7 @@ static void draw_pause_hud(void) {
   t_str_center(25, "[P / ENTER]  RESUME RACE", C_WHITE);
   t_str_center(27, "[R]          SWITCH FM RADIO", C_CYAN);
   t_str_center(29, "[V]          SWITCH CAMERA", C_CYAN);
-  t_str_center(31, "[ESC / Q]    QUIT TO TITLE", C_ORANGE);
+  t_str_center(31, "[Q]          QUIT TO TITLE", C_ORANGE);
   hud_hide_all_sprites();
 }
 
@@ -663,7 +697,11 @@ static void draw_results_hud(void) {
   t_int(53, 26, g_near_misses, 2, C_GOLD);
 
   if (g_mode == MODE_TIME_ATTACK) {
-    t_str_center(29, "BEST RUN SAVED AS 3D HOLOGRAM GHOST!", C_CYAN);
+    if (g_ta_new_pb) {
+      t_str_center(29, "NEW PERSONAL BEST! 3D HOLOGRAM GHOST SAVED!", C_GOLD);
+    } else {
+      t_str_center(29, "TIME RECORDED  *  KEEP PUSHING FOR NEW PB!", C_SILVER);
+    }
   }
 
   /* Hall of Fame */
@@ -676,7 +714,7 @@ static void draw_results_hud(void) {
     t_str(39, 33 + i, g_car_specs[g_save.scores[i].car_class % 3].name, C_EMERALD);
   }
 
-  t_str_center(40, "[ENTER] RACE AGAIN    [ESC] TITLE SCREEN", C_GOLD);
+  t_str_center(40, "[ENTER] RACE AGAIN    [Q] TITLE SCREEN", C_GOLD);
   t_str(2, 59, "OVERDRIVE 3D ARCADE DRIFT GP  *  CREATED BY GEMINI-4-NEON", C_CYAN);
   hud_hide_all_sprites();
 }
@@ -701,23 +739,37 @@ static void draw_help_hud(void) {
   t_str(18, 38, "CHOOSE YOUR NEXT 3D BIOME WITH ZERO LOADING!", C_CYAN);
   t_str(16, 40, "* 3D GHOST: TIME ATTACK RECORDS & PLAYS YOUR HOLOGRAM!", C_SILVER);
 
-  t_str_center(46, "PRESS [ENTER] OR [ESC] TO RETURN", C_GOLD);
+  t_str_center(46, "PRESS [ENTER] OR [Q] TO RETURN", C_GOLD);
   t_str(2, 59, "OVERDRIVE  *  CREATED BY GEMINI-4-NEON  *  DIOPTASE ISA-ARITH", C_CYAN);
   hud_hide_all_sprites();
 }
 
 static int g_hud_last_state = -1;
+static int g_hud_toggle = 0;
 
 void hud_draw_frame(void) {
+  int state_changed;
   if (!g_hud_inited) return;
-  /* During high-speed racing, 30 Hz HUD updates look crisp while freeing Core 0! */
-  if ((g_state == STATE_RACE || g_state == STATE_TITLE) && g_hud_last_state == g_state && (g_race_ticks & 1)) {
+  state_changed = (g_hud_last_state != g_state);
+
+  /* Retained Title Screen: only clear & rebuild static panels on state entry! */
+  if (g_state == STATE_TITLE) {
+    g_hud_last_state = g_state;
+    if (state_changed) hud_clear();
+    draw_title_hud(state_changed);
+    hud_flush();
     return;
   }
+
+  /* During racing, alternate-frame HUD updates (parity-safe at 30 FPS via g_hud_toggle!) */
+  if (g_state == STATE_RACE && !state_changed) {
+    g_hud_toggle ^= 1;
+    if (g_hud_toggle) return;
+  }
+
   g_hud_last_state = g_state;
   hud_clear();
-  if (g_state == STATE_TITLE) draw_title_hud();
-  else if (g_state == STATE_GARAGE) draw_garage_hud();
+  if (g_state == STATE_GARAGE) draw_garage_hud();
   else if (g_state == STATE_RACE || g_state == STATE_COUNTDOWN) draw_race_hud();
   else if (g_state == STATE_PAUSE) draw_pause_hud();
   else if (g_state == STATE_RESULTS) draw_results_hud();
