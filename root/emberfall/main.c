@@ -150,13 +150,19 @@ int main(int argc, char** argv) {
   if (argc > 1 && streq(argv[1], "--e2e")) {
     return run_e2e();
   }
-  /* Require the VGA window: pacing follows the 60 Hz frame counter. */
+  /* Require the VGA window: pacing follows the 60 Hz frame counter. Wait for
+   * the counter to move rather than for a fixed time: at the kernel's 3,000
+   * jiffies a second a display frame is fifty jiffies, and a fixed sleep a
+   * little longer than that can end before the frame does. */
   {
     unsigned before = get_vga_frame_counter();
-    sleep(60);
-    if (get_vga_frame_counter() == before) {
-      puts("emberfall: needs VGA (run: make run EMU_VGA=yes, then emberfall)\n");
-      return 1;
+    unsigned start = get_current_jiffies();
+    while (get_vga_frame_counter() == before) {
+      if (get_current_jiffies() - start > VGA_PROBE_JIFFIES) {
+        puts("emberfall: needs VGA (run: make run EMU_VGA=yes, then emberfall)\n");
+        return 1;
+      }
+      sleep(1);
     }
   }
   save_load(&scores);

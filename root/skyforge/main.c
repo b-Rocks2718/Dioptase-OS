@@ -528,6 +528,12 @@ static int run_benchmark(void){
   return 0;
 }
 
+/* How long the main loop waits for the display's next frame before going on
+ * without it, which only happens where no display is advancing the frame
+ * counter. A frame is fifty jiffies at the kernel's 3,000 a second, so the
+ * limit has to be well clear of that. */
+#define FRAME_WAIT_LIMIT_JIFFIES 180
+
 /* Main entry point for the SKYFORGE user program. */
 int main(int argc, char** argv){
   bool opt_silent = false;
@@ -623,7 +629,7 @@ int main(int argc, char** argv){
     if (now_vga == last_vga){
       unsigned wait_start = get_current_jiffies();
       while (get_vga_frame_counter() == last_vga){
-        if (get_current_jiffies() - wait_start > 60) break;
+        if (get_current_jiffies() - wait_start > FRAME_WAIT_LIMIT_JIFFIES) break;
         yield();
       }
       last_vga = get_vga_frame_counter();
