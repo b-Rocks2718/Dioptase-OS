@@ -112,18 +112,18 @@ const struct BiomeDesc g_biomes[NUM_BIOMES] = {
 const struct CarSpec g_car_specs[3] = {
   {
     "NEON GT-R", "BALANCED DIOPTASE SUPER-COUPE",
-    0, 31800, 185, 108, 100,
+    0, 28500, 150, 112, 105,
     /* BODY, DARK, STRIPE, CANOPY, WING, WHEEL, TAIL, HEAD, EXH, DIFF */
     { 42, 39, 62, 232, 41, 17, 106, 142, 124, 21 }
   },
   {
     "SOLARIS F1", "BLISTERING TOP-SPEED HYPERCAR",
-    1, 34200, 172, 102, 92,
+    1, 30500, 142, 106, 96,
     { 105, 102, 140, 231, 104, 17, 108, 142, 124, 20 }
   },
   {
     "KITSUNE RS", "TURBO DRIFT-CHARGE SPECIALIST",
-    2, 30800, 198, 118, 126,
+    2, 27600, 162, 122, 130,
     { 90, 87, 15, 233, 61, 17, 107, 142, 61, 22 }
   }
 };
@@ -447,6 +447,23 @@ static void build_minimap(void) {
   }
 }
 
+/* Architectural track set-piece builders for varied, memorable circuits! */
+static void add_chicane(int* c, int dir, int amp, int len, int hill, unsigned char flags) {
+  add_section(c, 8, len, 8,  dir * amp,  hill, flags);
+  add_section(c, 8, len, 8, -dir * amp, -hill, flags);
+}
+
+static void add_double_apex(int* c, int dir, int amp1, int amp2, int hill, unsigned char flags) {
+  add_section(c, 16, 28, 10, dir * amp1, hill, flags);
+  add_section(c,  6, 12,  6, dir * (amp1 >> 1), 0, flags);
+  add_section(c, 10, 34, 18, dir * amp2, -hill, flags);
+}
+
+static void add_crest_jump(int* c, int curve, int climb, int drop, unsigned char flags) {
+  add_section(c, 10, 22, 8, curve, climb, flags);
+  add_section(c,  6, 18, 10, curve >> 1, -drop, flags);
+}
+
 /* Generate the complete 3D highway for the selected biome and game mode. */
 void track_generate(int biome, int mode) {
   int c = 0;
@@ -454,115 +471,114 @@ void track_generate(int biome, int mode) {
   int has_fork = (mode == MODE_TOUR && (biome == BIOME_EMERALD || biome == BIOME_NEON || biome == BIOME_CANYON));
 
   if (biome == BIOME_EMERALD) {
-    /* Coastal sweepers, sunlit hills, bay suspension bridge, beach S-curves */
-    add_section(&c, 10, 45, 10,   0,     0, 0);
-    add_section(&c, 22, 48, 22,  34,  1800, 0);
-    add_section(&c, 20, 42, 20, -40, -1400, 0);
-    add_section(&c, 16, 48, 16,  14,  2400, SEG_F_BRIDGE);
-    add_section(&c, 24, 52, 24,  54, -2200, 0);
-    add_section(&c, 18, 40, 18, -48,  1600, 0);
-    add_section(&c, 14, 50, 14,   0,  -900, SEG_F_WET);
-    add_section(&c, 22, 46, 22,  46,  2200, 0);
-    add_section(&c, 22, 46, 22, -52, -2000, 0);
-    add_section(&c, 18, 44, 18,  32,   800, SEG_F_TUNNEL);
-    add_section(&c, 20, 45, 20, -34, -1200, 0);
-    add_section(&c, 16, 85, 16,   0,     0, 0);
-    g_seg_count = c;
-    add_boost_pad(95, 0);
-    add_boost_pad(310, -1);
-    add_boost_pad(580, 1);
-    add_boost_pad(860, 0);
-  } else if (biome == BIOME_NEON) {
-    /* Wet cyber-expressway with two illuminated neon tunnels & fast S-bends */
-    add_section(&c, 10, 40, 10,   0,     0, SEG_F_WET);
-    add_section(&c, 18, 44, 18, -48,  1400, SEG_F_WET);
-    add_section(&c, 16, 56, 16,  38,  -800, SEG_F_TUNNEL);
-    add_section(&c, 22, 46, 22,  58,  2000, SEG_F_WET);
-    add_section(&c, 20, 40, 20, -60, -1800, SEG_F_WET);
-    add_section(&c, 16, 52, 16,  18,  1200, SEG_F_BRIDGE | SEG_F_WET);
-    add_section(&c, 22, 48, 22, -52, -1400, SEG_F_WET);
-    add_section(&c, 18, 62, 18,  44,   600, SEG_F_TUNNEL);
-    add_section(&c, 20, 44, 20, -44, -1200, SEG_F_WET);
-    add_section(&c, 18, 44, 18,  52,  1000, SEG_F_WET);
-    add_section(&c, 16, 85, 16,   0,     0, SEG_F_WET);
-    g_seg_count = c;
-    add_boost_pad(72, 1);
-    add_boost_pad(240, 0);
-    add_boost_pad(495, -1);
-    add_boost_pad(760, 0);
-    add_boost_pad(935, 1);
-  } else if (biome == BIOME_CANYON) {
-    /* Dramatic desert rollercoaster hills, blind crests & wide drift hairpins */
-    add_section(&c, 10, 42, 10,   0,  1200, 0);
-    add_section(&c, 22, 46, 22,  52,  2100, 0);
-    add_section(&c, 20, 38, 20, -30, -2100, 0);
-    add_section(&c, 22, 50, 22, -62,  2600, 0);
-    add_section(&c, 18, 44, 18,  44, -2800, 0);
-    add_section(&c, 16, 54, 16,  20,  1600, SEG_F_TUNNEL);
-    add_section(&c, 24, 48, 24,  64, -2400, 0);
-    add_section(&c, 20, 44, 20, -56,  3000, 0);
-    add_section(&c, 18, 42, 18,  36, -2600, 0);
-    add_section(&c, 16, 88, 16,   0,  -400, 0);
-    g_seg_count = c;
-    add_boost_pad(115, 0);
-    add_boost_pad(385, 1);
-    add_boost_pad(645, -1);
-    add_boost_pad(890, 0);
-  } else if (biome == BIOME_ALPINE) {
-    /* High-altitude icy switchbacks, aurora skies, snow-shed tunnels */
-    add_section(&c, 10, 38, 10,   0,  1400, 0);
-    add_section(&c, 22, 48, 22, -58,  2200, 0);
-    add_section(&c, 22, 48, 22,  64,  1800, 0);
-    add_section(&c, 16, 56, 16, -28, -1200, SEG_F_TUNNEL);
-    add_section(&c, 24, 52, 24, -66, -2400, 0);
-    add_section(&c, 22, 46, 22,  60,  2000, 0);
-    add_section(&c, 18, 44, 18,  22, -1600, SEG_F_BRIDGE);
-    add_section(&c, 22, 50, 22, -62,  1400, 0);
-    add_section(&c, 16, 52, 16,  42, -2200, SEG_F_TUNNEL);
-    add_section(&c, 20, 46, 20,  54,  -800, 0);
-    add_section(&c, 16, 70, 16,   0,  -600, 0);
-    g_seg_count = c;
-    add_boost_pad(85, -1);
-    add_boost_pad(330, 0);
-    add_boost_pad(610, 1);
-    add_boost_pad(915, 0);
-  } else if (biome == BIOME_VOLCANIC) {
-    /* High-speed molten caldera double-apex bends & geothermal bridges */
-    add_section(&c, 10, 40, 10,   0,   800, 0);
-    add_section(&c, 20, 48, 20,  60,  2200, 0);
-    add_section(&c, 18, 52, 18, -32, -1800, SEG_F_BRIDGE);
-    add_section(&c, 22, 50, 22, -64,  2400, 0);
-    add_section(&c, 16, 54, 16,  48, -1600, SEG_F_TUNNEL);
-    add_section(&c, 24, 52, 24,  66,  1800, 0);
-    add_section(&c, 20, 46, 20, -58, -2600, 0);
-    add_section(&c, 18, 50, 18,  34,  1200, SEG_F_BRIDGE);
-    add_section(&c, 22, 48, 22, -52, -1600, 0);
-    add_section(&c, 16, 72, 16,   0,  -800, 0);
+    /* Coastal showcase: sunlit sprint, bay double-apex, beach chicane, sky bridge, cliff hairpin & tunnel plunge! */
+    add_section(&c, 10, 42, 10,   0,     0, 0);
+    add_double_apex(&c, 1, 32, 54, 1500, 0);
+    add_chicane(&c, -1, 46, 20, 700, 0);
+    add_section(&c, 14, 52, 14,  18,  2600, SEG_F_BRIDGE);
+    add_crest_jump(&c, 22, 1200, 2900, 0);
+    add_section(&c, 16, 46, 18, -72,  1400, 0);                /* Cliffside ocean hairpin */
+    add_section(&c, 10, 44, 10,   0,  -800, SEG_F_WET);        /* Beachfront sprint */
+    add_chicane(&c, 1, 52, 18, 900, 0);
+    add_section(&c, 16, 50, 16,  42,  1200, SEG_F_TUNNEL);     /* Curving headland tunnel */
+    add_crest_jump(&c, -30, 800, 2600, 0);                     /* Sunset plunge out of tunnel */
+    add_section(&c, 18, 38, 18, -56, -1000, 0);
+    add_section(&c, 14, 128, 14,  0,     0, 0);                /* Wide Y-fork approach */
     g_seg_count = c;
     add_boost_pad(90, 0);
-    add_boost_pad(280, 1);
-    add_boost_pad(530, 0);
-    add_boost_pad(790, -1);
-    add_boost_pad(960, 0);
-  } else { /* BIOME_STARLIGHT */
-    /* Hyperspeed orbital skyway: sweeping cosmic hills, crystal tunnels, boost chains! */
-    add_section(&c, 10, 44, 10,   0,   600, SEG_F_WET);
-    add_section(&c, 20, 44, 20,  52,  1800, SEG_F_WET);
-    add_section(&c, 20, 44, 20, -52, -1700, SEG_F_WET);
-    add_section(&c, 16, 58, 16,  38,  1400, SEG_F_TUNNEL);
-    add_section(&c, 22, 48, 22, -62, -1600, SEG_F_WET);
-    add_section(&c, 22, 48, 22,  62,  1800, SEG_F_WET);
-    add_section(&c, 18, 54, 18, -42, -1700, SEG_F_WET);
-    add_section(&c, 16, 56, 16,  48,  1400, SEG_F_TUNNEL);
-    add_section(&c, 20, 44, 20, -56, -1500, SEG_F_WET);
-    add_section(&c, 16, 78, 16,   0,  -500, SEG_F_WET);
+    add_boost_pad(270, -1);
+    add_boost_pad(495, 1);
+    add_boost_pad(740, 0);
+  } else if (biome == BIOME_NEON) {
+    /* Midnight cyber-expressway: immediate urban S-chicane, twin curved neon tunnels, wet viaduct & downtown double-hairpin! */
+    add_section(&c, 10, 32, 10,   0,     0, SEG_F_WET);
+    add_chicane(&c, -1, 54, 18, 600, SEG_F_WET);               /* Instant downtown S-chicane */
+    add_section(&c, 14, 54, 14,  48, -1100, SEG_F_TUNNEL);     /* Neon Tube #1 (curving right) */
+    add_double_apex(&c, 1, 44, 70, 1800, SEG_F_WET);           /* Tight cyber ramp */
+    add_section(&c, 12, 48, 12, -16,  1400, SEG_F_BRIDGE | SEG_F_WET); /* Elevated skyline viaduct */
+    add_section(&c, 14, 38, 14, -76, -1900, SEG_F_WET);        /* 90-deg downtown hairpin */
+    add_section(&c, 10, 36, 10,  74,  1100, SEG_F_WET);        /* Instant counter-hairpin! */
+    add_section(&c, 14, 58, 14, -42,   900, SEG_F_TUNNEL);     /* Neon Tube #2 (curving left) */
+    add_chicane(&c, 1, 58, 16, -800, SEG_F_WET);               /* High-speed expressway chicane */
+    add_section(&c, 14, 128, 14,  0,     0, SEG_F_WET);        /* Y-fork deck */
     g_seg_count = c;
-    add_boost_pad(60, 0);
-    add_boost_pad(185, 1);
-    add_boost_pad(340, 0);
-    add_boost_pad(520, -1);
-    add_boost_pad(710, 0);
-    add_boost_pad(890, 1);
+    add_boost_pad(64, 1);
+    add_boost_pad(235, 0);
+    add_boost_pad(460, -1);
+    add_boost_pad(685, 0);
+    add_boost_pad(865, 1);
+  } else if (biome == BIOME_CANYON) {
+    /* Desert rollercoaster: blind mesa crests, big airtime drops, red-rock bowl drift, sandstone tunnel & canyon switchbacks! */
+    add_section(&c, 10, 36, 10,   0,  1100, 0);
+    add_crest_jump(&c, 24, 2400, 3200, 0);                     /* Opening desert leap! */
+    add_double_apex(&c, -1, 46, 74, 2100, 0);                  /* Red-rock canyon bowl */
+    add_crest_jump(&c, -18, 2200, 3400, 0);                    /* Second rollercoaster plunge */
+    add_section(&c, 14, 54, 14,  34,  1500, SEG_F_TUNNEL);     /* Carved mesa sandstone tunnel */
+    add_section(&c, 16, 42, 16,  78, -2600, 0);                /* Steep downhill hairpin */
+    add_chicane(&c, -1, 56, 20, 1400, 0);                      /* Canyon floor S-bends */
+    add_crest_jump(&c, 36, 2600, 3500, 0);                     /* Massive summit jump crest! */
+    add_section(&c, 16, 38, 16, -64,  1200, 0);
+    add_section(&c, 14, 128, 14,  0,  -500, 0);                /* Y-fork mesa split */
+    g_seg_count = c;
+    add_boost_pad(96, 0);
+    add_boost_pad(320, 1);
+    add_boost_pad(575, -1);
+    add_boost_pad(810, 0);
+  } else if (biome == BIOME_ALPINE) {
+    /* High-altitude mountain pass: serpentine triple switchbacks, curving snow-shed tunnel, glacier gorge bridge & summit plunge! */
+    add_section(&c, 10, 34, 10,   0,  1500, 0);
+    add_section(&c, 14, 42, 14, -74,  2200, 0);                /* Switchback #1 Left */
+    add_section(&c, 14, 42, 14,  78,  1900, 0);                /* Switchback #2 Right */
+    add_section(&c, 14, 40, 14, -76,  1500, 0);                /* Switchback #3 Left */
+    add_section(&c, 14, 56, 14,  38, -1400, SEG_F_TUNNEL);     /* Curved alpine snow-shed tunnel */
+    add_crest_jump(&c, 16, 1100, 3200, 0);                     /* Glacier drop! */
+    add_section(&c, 14, 52, 14,  24, -1800, SEG_F_BRIDGE);     /* Frozen gorge suspension bridge */
+    add_chicane(&c, 1, 60, 18, 1200, 0);                       /* Icy forest chicane */
+    add_double_apex(&c, -1, 48, 72, -1600, 0);                 /* Aurora sweep */
+    add_section(&c, 14, 50, 14,  44, -2200, SEG_F_TUNNEL);     /* Final snow-shed descent */
+    add_section(&c, 14, 72, 14,   0,  -800, 0);
+    g_seg_count = c;
+    add_boost_pad(78, -1);
+    add_boost_pad(345, 0);
+    add_boost_pad(590, 1);
+    add_boost_pad(860, 0);
+  } else if (biome == BIOME_VOLCANIC) {
+    /* Molten caldera circuit: lava-gorge bridge, double-apex corkscrew, magma cavern tunnel, ridge jump & river chicanes! */
+    add_section(&c, 10, 34, 10,   0,  1000, 0);
+    add_section(&c, 14, 50, 14,  34,  1800, SEG_F_BRIDGE);     /* Lava-gorge steel bridge */
+    add_double_apex(&c, -1, 52, 80, 2200, 0);                  /* Caldera corkscrew left */
+    add_section(&c, 14, 56, 14,  50, -1800, SEG_F_TUNNEL);     /* Glowing magma cavern */
+    add_crest_jump(&c, -28, 2200, 3400, 0);                    /* Obsidian ridge leap! */
+    add_chicane(&c, 1, 64, 18, 1100, 0);                       /* Rapid lava-river S-chicane */
+    add_double_apex(&c, 1, 48, 76, -2100, 0);                  /* Magma bowl right */
+    add_section(&c, 14, 50, 14, -28,  1400, SEG_F_BRIDGE);     /* Geothermal overpass */
+    add_section(&c, 14, 42, 14, -68, -1700, 0);
+    add_section(&c, 14, 72, 14,   0,  -700, 0);
+    g_seg_count = c;
+    add_boost_pad(85, 0);
+    add_boost_pad(285, 1);
+    add_boost_pad(535, 0);
+    add_boost_pad(755, -1);
+    add_boost_pad(915, 0);
+  } else { /* BIOME_STARLIGHT */
+    /* Orbital grand finale: cosmic wave crests, hyper-flow S-chicanes, twin prism tunnels & boost-chain sprint! */
+    add_section(&c, 10, 36, 10,   0,   800, SEG_F_WET);
+    add_chicane(&c, 1, 56, 18, 1400, SEG_F_WET);               /* Orbital wave chicane #1 */
+    add_crest_jump(&c, -20, 2200, 3200, SEG_F_WET);            /* Zero-G crest drop */
+    add_section(&c, 14, 56, 14,  46,  1600, SEG_F_TUNNEL);     /* Crystal Prism Tunnel #1 */
+    add_double_apex(&c, -1, 50, 76, -1900, SEG_F_WET);         /* Starlight spiral left */
+    add_double_apex(&c,  1, 50, 76,  1900, SEG_F_WET);         /* Starlight spiral right */
+    add_crest_jump(&c, 26, 2000, 3100, SEG_F_WET);             /* Orbital plunge */
+    add_section(&c, 14, 56, 14, -48,  1400, SEG_F_TUNNEL);     /* Crystal Prism Tunnel #2 */
+    add_chicane(&c, -1, 60, 16, -1200, SEG_F_WET);             /* Final prism S-bend */
+    add_section(&c, 14, 82, 14,   0,  -500, SEG_F_WET);        /* Boost-chain finish straight */
+    g_seg_count = c;
+    add_boost_pad(58, 0);
+    add_boost_pad(190, 1);
+    add_boost_pad(360, 0);
+    add_boost_pad(540, -1);
+    add_boost_pad(730, 0);
+    add_boost_pad(905, 1);
     add_boost_pad(985, 0);
   }
 

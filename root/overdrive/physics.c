@@ -95,7 +95,7 @@ void race_init_stage(int biome, int mode, int car_class, int reset_score) {
   pl->x = 0;
   pl->y = 0;
   pl->vy = 0;
-  pl->speed = (mode == MODE_DEMO) ? 24000 : 0;
+  pl->speed = (mode == MODE_DEMO) ? 21500 : 0;
   pl->steer = 0;
   pl->yaw = 0;
   pl->roll = 0;
@@ -161,8 +161,8 @@ void race_init_stage(int biome, int mode, int car_class, int reset_score) {
       rv->x = lane;
       rv->target_x = lane;
       /* Spread rival skill levels so you have constant exhilarating overtakes! */
-      rv->base_speed = 21500 + i * 1350 + g_stage_num * 550;
-      if (mode == MODE_TOUR) rv->base_speed -= 2200;
+      rv->base_speed = 19000 + i * 1150 + g_stage_num * 450;
+      if (mode == MODE_TOUR) rv->base_speed -= 1800;
       rv->speed = (mode == MODE_DEMO) ? rv->base_speed : 0;
       rv->yaw = 0;
       rv->roll = 0;
@@ -177,6 +177,22 @@ void race_init_stage(int biome, int mode, int car_class, int reset_score) {
   /* Select biome's signature FM Radio track */
   g_radio_station = g_biomes[g_biome].default_song;
   audio_set_song(g_radio_station);
+}
+
+/* Advance from Stage Clear intermission into the chosen Grand Tour next biome with a fresh countdown! */
+void race_start_next_stage(void) {
+  struct PlayerCar* pl = &g_scene.player;
+  int next_b = clamp_i(g_next_biome, 0, NUM_BIOMES - 1);
+  if (g_stage_num < 3) {
+    g_tour_route[g_stage_num] = next_b;
+    g_stage_num++;
+  }
+  race_init_stage(next_b, MODE_TOUR, pl->car_class, 0);
+  g_time_left = g_stage_saved_time;
+  g_race_ticks = g_stage_saved_ticks;
+  pl->nitro = g_stage_saved_nitro;
+  g_state = STATE_COUNTDOWN;
+  g_countdown = 180;
 }
 
 /* Expert AI Autopilot for Attract Mode & Demo Mode: apexes turns, power-drifts, dodges rivals! */
@@ -329,7 +345,7 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
       if (pl->rpm >= 6200 && pl->rpm <= 8200) {
         pl->boost_timer = 55;
         pl->boost_tier = 2;
-        pl->speed = 11000;
+        if (inp_accel) pl->speed = 7500;
         set_popup("PERFECT LAUNCH! +500", 0x3C, 75);
         g_score += 500;
         audio_play_sfx(SFX_BOOST);
@@ -361,7 +377,7 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
   }
 
   /* 2. Power Drift State Machine (3-Tier Boost Charge, 100x precision & offroad shoulder pause!) */
-  if (inp_drift && pl->speed > 11000) {
+  if (inp_drift && pl->speed > 9000) {
     if (pl->drift_dir == 0 && inp_steer != 0 && !pl->offroad) {
       pl->drift_dir = inp_steer;
       pl->drift_timer = 0;
@@ -431,10 +447,10 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
   max_spd = spec->max_speed;
   if (pl->boost_timer > 0) {
     pl->boost_timer--;
-    max_spd += 3500 + pl->boost_tier * 2400;
+    max_spd += 2200 + pl->boost_tier * 1500;
   }
   if (pl->slipstream > 25) {
-    max_spd += pl->slipstream * 32;
+    max_spd += pl->slipstream * 24;
   }
 
   /* Offroad check (accounts for dual Y-fork geometry!) */
@@ -454,24 +470,25 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
     }
   }
 
-  if (inp_accel || pl->boost_timer > 0) {
-    int gain = spec->accel + (pl->boost_timer > 0 ? 220 : 0);
+  /* Pure player throttle control: never auto-drive when gas is released or brake is pressed! */
+  if (inp_brake) {
+    pl->boost_timer = 0;
+    pl->speed -= 380;
+  } else if (inp_accel) {
+    int gain = spec->accel + (pl->boost_timer > 0 ? 180 : 0);
     /* Taper acceleration smoothly near top speed */
     if (pl->speed > (max_spd * 3) >> 2) gain = (gain * 3) >> 2;
     pl->speed += gain;
   } else {
-    pl->speed -= 85; /* Natural engine coasting drag */
-  }
-  if (inp_brake) {
-    pl->speed -= 340;
+    pl->speed -= 95; /* Immediate natural engine coasting drag */
   }
   if (pl->offroad && pl->speed > max_spd) {
-    pl->speed -= 260;
+    pl->speed -= 240;
   }
   if (pl->speed > max_spd) {
     pl->speed -= 140; /* Smoothly settle after boost ends */
   }
-  pl->speed = clamp_i(pl->speed, 0, 42000);
+  pl->speed = clamp_i(pl->speed, 0, 36000);
 
   /* Check glowing Turbo Boost Pads on road! */
   if (seg->flags & (SEG_F_BOOST_L | SEG_F_BOOST_C | SEG_F_BOOST_R)) {
@@ -482,7 +499,7 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
     if (hit_pad && pl->boost_timer < 40) {
       pl->boost_timer = 65;
       pl->boost_tier = 2;
-      pl->speed += 3200;
+      pl->speed += 2200;
       pl->nitro = clamp_i(pl->nitro + 120, 0, 1000);
       g_score += 300;
       audio_play_sfx(SFX_BOOST_PAD);
@@ -490,26 +507,32 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
     }
   }
 
-  /* 4. Steering, Centrifugal Corner Force & Countersteer Drift Arc */
+  /* 4. Direct Player Steering, Balanced Corner Centrifugal Force & Controlled Drift Arc */
   {
     int target_s = inp_steer * 1024;
-    pl->steer += (target_s - pl->steer) >> 2;
+    int ds = target_s - pl->steer;
+    if (abs_i(ds) <= 24) {
+      pl->steer = target_s;
+    } else if (target_s == 0 || (target_s > 0 && pl->steer < 0) || (target_s < 0 && pl->steer > 0)) {
+      pl->steer += ds / 2; /* Instant crisp recenter or direction change */
+    } else {
+      pl->steer += ds / 3; /* Smooth, predictable turn-in */
+    }
     if (pl->speed > 400) {
-      int spd_frac = (pl->speed << 10) / 32000;
+      int spd_frac = (pl->speed << 10) / 28500;
       int lat_move;
       if (pl->drift_dir != 0) {
-        /* Carve deep through turn with countersteer modulation! */
-        int drift_pull = pl->drift_dir * 48 + (pl->steer * 36) / 1024;
-        lat_move = (drift_pull * spec->grip * spd_frac) >> 16;
+        /* Pure player-directed drift: steer left -> go left, steer right -> go right, neutral -> hold line! */
+        lat_move = (pl->steer * spec->grip * spd_frac * 5) >> 22;
       } else {
-        lat_move = (pl->steer * spec->grip * spd_frac) >> 19;
+        lat_move = (pl->steer * spec->grip * spd_frac) >> 20;
       }
       pl->x += lat_move;
-      /* Centrifugal force pushing outward in curves (reduced slightly during controlled drift!) */
+      /* Balanced outward corner centrifugal force (halved during matching drift so you carve apexes!) */
       {
-        int cent = (seg->curve * spd_frac * spd_frac) >> 20;
+        int cent = (seg->curve * spd_frac * spd_frac) >> 21;
         if (pl->drift_dir != 0 && ((pl->drift_dir > 0 && seg->curve > 0) || (pl->drift_dir < 0 && seg->curve < 0))) {
-          cent = (cent * 65) / 100;
+          cent = cent >> 1;
         }
         pl->x -= cent;
       }
@@ -525,17 +548,17 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
   /* 5. Advance Forward Z, Update Sky Parallax & Hill Airtime */
   {
     int prev_z = pl->z;
-    int dz = pl->speed / 85;
+    int dz = pl->speed / 128;
     pl->z += dz;
-    g_scene.sky_scroll += (seg->curve * dz) / 1400;
-    g_score += dz / 60;
+    g_scene.sky_scroll += (seg->curve * dz) / 1300;
+    g_score += dz / 45;
 
-    /* Subtle crest airtime when flying over steep drops at 260+ km/h! */
+    /* Exciting crest airtime when flying over steep drops at 200+ km/h! */
     {
       int h0 = track_interp_y(prev_z);
       int h1 = track_interp_y(pl->z);
       int dh = h1 - h0;
-      if (pl->y == 0 && dh < -26 && pl->speed > 24000) {
+      if (pl->y == 0 && dh < -18 && pl->speed > 20000) {
         pl->vy = (-dh) + 22;
       }
       if (pl->y > 0 || pl->vy > 0) {
@@ -592,25 +615,24 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
         /* Stage Finished! */
         pl->z = total_z - SEG_LEN;
         if (g_mode == MODE_TOUR && g_stage_num < 3) {
-          /* Branch smoothly into the chosen Y-Fork biome while preserving time, clock, nitro & pack speed! */
-          int next_b = (pl->fork_choice == 0) ? g_fork_left_biome : g_fork_right_biome;
-          int saved_time = g_time_left + 32 * 60;
-          int saved_ticks = g_race_ticks;
-          int saved_nitro = pl->nitro;
-          int r;
-          g_tour_route[g_stage_num] = next_b;
-          g_stage_num++;
+          /* Pause cleanly on a Stage Clear intermission screen before launching the next biome! */
+          g_next_biome = (pl->fork_choice == 0) ? g_fork_left_biome : g_fork_right_biome;
+          g_stage_saved_time = g_time_left + 32 * 60;
+          g_stage_saved_ticks = g_race_ticks;
+          g_stage_saved_nitro = pl->nitro;
           g_score += 2500;
-          audio_play_sfx(SFX_FORK);
-          race_init_stage(next_b, MODE_TOUR, pl->car_class, 0);
-          g_time_left = saved_time;
-          g_race_ticks = saved_ticks;
-          pl->nitro = saved_nitro;
-          pl->speed = 24000;
-          for (r = 0; r < MAX_RIVALS; ++r) {
-            if (g_scene.rivals[r].active) g_scene.rivals[r].speed = g_scene.rivals[r].base_speed;
+          pl->speed = 0;
+          pl->drift_dir = 0;
+          pl->drift_timer = 0;
+          pl->drift_tier = 0;
+          pl->boost_timer = 0;
+          g_state = STATE_STAGE_DONE;
+          audio_play_sfx(SFX_CHECKPOINT);
+          for (i = 0; i < 18; ++i) {
+            spawn_particle(PART_FIREWK, 80 + (next_rand() % 160), 40 + (next_rand() % 50), 0,
+                           (next_rand() % 9) - 4, -(next_rand() % 6), 0,
+                           (i & 1) ? 142 : 62, 40);
           }
-          set_popup(g_biomes[next_b].name, 0x3F, 95);
           return;
         } else {
           /* Race / Tour / Time Attack Complete! */
@@ -637,28 +659,36 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
 
   /* 6. Visual 3D Car Orientation (Yaw, Roll, Pitch) & 6-Gear RPM Transmission */
   {
-    target_yaw = clamp_i((pl->drift_dir != 0 ? (pl->steer >> 6) : (pl->steer >> 5)) + (pl->drift_dir * 46), -72, 72);
+    target_yaw = clamp_i((pl->drift_dir != 0 ? (pl->steer >> 6) : (pl->steer >> 5)) + (pl->drift_dir * 40), -68, 68);
     if (pl->spin_timer > 0) target_yaw += ((pl->spin_timer & 2) ? 36 : -36);
-    pl->yaw += (target_yaw - pl->yaw) >> 2;
+    {
+      int dy = target_yaw - pl->yaw;
+      if (abs_i(dy) <= 2) pl->yaw = target_yaw;
+      else pl->yaw += dy / 3;
+    }
 
-    target_roll = clamp_i(-(pl->steer >> 7) - (pl->drift_dir * 6), -9, 9);
-    pl->roll += (target_roll - pl->roll) >> 2;
+    target_roll = clamp_i(-(pl->steer >> 7) - (pl->drift_dir * 5), -9, 9);
+    {
+      int dr = target_roll - pl->roll;
+      if (abs_i(dr) <= 1) pl->roll = target_roll;
+      else pl->roll += dr / 3;
+    }
 
     {
       int h0 = g_segs[seg_idx].world_y;
       int h1 = g_segs[(seg_idx + 2) % g_seg_count].world_y;
       int target_pitch = clamp_i((h1 - h0) >> 3, -36, 36) + (pl->braking ? 14 : (pl->boost_timer > 0 ? -12 : 0));
-      pl->pitch += (target_pitch - pl->pitch) >> 2;
+      pl->pitch += (target_pitch - pl->pitch) / 3;
     }
 
-    /* 6-Gear Transmission */
+    /* 6-Gear Transmission tuned for 0..305 km/h */
     {
-      int g = 1 + (pl->speed / 5600);
+      int g = 1 + (pl->speed / 4800);
       int g_min, g_span;
       if (g > 6) g = 6;
       pl->gear = g;
-      g_min = (g - 1) * 5600;
-      g_span = 6200;
+      g_min = (g - 1) * 4800;
+      g_span = 5400;
       pl->rpm = 2600 + ((pl->speed - g_min) * 6800) / g_span;
       if (pl->boost_timer > 0) pl->rpm += 800;
       pl->rpm = clamp_i(pl->rpm, 2000, 9800);
@@ -685,7 +715,7 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
       }
       if (rv->speed < target_spd) rv->speed += 140;
       else if (rv->speed > target_spd) rv->speed -= 90;
-      rv->z += rv->speed / 85;
+      rv->z += rv->speed / 128;
 
       /* Smooth lane-changing & Y-Fork branch splitting! */
       {
@@ -712,12 +742,12 @@ void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int i
 
       /* Slipstream draft check */
       dx = abs_i(rv->x - pl->x);
-      if (dz > 300 && dz < 2200 && dx < 540 && pl->speed > 14000) {
+      if (dz > 300 && dz < 2200 && dx < 540 && pl->speed > 11500) {
         drafting_now = 1;
       }
 
       /* Near-Miss detection when blasting past a rival cleanly! */
-      if (abs_i(dz) < 260 && dx >= 580 && dx < 1050 && pl->speed > 18000 && rv->near_miss_cd == 0) {
+      if (abs_i(dz) < 260 && dx >= 580 && dx < 1050 && pl->speed > 15000 && rv->near_miss_cd == 0) {
         rv->near_miss_cd = 120;
         g_near_misses++;
         g_score += 250;

@@ -55,6 +55,10 @@ int g_near_misses = 0;
 int g_max_drift_score = 0;
 int g_fork_left_biome = BIOME_NEON;
 int g_fork_right_biome = BIOME_CANYON;
+int g_next_biome = BIOME_NEON;
+int g_stage_saved_time = 60 * 60;
+int g_stage_saved_ticks = 0;
+int g_stage_saved_nitro = 500;
 
 
 /* External audio host helpers (audio.c) */
@@ -245,6 +249,33 @@ int main(void) {
   CHECK(g_scene.player.boost_timer > 0, "releasing charged drift fires boost ignition");
   printf("  Physics OK: max_spd=%d, max_gear=%d, drift_tier=%d, boost_timer=%d\n",
          max_spd, max_gear, max_drift_tier, g_scene.player.boost_timer);
+
+  /* Verify pure player control: releasing gas during boost coasts down (no auto-driving!) */
+  {
+    int spd_before = g_scene.player.speed;
+    for (t = 0; t < 15; ++t) race_tick(0, 0, 0, 0, 0);
+    CHECK(g_scene.player.speed < spd_before, "releasing gas coasts down even with active boost");
+    /* Braking cancels boost immediately */
+    g_scene.player.boost_timer = 50;
+    race_tick(0, 1, 0, 0, 0);
+    CHECK(g_scene.player.boost_timer == 0, "braking cancels boost immediately");
+  }
+
+  /* Verify Grand Tour Stage 1 completion enters STATE_STAGE_DONE break cleanly */
+  {
+    race_init_stage(BIOME_EMERALD, MODE_TOUR, CAR_CLASS_GTR, 1);
+    g_countdown = 0;
+    g_state = STATE_RACE;
+    g_scene.player.z = g_seg_count * SEG_LEN - 50;
+    g_scene.player.speed = 24000;
+    g_scene.player.fork_choice = 1; /* Pick Right fork -> Red Rock Canyon */
+    race_tick(1, 0, 0, 0, 0);
+    CHECK(g_state == STATE_STAGE_DONE, "Grand Tour Stage 1 enters STATE_STAGE_DONE intermission");
+    CHECK(g_next_biome == BIOME_CANYON, "Stage Clear remembers chosen Y-fork biome");
+    race_start_next_stage();
+    CHECK(g_state == STATE_COUNTDOWN && g_biome == BIOME_CANYON && g_stage_num == 2,
+          "race_start_next_stage transitions cleanly to Stage 2 countdown");
+  }
 
   /* Autopilot run + 3-band vs 1-band pixel parity test across all 6 biomes */
   for (b = 0; b < NUM_BIOMES; ++b) {

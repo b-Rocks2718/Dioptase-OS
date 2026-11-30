@@ -407,6 +407,10 @@ extern int g_near_misses;
 extern int g_max_drift_score;
 extern int g_fork_left_biome;
 extern int g_fork_right_biome;
+extern int g_next_biome;
+extern int g_stage_saved_time;
+extern int g_stage_saved_ticks;
+extern int g_stage_saved_nitro;
 extern struct Popup g_popup;
 extern struct GhostFrame g_rec_ghost[MAX_GHOST_FRAMES];
 extern int g_rec_ghost_len;
@@ -429,6 +433,7 @@ int track_interp_y(int z);
 
 /* ---- Physics & AI module (physics.c) ---- */
 void race_init_stage(int biome, int mode, int car_class, int reset_score);
+void race_start_next_stage(void);
 void race_tick(int inp_accel, int inp_brake, int inp_steer, int inp_drift, int inp_nitro);
 void autopilot_compute(int* out_accel, int* out_brake, int* out_steer, int* out_drift, int* out_nitro);
 void spawn_particle(int kind, int x, int y, int z, int vx, int vy, int vz, int col, int life);

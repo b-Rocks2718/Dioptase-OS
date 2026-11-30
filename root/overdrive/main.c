@@ -49,6 +49,10 @@ int g_near_misses = 0;
 int g_max_drift_score = 0;
 int g_fork_left_biome = BIOME_NEON;
 int g_fork_right_biome = BIOME_CANYON;
+int g_next_biome = BIOME_NEON;
+int g_stage_saved_time = 60 * 60;
+int g_stage_saved_ticks = 0;
+int g_stage_saved_nitro = 500;
 struct Popup g_popup;
 
 static bool g_running = true;
@@ -68,7 +72,13 @@ static int str_eq(const char* a, const char* b) {
   return *a == 0 && *b == 0;
 }
 
+static void clear_held_keys(void) {
+  int i;
+  for (i = 0; i < 256; ++i) g_key_down[i] = false;
+}
+
 static void start_title_attract(void) {
+  clear_held_keys();
   g_state = STATE_TITLE;
   g_autopilot = 1;
   g_menu_sel = 0;
@@ -77,6 +87,7 @@ static void start_title_attract(void) {
 
 static void launch_selected_race(void) {
   int start_biome = (g_mode == MODE_TOUR) ? BIOME_EMERALD : g_track_sel;
+  clear_held_keys();
   g_autopilot = (g_mode == MODE_DEMO) ? 1 : 0;
   race_init_stage(start_biome, g_mode, g_garage_car, 1);
   if (g_mode == MODE_DEMO) {
@@ -162,11 +173,21 @@ static void handle_key_press(int code) {
     }
   } else if (g_state == STATE_PAUSE) {
     if (code == 'p' || code == 'P' || code == KEY_ENTER || code == ' ') {
+      clear_held_keys();
       g_state = (g_countdown > 0) ? STATE_COUNTDOWN : STATE_RACE;
       audio_play_sfx(SFX_MENU_OK);
     } else if (code == 'v' || code == 'V') {
       g_cam_mode = (g_cam_mode + 1) % 3;
     } else if (code == 0x1B || code == 'q' || code == 'Q') {
+      start_title_attract();
+    }
+  } else if (g_state == STATE_STAGE_DONE) {
+    if (code == KEY_ENTER || code == ' ') {
+      clear_held_keys();
+      audio_play_sfx(SFX_MENU_OK);
+      race_start_next_stage();
+    } else if (code == 'q' || code == 'Q') {
+      audio_play_sfx(SFX_MENU_MOVE);
       start_title_attract();
     }
   } else if (g_state == STATE_RESULTS) {
@@ -236,7 +257,7 @@ static void poll_input(void) {
       g_mouse_buttons = MOUSE_BUTTONS(mev);
     }
     if ((g_mouse_buttons & MOUSE_BUTTON_LEFT) && !(g_prev_mouse_buttons & MOUSE_BUTTON_LEFT)) {
-      if (g_state == STATE_TITLE || g_state == STATE_GARAGE || g_state == STATE_RESULTS || g_state == STATE_HELP) {
+      if (g_state == STATE_TITLE || g_state == STATE_GARAGE || g_state == STATE_STAGE_DONE || g_state == STATE_RESULTS || g_state == STATE_HELP) {
         handle_key_press(KEY_ENTER);
       }
     }
@@ -466,15 +487,16 @@ int main(int argc, char** argv) {
         if (g_autopilot || g_mode == MODE_DEMO) {
           autopilot_compute(&a, &br, &st, &dr, &ni);
         } else {
-          a = (g_key_down['w'] || g_key_down['W'] || g_key_down[KEY_UP] || (g_mouse_buttons & MOUSE_BUTTON_LEFT)) ? 1 : 0;
+          /* Pure deterministic keyboard driving controls (no stray mouse auto-steer or auto-gas!) */
+          a = (g_key_down['w'] || g_key_down['W'] || g_key_down[KEY_UP]) ? 1 : 0;
           br = (g_key_down['s'] || g_key_down['S'] || g_key_down[KEY_DOWN]) ? 1 : 0;
-          if (g_key_down['a'] || g_key_down['A'] || g_key_down[KEY_LEFT] || g_mouse_dx < -3) st -= 1;
-          if (g_key_down['d'] || g_key_down['D'] || g_key_down[KEY_RIGHT] || g_mouse_dx > 3) st += 1;
-          dr = (g_key_down[' '] || g_key_down[KEY_LEFT_SHIFT] || g_key_down[KEY_RIGHT_SHIFT] || (g_mouse_buttons & MOUSE_BUTTON_RIGHT)) ? 1 : 0;
-          ni = (g_key_down['e'] || g_key_down['E'] || g_key_down['x'] || g_key_down['X'] || (g_mouse_buttons & MOUSE_BUTTON_MIDDLE)) ? 1 : 0;
+          if (g_key_down['a'] || g_key_down['A'] || g_key_down[KEY_LEFT]) st -= 1;
+          if (g_key_down['d'] || g_key_down['D'] || g_key_down[KEY_RIGHT]) st += 1;
+          dr = (g_key_down[' '] || g_key_down[KEY_LEFT_SHIFT] || g_key_down[KEY_RIGHT_SHIFT]) ? 1 : 0;
+          ni = (g_key_down['e'] || g_key_down['E'] || g_key_down['x'] || g_key_down['X']) ? 1 : 0;
         }
         race_tick(a, br, st, dr, ni);
-      } else if (g_state == STATE_RESULTS) {
+      } else if (g_state == STATE_RESULTS || g_state == STATE_STAGE_DONE) {
         g_scene.frame++;
       }
     }

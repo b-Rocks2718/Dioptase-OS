@@ -363,7 +363,6 @@ static void draw_overdrive_logo(int y) {
 /* ---- Screen 1: Title Screen (retained static tile layer over live 3D attract race!) ---- */
 static int g_title_last_sel = -1;
 static int g_title_last_biome = -1;
-static int g_title_last_blink = -1;
 static int g_title_last_fps = -1;
 
 static void draw_title_hud(int full_redraw) {
@@ -376,7 +375,6 @@ static void draw_title_hud(int full_redraw) {
     "EXIT TO SHELL"
   };
   static const char* car_short[3] = { "GT-R", "F1", "RS" };
-  int blink = ((g_race_ticks >> 4) & 1);
   int i;
 
   if (full_redraw) {
@@ -408,7 +406,6 @@ static void draw_title_hud(int full_redraw) {
     hud_hide_all_sprites();
     g_title_last_sel = -1;
     g_title_last_biome = -1;
-    g_title_last_blink = -1;
     g_title_last_fps = -1;
   }
 
@@ -433,16 +430,6 @@ static void draw_title_hud(int full_redraw) {
     g_title_last_biome = g_biome;
     t_str(60, 20, "                 ", C_EMERALD);
     t_str(60, 20, g_biomes[g_biome].name, C_EMERALD);
-  }
-
-  if (blink != g_title_last_blink) {
-    g_title_last_blink = blink;
-    if (blink) {
-      t_str_center(27, "  PRESS [ENTER] TO START  ", C_GOLD);
-    } else {
-      int x;
-      for (x = 24; x < 56; ++x) t_put_tr(x, 27, 0, 0);
-    }
   }
 
   if (g_fps != g_title_last_fps) {
@@ -473,9 +460,9 @@ static void draw_garage_hud(void) {
   t_str(35, 44, sp->tagline, C_SILVER);
 
   t_str(13, 46, "TOP SPEED", C_CYAN);
-  t_bar(24, 46, 12, sp->max_speed - 28000, 7000, C_ORANGE);
+  t_bar(24, 46, 12, sp->max_speed - 24500, 6500, C_ORANGE);
   t_str(40, 46, "ACCEL", C_CYAN);
-  t_bar(48, 46, 12, sp->accel - 150, 60, C_EMERALD);
+  t_bar(48, 46, 12, sp->accel - 125, 45, C_EMERALD);
 
   t_str(13, 48, "CORNERING", C_CYAN);
   t_bar(24, 48, 12, sp->grip - 90, 35, C_CYAN);
@@ -719,27 +706,66 @@ static void draw_results_hud(void) {
   hud_hide_all_sprites();
 }
 
+static void draw_stage_clear_hud(void) {
+  int next_b = clamp_i(g_next_biome, 0, NUM_BIOMES - 1);
+  int sec = g_stage_saved_time / 60;
+  int tenth = ((g_stage_saved_time % 60) * 10) / 60;
+
+  t_box(12, 12, 56, 30, C_GOLD, 0);
+  t_put(15, 14, T_TROPHY, C_GOLD);
+  t_put(64, 14, T_TROPHY, C_GOLD);
+  t_str(29, 14, "STAGE ", C_GOLD);
+  t_int(35, 14, g_stage_num, 1, C_WHITE);
+  t_str(36, 14, " CLEAR!!", C_GOLD);
+
+  t_str(16, 18, "COMPLETED:", C_CYAN);
+  t_str(28, 18, g_biomes[g_biome].name, C_EMERALD);
+
+  t_str(16, 20, "POSITION:", C_CYAN);
+  t_str(28, 20, g_rank_str[clamp_i(g_position - 1, 0, 7)], C_WHITE);
+  t_str(36, 20, "STAGE BONUS: +2500", C_GOLD);
+
+  t_str(16, 22, "TOTAL SCORE:", C_CYAN);
+  t_int(29, 22, g_score, 7, C_GOLD);
+
+  t_str(16, 24, "TIME EXTEND:", C_CYAN);
+  t_str(29, 24, "+32.0s  (CLOCK: ", C_EMERALD);
+  t_int(45, 24, sec, 2, C_GOLD);
+  t_put(47, 24, '.', C_GOLD);
+  t_int(48, 24, tenth, 1, C_GOLD);
+  t_str(49, 24, "s)", C_EMERALD);
+
+  t_str_center(28, "--- NEXT GRAND TOUR STAGE ---", C_CYAN);
+  t_str_center(30, g_biomes[next_b].name, C_GOLD);
+  t_str_center(32, g_biomes[next_b].subtitle, C_SILVER);
+
+  t_str_center(37, "[ENTER] START NEXT STAGE    [Q] TITLE", C_GOLD);
+  t_str(2, 59, "TAKE A BREATHER!  PRESS [ENTER] WHEN READY FOR THE NEXT STAGE", C_CYAN);
+  hud_hide_all_sprites();
+}
+
 static void draw_help_hud(void) {
-  t_box(10, 8, 60, 42, C_CYAN, 0);
-  t_str_center(10, "OVERDRIVE  *  DRIVING & DRIFT MANUAL", C_GOLD);
-  t_str(14, 13, "DRIVING CONTROLS:", C_EMERALD);
-  t_str(16, 15, "W / UP          ACCELERATE (REV DURING COUNTDOWN FOR LAUNCH!)", C_WHITE);
-  t_str(16, 17, "S / DOWN        BRAKE", C_WHITE);
-  t_str(16, 19, "A / D / ARROWS  STEER  (COUNTERSTEER DURING DRIFTS!)", C_WHITE);
-  t_str(16, 21, "SPACE / SHIFT   POWER DRIFT (HOLD IN TURNS, RELEASE TO BOOST!)", C_GOLD);
-  t_str(16, 23, "E / X           FIRE MANUAL NITRO OVERDRIVE", C_MAGENTA);
-  t_str(16, 25, "V / R / N / M   CAMERA  /  FM RADIO  /  MIRROR  /  MUTE", C_CYAN);
+  /* Box spans cols 6..73 (68 wide); inner text cols 8..71 (64 chars max!) */
+  t_box(6, 7, 68, 44, C_CYAN, 0);
+  t_str_center(9, "OVERDRIVE  *  DRIVING & DRIFT MANUAL", C_GOLD);
+  t_str(9, 12, "DRIVING CONTROLS:", C_EMERALD);
+  t_str(10, 14, "W / UP         ACCELERATE (REV ON GRID FOR LAUNCH BONUS)", C_WHITE);
+  t_str(10, 16, "S / DOWN       BRAKE & CANCEL BOOST", C_WHITE);
+  t_str(10, 18, "A / D / ARROWS STEER (DIRECT CONTROL DURING DRIFTS)", C_WHITE);
+  t_str(10, 20, "SPACE / SHIFT  POWER DRIFT (HOLD IN TURNS, RELEASE=BOOST)", C_GOLD);
+  t_str(10, 22, "E / X          FIRE MANUAL NITRO OVERDRIVE", C_MAGENTA);
+  t_str(10, 24, "V / R / N / M  CAMERA / FM RADIO / MIRROR / MUTE", C_CYAN);
 
-  t_str(14, 28, "PRO ARCADE TECHNIQUES:", C_EMERALD);
-  t_str(16, 30, "* 3-TIER DRIFT: HOLD SPACE IN CURVES -> SPARKS TURN", C_SILVER);
-  t_str(18, 31, "CYAN -> GOLD -> MAGENTA, THEN RELEASE FOR HYPER-SURGE!", C_GOLD);
-  t_str(16, 33, "* SLIPSTREAM: TUCK BEHIND RIVALS TO BUILD SPEED & NITRO.", C_SILVER);
-  t_str(16, 35, "* NEAR MISS: PASS RIVALS CLOSE AT HIGH SPEED FOR +250.", C_SILVER);
-  t_str(16, 37, "* Y-FORKS: STEER LEFT OR RIGHT AT GRAND TOUR SPLITS TO", C_SILVER);
-  t_str(18, 38, "CHOOSE YOUR NEXT 3D BIOME WITH ZERO LOADING!", C_CYAN);
-  t_str(16, 40, "* 3D GHOST: TIME ATTACK RECORDS & PLAYS YOUR HOLOGRAM!", C_SILVER);
+  t_str(9, 27, "PRO ARCADE TECHNIQUES:", C_EMERALD);
+  t_str(10, 29, "* 3-TIER DRIFT: HOLD SPACE IN TURNS -> SPARKS CHARGE", C_SILVER);
+  t_str(12, 31, "CYAN -> GOLD -> MAGENTA, RELEASE FOR TURBO SURGE!", C_GOLD);
+  t_str(10, 33, "* SLIPSTREAM: DRAFT BEHIND RIVALS FOR SPEED & NITRO.", C_SILVER);
+  t_str(10, 35, "* NEAR MISS: PASS RIVALS CLOSE AT SPEED FOR +250.", C_SILVER);
+  t_str(10, 37, "* Y-FORKS: PICK LEFT OR RIGHT AT GRAND TOUR SPLITS", C_SILVER);
+  t_str(12, 39, "TO CHOOSE YOUR NEXT 3D BIOME AT STAGE CLEAR!", C_CYAN);
+  t_str(10, 41, "* 3D GHOST: TIME ATTACK SAVES YOUR HOLOGRAM RUN!", C_SILVER);
 
-  t_str_center(46, "PRESS [ENTER] OR [Q] TO RETURN", C_GOLD);
+  t_str_center(47, "PRESS [ENTER] OR [Q] TO RETURN", C_GOLD);
   t_str(2, 59, "OVERDRIVE  *  CREATED BY GEMINI-4-NEON  *  DIOPTASE ISA-ARITH", C_CYAN);
   hud_hide_all_sprites();
 }
@@ -772,6 +798,7 @@ void hud_draw_frame(void) {
   if (g_state == STATE_GARAGE) draw_garage_hud();
   else if (g_state == STATE_RACE || g_state == STATE_COUNTDOWN) draw_race_hud();
   else if (g_state == STATE_PAUSE) draw_pause_hud();
+  else if (g_state == STATE_STAGE_DONE) draw_stage_clear_hud();
   else if (g_state == STATE_RESULTS) draw_results_hud();
   else if (g_state == STATE_HELP) draw_help_hud();
   hud_flush();
