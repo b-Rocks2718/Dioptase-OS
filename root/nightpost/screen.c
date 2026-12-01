@@ -1249,18 +1249,18 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
         "JADE IS HELD    TAB SELECT IT    P SET ITS ROUTE    H HELP";
   }
   if (desk->cab) keys = "C MAP   TAB TRAIN   P ORDER   SPACE HOLD   U RECALL   H HELP";
-  if (desk->rehearsal) keys = "REHEARSAL   TAB TRAIN   C CAB   X SPEED   SPACE HOLD   ESC DESK";
+  if (desk->rehearsal) keys = "REHEARSAL   TAB TRAIN   C CAB   X SPEED   SPACE HOLD";
   if (rail->status == RAIL_CLEAR) {
     clock = "ENTER  /  NEXT";
     message = "SHIFT STAMPED   /   ALL MAIL DELIVERED";
-    keys = "ENTER NEXT DISTRICT   H HELP   ESC BACK";
+    keys = "ENTER NEXT DISTRICT   H HELP";
     ink = TEXT_MINT;
     if (desk->run_leg >= 0) {
       if (rail->on_time == shift->job_count) message = "LEG STAMPED   /   EVERY WAYBILL ON TIME";
       else message = "LEG STAMPED   /   CHECK PUNCTUALITY ON THE RIGHT";
       if (desk->run_leg + 1 == RUN_LEGS) {
         clock = "ENTER  /  FILE";
-        keys = "ENTER VIEW THE WAYBILL   ESC BACK";
+        keys = "ENTER VIEW THE WAYBILL";
       }
     } else if (desk->save_failed) {
       message = "SHIFT STAMPED   /   LOG UNSAVED";
@@ -1270,14 +1270,14 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
     }
   } else if (rail->status == RAIL_FAULT) {
     clock = "ENTER  /  RETRY";
-    keys = "U RECALL FIVE SECONDS    ENTER RETRY    ESC BACK    H HELP";
+    keys = "U RECALL FIVE SECONDS    ENTER RETRY    H HELP";
     if (rail->incident.kind == RAIL_INCIDENT_DEPOT) {
-      keys = desk->recovery_tick >= 0 ? "U RECALL TO LAST POINT    ENTER RETRY    ESC BACK" :
-          "LAST POINT OFF TAPE    ENTER RETRY    ESC BACK";
+      keys = desk->recovery_tick >= 0 ? "U RECALL TO LAST POINT    ENTER RETRY" :
+          "LAST POINT OFF TAPE    ENTER RETRY";
     }
   } else if (planning) {
-    clock = "ESC  /  BACK";
-    keys = "ARROWS CHOOSE     ENTER FILE     BACKSPACE WITHDRAW     ESC BACK";
+    clock = "Z  /  BACK";
+    keys = "ARROWS CHOOSE     ENTER FILE     BACKSPACE WITHDRAW";
     if (!desk->cards.count) {
       message = "NO ROUTE LEFT TO THIS YARD. RECALL BEFORE THE LAST TURN.";
       ink = TEXT_AMBER;
@@ -1303,7 +1303,8 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
   } else {
     field(12, 196, 73, message, ink);
   }
-  field(12, 224, 73, keys, TEXT_MUTED);
+  field(12, 224, 66, keys, TEXT_MUTED);
+  field(280, 224, 6, !planning && desk->cab ? "Z MAP" : "Z BACK", TEXT_MUTED);
   tape_art(desk, incident);
 }
 
@@ -1391,7 +1392,7 @@ static void tutorial_labels(const struct Desk *desk) {
   field(12, 208, 73, detail, TEXT_PAPER);
   field(12, 224, 50, keys, TEXT_MUTED);
   field(TUTORIAL_RESTART_X, 224, 11, "R RESTART", TEXT_MUTED);
-  field(TUTORIAL_TITLE_X, 224, 10, "ESC TITLE", TEXT_MUTED);
+  field(TUTORIAL_TITLE_X, 224, 10, "Z TITLE", TEXT_MUTED);
 }
 
 /* Bracket only the physical control that the lesson is asking for. */
@@ -1463,7 +1464,7 @@ static void run_desk_labels(const struct Desk *desk) {
   field(196, RUN_WATCH_Y + 7, 24, "D  WATCH REHEARSAL", TEXT_PAPER);
   if (desk->suspended) field(196, RUN_RESUME_Y + 7, 24, "C  RESUME RUN", TEXT_MINT);
   field(25, 209, 66, desk->run_error ? "No timetable for this code. Press N to choose a new one." :
-        "H FIELD MANUAL   ESC TITLE   Q QUIT", desk->run_error ? TEXT_RED : TEXT_MUTED);
+        "H FIELD MANUAL   Z TITLE   Q QUIT", desk->run_error ? TEXT_RED : TEXT_MUTED);
 }
 
 /* Print the mailed totals and one cancellation mark per finished leg. */
@@ -1494,7 +1495,7 @@ static void report_labels(const struct Desk *desk) {
   else if (desk->record_status < 0) filing = "SD1 could not save this receipt. Press S to retry.";
   field(32, 166, 64, filing, desk->record_status < 0 ? TEXT_RED : TEXT_MINT);
   field(32, 179, 64, "100 ON TIME   25 LATE   MINUS 25 PER RECOVERY", TEXT_MUTED);
-  field(32, 201, 64, "ENTER BACK TO DESK     Q QUIT", TEXT_PAPER);
+  field(32, 201, 64, "Z OR ENTER BACK TO DESK     Q QUIT", TEXT_PAPER);
 }
 
 /* Show all mail and its current disposition so a player can plan beyond four rows. */
@@ -1543,7 +1544,7 @@ static void manifest_labels(const struct Desk *desk) {
     }
   }
   field(28, 181, 66, "+ EXPRESS   /   SLACK IS BEST IF GREEN, ACTUAL AFTER STAMP", TEXT_MUTED);
-  field(28, 204, 66, "ARROWS SELECT    ENTER FOLLOW    P ORDER    C CAB    ESC BACK", TEXT_PAPER);
+  field(28, 204, 66, "ARROWS SELECT    ENTER FOLLOW    P ORDER    C CAB    Z BACK", TEXT_PAPER);
 }
 
 /* Teach the points first, then the forecast and methods of recalling the tape. */
@@ -1564,7 +1565,7 @@ static void manual_labels(void) {
   field(28, 154, 64, "B shows the waybills. C opens the selected train's cab.", TEXT_MUTED);
   field(28, 165, 64, "Night Run   /   + marks express. Deliver by the due time.", TEXT_AMBER);
   field(28, 185, 64, "SPACE Run or hold    . Step    X Speed    R Retry    M Sound", TEXT_PAPER);
-  field(28, 197, 64, "ENTER / H / ESC / CLICK  Back to desk", TEXT_MINT);
+  field(28, 197, 64, "Z / ENTER / H / CLICK  Back to desk", TEXT_MINT);
 }
 
 /* Draw a high-contrast relative pointer without changing hardware sprites. */

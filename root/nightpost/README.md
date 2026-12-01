@@ -18,7 +18,7 @@ Type `nightpost` at the guest shell. Press `T` or click **First Dispatch** for
 a short, playable lesson. A title with no saved progress highlights it. Two
 trains need the same bridge, and both have mail due. Set one switch, wait for
 a gap, and send the second train through. The clock holds at the next
-decision. `Esc` returns to the title. Practice runs outside the score ledger.
+decision. `Z` returns to the title. Practice runs outside the score ledger.
 
 Choose an authored shift from the route ledger or press `N` for **Night Run**.
 Low Meadow introduces manual routing on a full timetable. Let
@@ -54,7 +54,7 @@ recall or restart after the clock has moved costs 25. A flawless run earns
 a gold seal. The five best completed codes are saved to `/nightpost/run.log`
 on the guest SD1 filesystem. Click a saved receipt to load its code.
 
-`Esc` from a Night Run route leaves it on hold at the dispatch desk. `C`
+`Z` from a Night Run map leaves it on hold at the dispatch desk. `C`
 resumes it during the same game session. Starting another route replaces the
 suspended shift. Authored shift stamps live separately in
 `/nightpost/dispatch.log`.
@@ -68,7 +68,7 @@ suspended shift. Authored shift stamps live separately in
 | Signal letter or click its lamp | Change the signal. Red holds the train on its approach block. |
 | `B` or click Waybills | Hold the railway and see every departure, deadline, status, and seconds to spare. Select with arrows or click a row. |
 | Tab or click a locomotive number | Switch the selected waybill |
-| `P` or click Route Card | Hold the railway and inspect routes for the selected train. Arrows choose, Enter files, Backspace withdraws, and Esc closes. |
+| `P` or click Route Card | Hold the railway and inspect routes for the selected train. Arrows choose, Enter files, Backspace withdraws, and `Z` closes. |
 | `C` | Look out from the selected engine or return to the map. The cab shows the next signal, point, or depot. |
 | `V` | Toggle the traffic forecast, release test, and selected train's dashed path |
 | `U` | Recall five seconds, or return to the last usable point after a wrong-yard fault |
@@ -77,7 +77,7 @@ suspended shift. Authored shift stamps live separately in
 | `X` | Switch between normal and double speed |
 | `R` | Restart an unfinished leg or replay an authored shift |
 | `H` | Open the field manual |
-| Esc | Back to the map or dispatch desk |
+| `Z` | Back one screen |
 | `M` | Toggle audio |
 | `Q` | Return to the shell |
 

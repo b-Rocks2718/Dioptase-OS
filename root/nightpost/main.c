@@ -11,7 +11,7 @@
 #include "../crt/unistd.h"
 #include "../crt/vga.h"
 
-#define KEY_ESCAPE 27
+#define KEY_BACK 'z'
 #define KEY_TAB 9
 #define RAW_RELEASE_FLAG 0x100
 #define VGA_PROBE_JIFFIES 3000
@@ -503,7 +503,7 @@ static void card_key(int key) {
   else if (key == KEY_RIGHT || key == KEY_DOWN) cycle_card(1);
   else if (key == KEY_ENTER) file_route_card(0);
   else if (key == KEY_BACKSPACE) file_route_card(1);
-  else if (key == KEY_ESCAPE || key == 'p') close_route_card();
+  else if (key == KEY_BACK || key == 'p') close_route_card();
 }
 
 /* Scroll the manifest even after the selected waybill has been stamped. */
@@ -517,12 +517,12 @@ static void manifest_key(int key) {
     close_manifest(1, 0);
     open_route_card();
   } else if (key == 'c') close_manifest(1, 1);
-  else if (key == KEY_ESCAPE || key == 'b') close_manifest(0, 0);
+  else if (key == KEY_BACK || key == 'b') close_manifest(0, 0);
 }
 
 /* Enter a four-digit code or select one of the scored runs. */
 static void run_desk_key(int key) {
-  if (key == KEY_ESCAPE) open_ledger();
+  if (key == KEY_BACK) open_ledger();
   else if (key == KEY_ENTER || key == ' ') open_run(0);
   else if (key == 'd') open_run(1);
   else if (key == 'c') resume_run();
@@ -544,8 +544,8 @@ static void run_desk_key(int key) {
 
 /* Route controls also work while the player is looking out the cab window. */
 static void route_key(int key) {
-  if (key == KEY_ESCAPE && desk.cab) toggle_cab();
-  else if (key == KEY_ESCAPE) leave_route();
+  if (key == KEY_BACK && desk.cab) toggle_cab();
+  else if (key == KEY_BACK) leave_route();
   else if (key == 'r') replay_shift();
   else if (key == 'u') recall_shortcut();
   else if (key == 'c') toggle_cab();
@@ -576,7 +576,7 @@ static void route_key(int key) {
 
 /* Practice exposes each lever only when the player has a reason to use it. */
 static void tutorial_key(int key) {
-  if (key == KEY_ESCAPE) open_ledger();
+  if (key == KEY_BACK) open_ledger();
   else if (key == 'r') open_tutorial();
   else if (key == '1' + TUTORIAL_EXIT_SWITCH) toggle_lever(TUTORIAL_EXIT_SWITCH, -1);
   else if (key == relay_key(TUTORIAL_JADE_SIGNAL)) toggle_lever(-1, TUTORIAL_JADE_SIGNAL);
@@ -597,7 +597,7 @@ static void handle_key(int key) {
     return;
   }
   if (key == 'h' || (desk.scene == DESK_MANUAL &&
-                    (key == KEY_ENTER || key == KEY_ESCAPE))) {
+                    (key == KEY_ENTER || key == KEY_BACK))) {
     toggle_manual();
     return;
   }
@@ -613,7 +613,7 @@ static void handle_key(int key) {
   } else if (desk.scene == DESK_RUN) {
     run_desk_key(key);
   } else if (desk.scene == DESK_REPORT) {
-    if (key == KEY_ENTER || key == KEY_ESCAPE || key == ' ') open_run_desk();
+    if (key == KEY_ENTER || key == KEY_BACK || key == ' ') open_run_desk();
     else if (key == 's' && desk.record_status < 0) post_record();
   } else if (desk.scene == DESK_ROUTE) {
     route_key(key);
