@@ -471,12 +471,21 @@ bool vmem_fork(struct TCB* src, struct TCB* dst){
   return true;
 }
 
-// free all physical pages mapped by the given address space, 
-// and free the page directory and page tables
-void vmem_destroy_address_space(struct TCB* tcb) {
-  unsigned* pd = (unsigned*)tcb->pid;
+// See vmem.h.
+void vmem_destroy_page_directory(unsigned* pd, struct VME* vme_list) {
+  // A running thread's PID register always names the directory it executes
+  // in: context_switch() reloads it on whichever core the thread resumes, so
+  // the comparison holds even if this thread is preempted and moved between
+  // the read and the test. Freeing that directory would leave the thread, and
+  // the TLB refill path, walking freed frames.
+  if (pd == NULL || pd == get_pid()){
+    int args[1] = {(int)pd};
+    say("| vmem: refusing to destroy page directory 0x%X: it is NULL or is the one this thread runs in\n",
+      args);
+    panic("vmem_destroy_page_directory: the directory must be valid and not installed in the caller's PID register.\n");
+  }
 
-  for (struct VME* vme = tcb->vme_list; vme != NULL; vme = vme->next) {
+  for (struct VME* vme = vme_list; vme != NULL; vme = vme->next) {
     unmap_vme(pd, vme);
   }
 
@@ -490,6 +499,11 @@ void vmem_destroy_address_space(struct TCB* tcb) {
 
   // free the page directory itself
   physmem_free(pd);
+}
+
+// See vmem.h.
+void vmem_destroy_address_space(struct TCB* tcb) {
+  vmem_destroy_page_directory((unsigned*)tcb->pid, tcb->vme_list);
 }
 
 // First-fit search of tcb's sorted, non-overlapping VME list for a free gap

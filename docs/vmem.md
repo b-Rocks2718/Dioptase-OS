@@ -388,8 +388,17 @@ copy-on-write cloning is not implemented.
 
 ### Address-Space Teardown
 
-Thread teardown calls `vmem_destroy_address_space()` and then frees the VME
-list metadata.
+Thread teardown calls `vmem_destroy_address_space()` on the stopped TCB and
+then frees the VME list metadata.
+
+`execv()` retires an address space while its thread keeps running: the old
+image's on success, the half-built one's on failure. It passes the page
+directory and VME list it set aside straight to
+`vmem_destroy_page_directory()`. The running TCB's `pid` field cannot be lent
+to an inactive directory for this, because every context switch stores the
+hardware `PID` register into it: after one preemption the field names the
+active directory again. Teardown refuses (panics) to free the directory in
+the caller's `PID` register.
 
 Address-space teardown:
 

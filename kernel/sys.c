@@ -1456,19 +1456,19 @@ static void install_address_space(struct TCB* tcb, unsigned pid,
   interrupts_restore(was);
 }
 
-// Destroy an address space that is not installed in hardware. The TCB only
-// carries (pid, vme_list) into vmem_destroy_address_space(); its active pair
-// is restored before returning.
-static void destroy_inactive_address_space(struct TCB* tcb, unsigned pid,
-    struct VME* vme_list){
-  unsigned active_pid = tcb->pid;
-  struct VME* active_list = tcb->vme_list;
-  tcb->pid = pid;
-  tcb->vme_list = vme_list;
-  vmem_destroy_address_space(tcb);
-  free_vme_list(tcb->vme_list);
-  tcb->pid = active_pid;
-  tcb->vme_list = active_list;
+// Destroy an address space that exec set aside and that is not installed in
+// hardware: its frames, page tables, directory, and VME list.
+//
+// The (pid, vme_list) pair goes straight to teardown and never through the
+// TCB. Interrupts are enabled here, and context_switch() stores the hardware
+// PID register into tcb->pid; lending tcb->pid to the retired directory would
+// be undone by a preemption before teardown read it, and teardown would then
+// free the directory this thread is running in while the retired one leaked.
+// The current TCB's own pair also stays what the TLB miss handler expects for
+// the whole call.
+static void destroy_inactive_address_space(unsigned pid, struct VME* vme_list){
+  vmem_destroy_page_directory((unsigned*)pid, vme_list);
+  free_vme_list(vme_list);
 }
 
 // Map prog, validate it as an ELF image, and copy it into a private heap
@@ -1544,7 +1544,7 @@ int handle_exec(char* path, int argc, char** argv){
       &entry, &initial_sp, &user_argv) != 0){
     struct VME* new_vme_list = tcb->vme_list;
     install_address_space(tcb, old_pid, old_vme_list);
-    destroy_inactive_address_space(tcb, new_pid, new_vme_list);
+    destroy_inactive_address_space(new_pid, new_vme_list);
     return -1;
   }
 
@@ -1565,7 +1565,7 @@ int handle_exec(char* path, int argc, char** argv){
   // the ring; release it so the new program starts without it.
   audio_release_owner(tcb);
 
-  destroy_inactive_address_space(tcb, old_pid, old_vme_list);
+  destroy_inactive_address_space(old_pid, old_vme_list);
 
   process_pending_signals_before_user_return();
   stop(jump_to_user(entry, initial_sp, argc, user_argv));

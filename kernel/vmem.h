@@ -147,8 +147,33 @@ void free_vme_list(struct VME* vme);
  */
 bool vmem_fork(struct TCB* src, struct TCB* dst);
 
-// free all physical pages mapped by the given address space, 
-// and free the page directory and page tables
+/*
+ * Free an address space given as its page directory and the VME list that
+ * describes what it maps: every frame the space owns (private pages; shared
+ * file pages go back to the page cache, direct mappings are only dropped),
+ * its page tables, and the directory. The VME list is only read; the caller
+ * frees it afterwards.
+ *
+ * Preconditions: kernel mode. No thread runs in this space or can start to:
+ * pd is not in the caller's PID register (checked; a violation panics) and
+ * belongs to no runnable TCB. Nothing else changes the directory or the list
+ * during the call.
+ *
+ * Interrupts may be enabled and the caller may be preempted and resumed on
+ * another core: the call keeps no state in the calling TCB. That is what
+ * makes it the right call for a running thread retiring a space it no longer
+ * uses (exec). The TLB entries it invalidates are the calling core's entries
+ * for the installed space, which is harmless; stale entries for pd on any
+ * core are covered by the generation rule (vmem_tlb_switch_needs_flush).
+ */
+void vmem_destroy_page_directory(unsigned* pd, struct VME* vme_list);
+
+// vmem_destroy_page_directory() for the space recorded in a TCB, which must
+// not be running or runnable: a stopped thread being reaped, or a fork child
+// that was never published. Never lend the current thread's TCB an inactive
+// (pid, vme_list) pair to pass it here: context_switch() stores the hardware
+// PID register into tcb->pid, so one preemption turns the pair back into the
+// directory the thread is running in.
 void vmem_destroy_address_space(struct TCB* tcb);
 
 void vme_change_perms(struct VME* vme, unsigned new_flags);
