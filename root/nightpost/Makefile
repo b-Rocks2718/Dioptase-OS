@@ -41,7 +41,7 @@ test: | $(BUILD)
 	./$(BUILD)/rail_test
 	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/run_test rail.c run.c dispatch.c tests/run_test.c
 	./$(BUILD)/run_test
-	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/dispatch_test rail.c run.c dispatch.c records.c tests/dispatch_test.c
+	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/dispatch_test rail.c run.c dispatch.c records.c tutorial.c tests/dispatch_test.c
 	./$(BUILD)/dispatch_test
 	$(HOST_CC) $(HOST_TEST_FLAGS) -o $(BUILD)/cab_test rail.c dispatch.c cab.c tests/cab_test.c
 	./$(BUILD)/cab_test

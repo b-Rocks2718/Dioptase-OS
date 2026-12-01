@@ -1,10 +1,11 @@
 /* Compare the dispatcher's route, release, and recovery tools with live
- * trains, including tape wrap, deadline scoring, and damaged saves. */
+ * trains, including the first lesson, tape wrap, scoring, and damaged saves. */
 #include <assert.h>
 #include <stdio.h>
 
 #include "../dispatch.h"
 #include "../records.h"
+#include "../tutorial.h"
 
 static struct DispatchTape tape;
 
@@ -98,6 +99,34 @@ static void test_release_window(void) {
   forecast_release(&release, &state, &trace, 0);
   assert(trace.stop_tick == 210 + 24 && release.horizon == 0 && !release.incident.reason);
   assert(release.arrival == 210 + 24 + 30 + 25 + 40);
+}
+
+/* The lesson must show an early clash and offer a safe opening before mail is late. */
+static void test_first_dispatch(void) {
+  struct RailShift practice;
+  struct RailState rail;
+  tutorial_begin(&rail, &practice);
+  assert(practice.job_count == 2 && rail.ticks == 8 + 24);
+  const struct RailTrain *jade = train_for_job(&rail, TUTORIAL_JADE_JOB);
+  assert(jade && jade->waiting && !rail.signals[TUTORIAL_JADE_SIGNAL]);
+  assert(rail_switch(&rail, TUTORIAL_EXIT_SWITCH));
+
+  struct WaybillTrace trace;
+  struct SignalRelease release;
+  trace_waybill(&trace, &rail, TUTORIAL_JADE_JOB);
+  forecast_release(&release, &rail, &trace, TUTORIAL_JADE_JOB);
+  assert(!tutorial_release_clear(&release) && release.incident.kind == RAIL_INCIDENT_JUNCTION);
+  int due = practice.jobs[TUTORIAL_JADE_JOB].due;
+  while (!tutorial_release_clear(&release) && rail.ticks < due) {
+    assert(!(rail_step(&rail) & RAIL_EVENT_FAULT));
+    trace_waybill(&trace, &rail, TUTORIAL_JADE_JOB);
+    forecast_release(&release, &rail, &trace, TUTORIAL_JADE_JOB);
+  }
+  assert(tutorial_release_clear(&release) && release.arrival < due);
+  assert(rail_signal(&rail, TUTORIAL_JADE_SIGNAL));
+  while (rail.status == RAIL_RUNNING && rail.ticks < due) rail_step(&rail);
+  assert(rail.status == RAIL_CLEAR && rail.on_time == 2);
+  assert(rail.arrival_ticks[TUTORIAL_JADE_JOB] == release.arrival);
 }
 
 /* File opposite routes for the first Heron wave while the levers disagree. */
@@ -226,11 +255,12 @@ int main(void) {
   rewind_tape();
   test_forecast();
   test_release_window();
+  test_first_dispatch();
   test_route_cards();
   test_missed_turn();
   test_recall_to_point();
   test_deadline();
   test_ledger();
-  puts("NIGHT POST: route cards, release windows, recall, deadlines, and receipt checks passed");
+  puts("NIGHT POST: route cards, release windows, tutorial, recall, deadlines, and receipts passed");
   return 0;
 }

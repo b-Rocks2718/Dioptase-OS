@@ -5,16 +5,22 @@
 #include "dispatch.h"
 #include "run.h"
 #include "records.h"
+#include "tutorial.h"
 
 #define DESK_WIDTH 320
 #define DESK_HEIGHT 236
 #define VGA_FRAMES_PER_SECOND 60
 #define TICK_FRAMES (VGA_FRAMES_PER_SECOND / RAIL_HZ)
 #define MENU_X 198
-#define MENU_TOP 50
+#define TUTORIAL_BUTTON_Y 45
+#define TUTORIAL_BUTTON_H 16
+#define TUTORIAL_FOOTER_Y 220
+#define TUTORIAL_RESTART_X 220
+#define TUTORIAL_TITLE_X 268
+#define MENU_TOP 64
 #define MENU_ROW 18
 #define MENU_WIDTH 112
-#define RUN_BUTTON_Y 162
+#define RUN_BUTTON_Y 175
 #define RUN_BUTTON_H 18
 #define SEED_BUTTON_X 192
 #define SEED_BUTTON_Y 70
@@ -52,7 +58,8 @@
 
 /* The desk views share one foreground display and one input loop. */
 enum DeskScene {
-  DESK_TITLE, DESK_ROUTE, DESK_MANUAL, DESK_RUN, DESK_REPORT, DESK_MANIFEST, DESK_PLAN
+  DESK_TITLE, DESK_ROUTE, DESK_MANUAL, DESK_RUN, DESK_REPORT, DESK_MANIFEST, DESK_PLAN,
+  DESK_TUTORIAL
 };
 
 /* The desk owns one shift, its playback clock, and the physical pointer. */
@@ -70,6 +77,8 @@ struct Desk {
   int chapter;
   int district;
   int scene;
+  int title_tutorial;
+  int tutorial_stage;
   int paused;
   int speed;
   int tick_phase;

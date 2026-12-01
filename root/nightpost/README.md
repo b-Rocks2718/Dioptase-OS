@@ -14,8 +14,14 @@ release mode, start the full emulator.
 make -C Dioptase-OS run EMU_VGA=yes EMU_AUDIO_FAST=yes
 ```
 
-Type `nightpost` at the guest shell. Choose an authored shift from the route
-ledger or press `N` for **Night Run**. Low Meadow introduces the controls. Let
+Type `nightpost` at the guest shell. Press `T` or click **First Dispatch** for
+a short, playable lesson. A title with no saved progress highlights it. Two
+trains need the same bridge, and both have mail due. Set one switch, wait for
+a gap, and send the second train through. The clock holds at the next
+decision. `Esc` returns to the title. Practice runs outside the score ledger.
+
+Choose an authored shift from the route ledger or press `N` for **Night Run**.
+Low Meadow introduces manual routing on a full timetable. Let
 the first rose train enter the upper branch, then throw switch 1 to send the
 jade trains down the lower branch. Facing trains take the selected branch.
 Trains from either branch take the common stem.
@@ -105,8 +111,9 @@ actual margin after delivery, and a completed leg shows the tightest one.
 `make -C Dioptase-OS root-sbin` builds the guest program at
 `Dioptase-OS/root/sbin/nightpost`. `make -C Dioptase-OS/root/nightpost test`
 runs the original shift solutions, seeded dispatcher checks, route cards,
-release window and tape checks, receipt validation, and cab rendering tests with
-undefined-behavior sanitization. `make -C Dioptase-OS/root/nightpost test-codes`
+release windows, the tutorial timetable, tape checks, receipt validation, and
+cab rendering tests with undefined-behavior sanitization.
+`make -C Dioptase-OS/root/nightpost test-codes`
 drives all 40,000 generated legs through the rail engine and checks that every
 booked path can be filed from its waybill.
 

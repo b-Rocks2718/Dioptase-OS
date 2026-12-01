@@ -388,7 +388,9 @@ static void title_art(void) {
   large_word(16, 64, "POST", TITLE_LETTER_SCALE, PAPER);
   box(16, 103, 145, 1, 0x685);
   box(16, 104, 44, 1, 0xAC6);
-  panel(MENU_X - 3, 29, MENU_WIDTH + 6, 155);
+  panel(MENU_X - 3, 29, MENU_WIDTH + 6, RUN_BUTTON_Y + RUN_BUTTON_H + 4 - 29);
+  box(MENU_X + 3, TUTORIAL_BUTTON_Y, MENU_WIDTH - 5, TUTORIAL_BUTTON_H, PANEL_HIGH);
+  box(MENU_X + 3, TUTORIAL_BUTTON_Y, MENU_WIDTH - 5, 1, 0x885);
   for (int i = 0; i < RAIL_SHIFTS; ++i) {
     int y = MENU_TOP + i * MENU_ROW;
     box(MENU_X + 5, y + 14, MENU_WIDTH - 12, 1, PANEL_HIGH);
@@ -491,19 +493,23 @@ static void railway_art(const struct RailShift *shift) {
   }
 }
 
-/* Give map and cab views the same timetable, clock, and tape controls. */
-static void console_art(int planning) {
+/* Frame the timetable and clock around the live railway. */
+static void console_art(int scene) {
   panel(7, 5, 306, 25);
   box(79, 8, 1, 19, PANEL_LINE);
   box(225, 8, 1, 19, PANEL_LINE);
   panel(228, 35, 89, 127);
-  if (planning) {
+  if (scene == DESK_PLAN) {
     panel(CLOCK_X, CARD_ARROWS_Y, CLOCK_WIDTH, CARD_ARROWS_H);
     box(CLOCK_X + CARD_ARROW_W, CARD_ARROWS_Y + 3, 1, CARD_ARROWS_H - 5, PANEL_LINE);
     box(CLOCK_X + CLOCK_WIDTH - CARD_ARROW_W, CARD_ARROWS_Y + 3, 1,
         CARD_ARROWS_H - 5, PANEL_LINE);
     panel(CLOCK_X, CARD_FILE_Y, CLOCK_WIDTH, CARD_ACTION_H);
     box(235, CARD_CLEAR_Y + 1, 76, 1, PANEL_HIGH);
+  } else if (scene == DESK_TUTORIAL) {
+    box(234, 54, 77, 1, PANEL_LINE);
+    box(234, 82, 77, 1, PANEL_HIGH);
+    box(234, 110, 77, 1, PANEL_LINE);
   } else {
     box(234, 110, 77, 1, PANEL_LINE);
     box(234, CARD_BUTTON_Y, 77, CARD_BUTTON_H, PANEL_HIGH);
@@ -632,7 +638,7 @@ int desk_open(void) {
 /* Load a stationary scene, leaving text and moving elements to desk_draw. */
 void desk_scene(const struct Desk *desk) {
   pixels = backdrop;
-  if (desk->scene == DESK_ROUTE || desk->scene == DESK_PLAN) {
+  if (desk->scene == DESK_ROUTE || desk->scene == DESK_PLAN || desk->scene == DESK_TUTORIAL) {
     paint_landscape(backdrop, desk->district, desk->terrain);
     sound_update();
     if (desk->cab && desk->scene == DESK_ROUTE) {
@@ -641,7 +647,7 @@ void desk_scene(const struct Desk *desk) {
     } else {
       railway_art(desk->rail.shift);
     }
-    console_art(desk->scene == DESK_PLAN);
+    console_art(desk->scene);
   } else if (desk->scene == DESK_MANIFEST) {
     paint_landscape(backdrop, desk->district, desk->terrain);
     manifest_art(desk->rail.shift);
@@ -1301,21 +1307,131 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
   tape_art(desk, incident);
 }
 
+/* Contrast the two deadlines with the waiting status or stamped margin. */
+static void tutorial_waybill(const struct RailState *rail, int job, int y) {
+  const struct RailJob *mail = rail->shift->jobs + job;
+  two_digits(236, y, job + 1, inks[mail->color]);
+  yard_label(252, y, mail->color);
+  time_label(284, y, mail->due, TEXT_PAPER);
+  int stamped = rail->delivered_jobs & (1u << job);
+  const struct RailTrain *train = train_for_job(rail, job);
+  const char *status = stamped ? "STAMPED" : train && train->waiting ? "HELD AT RED" : "EN ROUTE";
+  field(236, y + 8, 12, status, stamped ? TEXT_MINT : TEXT_MUTED);
+  if (stamped) slack_label(284, y + 8, mail->due - rail->arrival_ticks[job]);
+  else field(284, y + 8, 6, "", TEXT_MUTED);
+}
+
+/* Put the next decision and its consequence beside the live practice map. */
+static void tutorial_labels(const struct Desk *desk) {
+  const struct RailState *rail = &desk->rail;
+  field(12, 12, 14, "NIGHT POST", TEXT_AMBER);
+  field(84, 12, 32, rail->shift->name, TEXT_PAPER);
+  field(232, 12, 11, "DELIVERED", TEXT_MUTED);
+  two_digits(276, 12, rail->delivered, TEXT_PAPER);
+  letter(284, 12, '/', TEXT_MUTED);
+  two_digits(288, 12, rail->shift->job_count, TEXT_PAPER);
+  field(112, 120, 8, "BRIDGE", TEXT_AMBER);
+  field(180, 44, 11, "ROSE YARD", inks[SCARLET]);
+  field(180, 168, 11, "JADE YARD", inks[TEAL]);
+  field(236, 44, 19, "WAYBILL        DUE", TEXT_MUTED);
+  for (int job = 0; job < rail->shift->job_count; ++job) tutorial_waybill(rail, job, 60 + job * 28);
+
+  if ((desk->tutorial_stage == TUTORIAL_WAIT || desk->tutorial_stage == TUTORIAL_RELEASE) &&
+      release_visible(desk)) {
+    int tone;
+    const char *answer = release_answer(desk, &tone);
+    field(236, 124, 11, "IF S OPENS", TEXT_MUTED);
+    field(236, 136, 10, answer, tone);
+    field(284, 124, 6, "SPARE", TEXT_MUTED);
+    if (desk->release.arrival >= 0) {
+      slack_label(284, 136, rail->shift->jobs[TUTORIAL_JADE_JOB].due - desk->release.arrival);
+    } else field(284, 136, 6, "-", TEXT_MUTED);
+  } else {
+    field(236, 124, 19, "", TEXT_MUTED);
+    field(236, 136, 19, "", TEXT_MUTED);
+  }
+
+  const char *clock = "2  /  SET SWITCH";
+  const char *heading = "Two trains. One bridge. Both have mail due.";
+  const char *detail = "Rose already has a route. Set switch 2 toward the Jade yard.";
+  const char *keys = "2 OR CLICK THE MARKED SWITCH";
+  if (rail->status == RAIL_CLEAR) {
+    clock = "ENTER  /  PLAY";
+    heading = rail->on_time == rail->shift->job_count ? "Both deliveries made it on time." :
+        "Both waybills are stamped.";
+    detail = "You made room for both. Try a full shift and route the next wave.";
+    keys = "ENTER TO OPEN A FULL SHIFT";
+  } else if (rail->status == RAIL_FAULT) {
+    clock = "ENTER  /  RETRY";
+    heading = rail->incident.reason;
+    detail = "Restart practice to try the two trains again.";
+    keys = "ENTER OR CLICK RETRY";
+  } else if (desk->tutorial_stage == TUTORIAL_WAIT) {
+    clock = desk->paused ? "SPACE  /  WAIT" : "SPACE  /  HOLD";
+    heading = desk->paused ? "Give Rose a head start." : "Rose goes first. Jade waits at red.";
+    detail = desk->paused ? "Opening S now would send both trains onto the same track." :
+        "The clock will hold when Jade has room to go.";
+    keys = desk->paused ? "SPACE OR CLICK WAIT" : "SPACE TO HOLD THE CLOCK";
+  } else if (desk->tutorial_stage == TUTORIAL_RELEASE) {
+    clock = "S  /  SEND JADE";
+    heading = "Rose will clear the bridge before Jade reaches it.";
+    detail = "Open S to send Jade through. SPARE is time left before its deadline.";
+    keys = "S OR CLICK THE MARKED SIGNAL";
+  } else if (desk->tutorial_stage == TUTORIAL_DELIVER) {
+    clock = desk->paused ? "SPACE  /  RUN" : "SPACE  /  HOLD";
+    heading = "One bridge, two deliveries.";
+    detail = "A few seconds between the trains keeps the bridge moving.";
+    keys = desk->paused ? "SPACE TO RUN THE CLOCK" : "SPACE TO HOLD THE CLOCK";
+  }
+  int tone = rail->status == RAIL_FAULT ? TEXT_RED : TEXT_MINT;
+  field(240, 168, 4, "NOW", TEXT_MUTED);
+  time_label(256, 168, rail->ticks, TEXT_PAPER);
+  field(240, 177, 17, clock, tone);
+  field(12, 196, 73, heading, tone);
+  field(12, 208, 73, detail, TEXT_PAPER);
+  field(12, 224, 50, keys, TEXT_MUTED);
+  field(TUTORIAL_RESTART_X, 224, 11, "R RESTART", TEXT_MUTED);
+  field(TUTORIAL_TITLE_X, 224, 10, "ESC TITLE", TEXT_MUTED);
+}
+
+/* Bracket only the physical control that the lesson is asking for. */
+static void tutorial_target(const struct Desk *desk) {
+  if (desk->rail.status != RAIL_RUNNING) return;
+  const struct RailShift *shift = desk->rail.shift;
+  for (int i = 0; i < shift->node_count; ++i) {
+    const struct RailNode *node = shift->nodes + i;
+    if ((desk->tutorial_stage == TUTORIAL_SET_POINTS && node->junction == TUTORIAL_EXIT_SWITCH) ||
+        (desk->tutorial_stage == TUTORIAL_RELEASE && node->signal == TUTORIAL_JADE_SIGNAL)) {
+      int x = node->x - 9;
+      int y = node->y - 13;
+      box(x, y, 19, 1, LAMP_GOLD);
+      box(x, y + 16, 19, 1, LAMP_GOLD);
+      box(x, y, 1, 17, LAMP_GOLD);
+      box(x + 18, y, 1, 17, LAMP_GOLD);
+      dirty(x, y, 19, 17);
+      return;
+    }
+  }
+}
+
 /* Keep the authored ledger and its separate Night Run entry on the title. */
 static void title_labels(const struct Desk *desk) {
   field(16, 112, 42, "THE NIGHT MAIL SERVICE", TEXT_PAPER);
   field(204, 36, 25, desk->stamps == (1u << RAIL_SHIFTS) - 1u ?
       "ALL ROUTES STAMPED" : "ROUTE LEDGER", TEXT_AMBER);
+  letter(200, 52, desk->title_tutorial ? '>' : ' ', TEXT_MINT);
+  field(208, 52, 24, "T  FIRST DISPATCH", desk->title_tutorial ? TEXT_MINT : TEXT_PAPER);
   for (int i = 0; i < RAIL_SHIFTS; ++i) {
     int y = (MENU_TOP + i * MENU_ROW + 4) & ~3;
-    int selected = i == desk->chapter;
+    int selected = !desk->title_tutorial && i == desk->chapter;
     letter(200, y, selected ? '>' : ' ', TEXT_MINT);
     letter(208, y, '1' + i, selected ? TEXT_AMBER : TEXT_MUTED);
     field(220, y, 19, rail_shift(i)->name, selected ? TEXT_PAPER : TEXT_MUTED);
     letter(300, y, (desk->stamps & (1u << i)) ? '+' : '.', TEXT_MINT);
   }
-  field(204, 168, 26, "N   NIGHT RUN", TEXT_AMBER);
-  field(16, 212, 35, "ENTER  OPEN SHIFT     ARROWS SELECT", TEXT_PAPER);
+  field(204, RUN_BUTTON_Y + 5, 26, "N   NIGHT RUN", TEXT_AMBER);
+  field(16, 212, 35, desk->title_tutorial ? "ENTER START LESSON    ARROWS SELECT" :
+      "ENTER  OPEN SHIFT     ARROWS SELECT", TEXT_PAPER);
   field(176, 212, 32, "H  FIELD MANUAL    Q  QUIT", TEXT_PAPER);
   field(16, 221, 35, "gpt-6.2-sol / OpenAI Codex", TEXT_MUTED);
   field(176, 221, 32, desk->muted ? "M  SOUND OFF" : "M  SOUND ON", TEXT_MUTED);
@@ -1499,7 +1615,16 @@ void desk_draw(const struct Desk *desk) {
   else if (desk->scene == DESK_RUN) run_desk_labels(desk);
   else if (desk->scene == DESK_REPORT) report_labels(desk);
   else if (desk->scene == DESK_MANIFEST) manifest_labels(desk);
-  else {
+  else if (desk->scene == DESK_TUTORIAL) {
+    const struct RailIncident *incident = visible_incident(desk);
+    if (desk->rail.status == RAIL_RUNNING && desk->tutorial_stage == TUTORIAL_WAIT &&
+        desk->release.incident.reason) {
+      incident = &desk->release.incident;
+    }
+    draw_railway(desk, incident);
+    tutorial_target(desk);
+    tutorial_labels(desk);
+  } else {
     const struct RailIncident *incident = visible_incident(desk);
     if (desk->cab && desk->scene == DESK_ROUTE) draw_cab(desk);
     else draw_railway(desk, incident);

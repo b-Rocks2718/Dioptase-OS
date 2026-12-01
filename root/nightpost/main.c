@@ -30,6 +30,7 @@ static char log_path[24] = "/nightpost/dispatch.log";
 static char run_path[19] = "/nightpost/run.log";
 static struct Desk desk;
 static struct RunRound round;
+static struct RailShift practice;
 static struct DispatchTape tape;
 static int manual_return;
 static int layout_changed = 1;
@@ -159,6 +160,7 @@ static void prepare_route(void) {
 /* Enter an authored shift from the original route ledger. */
 static void open_shift(int chapter) {
   desk.chapter = chapter;
+  desk.title_tutorial = 0;
   desk.district = chapter;
   desk.terrain = 0;
   desk.run_leg = -1;
@@ -166,6 +168,39 @@ static void open_shift(int chapter) {
   desk.rehearsal = 0;
   rail_start(&desk.rail, chapter);
   prepare_route();
+}
+
+/* Practice takes its own timetable and leaves campaign progress alone. */
+static void open_tutorial(void) {
+  desk.title_tutorial = 0;
+  desk.district = TUTORIAL_DISTRICT;
+  desk.terrain = 0;
+  desk.run_leg = -1;
+  desk.suspended = 0;
+  desk.rehearsal = 0;
+  tutorial_begin(&desk.rail, &practice);
+  prepare_route();
+  desk.scene = DESK_TUTORIAL;
+  desk.tutorial_stage = TUTORIAL_SET_POINTS;
+  desk.focus = TUTORIAL_JADE_JOB;
+}
+
+/* The initial selection invites new dispatchers to try the practical lesson. */
+static void title_confirm(void) {
+  if (desk.title_tutorial) open_tutorial();
+  else open_shift(desk.chapter);
+}
+
+/* Practice is the first row and the last district wraps back to it. */
+static void move_title_selection(int direction) {
+  if (desk.title_tutorial) {
+    desk.title_tutorial = 0;
+    desk.chapter = direction > 0 ? 0 : RAIL_SHIFTS - 1;
+  } else {
+    int next = desk.chapter + direction;
+    if (next < 0 || next >= RAIL_SHIFTS) desk.title_tutorial = 1;
+    else desk.chapter = next;
+  }
 }
 
 /* Return to the title with the last authored route still selected. */
@@ -177,6 +212,7 @@ static void open_ledger(void) {
 /* Open the Night Run desk without discarding a suspended contract. */
 static void open_run_desk(void) {
   desk.scene = DESK_RUN;
+  desk.title_tutorial = 0;
   desk.code_digits = 0;
   layout_changed = 1;
 }
@@ -252,7 +288,7 @@ static void finish_shift(void) {
     desk.leg_grade[desk.run_leg] = desk.rail.on_time;
     desk.receipt.on_time += desk.rail.on_time;
     if (desk.run_leg + 1 == RUN_LEGS && !desk.rehearsal) post_record();
-  } else {
+  } else if (desk.scene != DESK_TUTORIAL) {
     desk.stamps |= 1u << desk.chapter;
     desk.save_failed = !save_log();
   }
@@ -357,13 +393,32 @@ static void leave_route(void) {
 /* Only a conductor at the controls can move the levers during a scored shift. */
 static void toggle_lever(int junction, int signal) {
   if (desk.rehearsal) return;
+  int teaching = desk.scene == DESK_TUTORIAL;
+  if (teaching) {
+    if (desk.tutorial_stage != TUTORIAL_SET_POINTS || junction != TUTORIAL_EXIT_SWITCH) junction = -1;
+    if (desk.tutorial_stage != TUTORIAL_RELEASE || signal != TUTORIAL_JADE_SIGNAL) signal = -1;
+  }
   if (junction >= 0 && rail_switch(&desk.rail, junction)) {
     sound_cue(SOUND_SWITCH);
     forecast_dirty = 1;
+    if (teaching) desk.tutorial_stage = TUTORIAL_WAIT;
   } else if (signal >= 0 && rail_signal(&desk.rail, signal)) {
     sound_cue(SOUND_SIGNAL);
     forecast_dirty = 1;
+    if (teaching) {
+      desk.tutorial_stage = TUTORIAL_DELIVER;
+      desk.paused = 0;
+    }
   }
+}
+
+/* The highlighted tutorial button uses the same levers as the map. */
+static void tutorial_confirm(void) {
+  if (desk.rail.status == RAIL_CLEAR) open_shift(desk.chapter);
+  else if (desk.rail.status == RAIL_FAULT) open_tutorial();
+  else if (desk.tutorial_stage == TUTORIAL_SET_POINTS) toggle_lever(TUTORIAL_EXIT_SWITCH, -1);
+  else if (desk.tutorial_stage == TUTORIAL_RELEASE) toggle_lever(-1, TUTORIAL_JADE_SIGNAL);
+  else desk.paused = !desk.paused;
 }
 
 /* The cab shares the current clock and follows the selected waybill. */
@@ -519,6 +574,18 @@ static void route_key(int key) {
   }
 }
 
+/* Practice exposes each lever only when the player has a reason to use it. */
+static void tutorial_key(int key) {
+  if (key == KEY_ESCAPE) open_ledger();
+  else if (key == 'r') open_tutorial();
+  else if (key == '1' + TUTORIAL_EXIT_SWITCH) toggle_lever(TUTORIAL_EXIT_SWITCH, -1);
+  else if (key == relay_key(TUTORIAL_JADE_SIGNAL)) toggle_lever(-1, TUTORIAL_JADE_SIGNAL);
+  else if (key == KEY_ENTER || (key == ' ' &&
+           (desk.tutorial_stage == TUTORIAL_WAIT || desk.tutorial_stage == TUTORIAL_DELIVER))) {
+    tutorial_confirm();
+  }
+}
+
 /* Interpret one key press in the visible scene. */
 static void handle_key(int key) {
   if (key == 'q') {
@@ -536,12 +603,13 @@ static void handle_key(int key) {
   }
   if (desk.scene == DESK_TITLE) {
     if (key == 'n') open_run_desk();
-    else if (key == KEY_ENTER || key == ' ') open_shift(desk.chapter);
-    else if (key == KEY_UP || key == KEY_LEFT) {
-      desk.chapter = (desk.chapter + RAIL_SHIFTS - 1) % RAIL_SHIFTS;
-    } else if (key == KEY_DOWN || key == KEY_RIGHT) {
-      desk.chapter = (desk.chapter + 1) % RAIL_SHIFTS;
-    } else if (key >= '1' && key < '1' + RAIL_SHIFTS) open_shift(key - '1');
+    else if (key == 't') open_tutorial();
+    else if (key == KEY_ENTER || key == ' ') title_confirm();
+    else if (key == KEY_UP || key == KEY_LEFT) move_title_selection(-1);
+    else if (key == KEY_DOWN || key == KEY_RIGHT) move_title_selection(1);
+    else if (key >= '1' && key < '1' + RAIL_SHIFTS) open_shift(key - '1');
+  } else if (desk.scene == DESK_TUTORIAL) {
+    tutorial_key(key);
   } else if (desk.scene == DESK_RUN) {
     run_desk_key(key);
   } else if (desk.scene == DESK_REPORT) {
@@ -632,6 +700,18 @@ static void click_run_desk(int x, int y) {
   else if (y >= RUN_RESUME_Y && y < RUN_RESUME_Y + RUN_ACTION_H) resume_run();
 }
 
+/* Let a mouse-only dispatcher use the lesson, including its exit and retry. */
+static void click_tutorial(int x, int y) {
+  if (x >= CLOCK_X && x < CLOCK_X + CLOCK_WIDTH && y >= CLOCK_Y && y < CLOCK_Y + CLOCK_HEIGHT) {
+    tutorial_confirm();
+  } else if (y >= TUTORIAL_FOOTER_Y && y < DESK_HEIGHT && x >= TUTORIAL_RESTART_X && x < 313) {
+    if (x >= TUTORIAL_TITLE_X) open_ledger();
+    else open_tutorial();
+  } else {
+    click_lever(x, y);
+  }
+}
+
 /* Dispatch clicks in the active scene using the same actions as the keys. */
 static void click_desk(int x, int y) {
   if (desk.scene == DESK_MANUAL) {
@@ -640,14 +720,19 @@ static void click_desk(int x, int y) {
     if (x >= MENU_X && x < MENU_X + MENU_WIDTH && y >= MENU_TOP &&
         y < MENU_TOP + MENU_ROW * RAIL_SHIFTS) {
       open_shift((y - MENU_TOP) / MENU_ROW);
+    } else if (x >= MENU_X && x < MENU_X + MENU_WIDTH && y >= TUTORIAL_BUTTON_Y &&
+               y < TUTORIAL_BUTTON_Y + TUTORIAL_BUTTON_H) {
+      open_tutorial();
     } else if (x >= MENU_X && x < MENU_X + MENU_WIDTH && y >= RUN_BUTTON_Y &&
                y < RUN_BUTTON_Y + RUN_BUTTON_H) {
       open_run_desk();
     } else if (y >= 207 && x < 147) {
-      open_shift(desk.chapter);
+      title_confirm();
     } else if (y >= 207 && x >= MENU_X) {
       toggle_manual();
     }
+  } else if (desk.scene == DESK_TUTORIAL) {
+    click_tutorial(x, y);
   } else if (desk.scene == DESK_RUN) {
     click_run_desk(x, y);
   } else if (desk.scene == DESK_REPORT) {
@@ -723,7 +808,8 @@ static void poll_mouse(void) {
 /* Keep the timetable proportional to VGA frames, with bounded catch-up when
  * foreground rendering briefly misses a beat. Hold freezes even interpolation. */
 static void run_clock(unsigned frames) {
-  if (desk.scene != DESK_ROUTE || desk.paused || desk.rail.status != RAIL_RUNNING) return;
+  if ((desk.scene != DESK_ROUTE && desk.scene != DESK_TUTORIAL) || desk.paused ||
+      desk.rail.status != RAIL_RUNNING) return;
   if (frames > MAX_FRAME_CATCHUP) frames = MAX_FRAME_CATCHUP;
   desk.tick_phase += (int)frames * desk.speed;
   while (desk.tick_phase >= TICK_FRAMES && desk.rail.status == RAIL_RUNNING) {
@@ -735,20 +821,28 @@ static void run_clock(unsigned frames) {
 
 /* Refresh immediately after a lever change and at a lower cadence in motion. */
 static void update_forecast(void) {
-  if (desk.scene != DESK_ROUTE || !desk.forecast_on || desk.rail.status != RAIL_RUNNING) return;
+  if ((desk.scene != DESK_ROUTE && desk.scene != DESK_TUTORIAL) || !desk.forecast_on ||
+      desk.rail.status != RAIL_RUNNING) return;
   int elapsed = desk.rail.ticks - forecast_tick;
   if (!forecast_dirty && elapsed < FORECAST_REFRESH && !(desk.paused && elapsed)) return;
   forecast_make(&desk.forecast, &desk.rail, desk.focus);
   forecast_release(&desk.release, &desk.rail, &desk.forecast.trace, desk.focus);
   forecast_tick = desk.rail.ticks;
   forecast_dirty = 0;
+  if (desk.scene == DESK_TUTORIAL && desk.tutorial_stage == TUTORIAL_WAIT &&
+      tutorial_release_clear(&desk.release)) {
+    desk.tutorial_stage = TUTORIAL_RELEASE;
+    desk.paused = 1;
+    desk.tick_phase = 0;
+  }
 }
 
 /* Let the wheels go quiet in the cab on red, while holding, and at the platform. */
 static void update_sound_context(void) {
   int pace = 0;
   int district = -1;
-  if (desk.scene == DESK_ROUTE || desk.scene == DESK_MANIFEST || desk.scene == DESK_PLAN) {
+  if (desk.scene == DESK_ROUTE || desk.scene == DESK_MANIFEST || desk.scene == DESK_PLAN ||
+      desk.scene == DESK_TUTORIAL) {
     district = desk.district;
     if (desk.cab && !desk.paused && desk.rail.status == RAIL_RUNNING) {
       const struct RailTrain *train = train_for_job(&desk.rail, desk.focus);
@@ -773,6 +867,7 @@ int main(void) {
   desk.stamps = load_log();
   load_records();
   desk.chapter = next_unstamped(0);
+  desk.title_tutorial = !desk.stamps && !desk.ledger.count;
   desk.run_leg = -1;
   desk.mouse_x = TILE_ROW_WIDTH * TILE_HEIGHT / 2;
   desk.mouse_y = TILE_COL_HEIGHT * TILE_HEIGHT / 2;
