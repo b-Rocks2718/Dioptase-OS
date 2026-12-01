@@ -1,4 +1,4 @@
-"""Score and record Below the Thermocline, HADAL's looping twelve-bar 6/8 cue."""
+"""Record the four original deck scores and HADAL's electromechanical sample bank."""
 import math
 from pathlib import Path
 import random
@@ -108,6 +108,39 @@ def undertow():
     return track
 
 
+def salvage():
+    """A slow waltz for the lost mail steamer, with brass tines against the ship's timbers."""
+    beat=4100
+    track=[0.]*(8*3*beat)
+    for bar,(low,melody) in enumerate(((43,71),(38,69),(40,67),(35,66),
+                                       (36,64),(43,67),(38,69),(38,66))):
+        start=bar*3*beat
+        mix(track,start,tone(low,.64,"bass"),.31)
+        for pulse in (1,2):
+            mix(track,start+pulse*beat,tone(low+19,.30,"glass"),.12)
+            mix(track,start+pulse*beat,percussion("brush"),.07)
+        mix(track,start,tone(melody,.83,"pad"),.27)
+        mix(track,start+2*beat,tone(melody+3,.43,"glass"),.17)
+        mix(track,start,percussion("kick"),.24)
+    return track
+
+
+def bellows():
+    """Overlapping ascending glass figures climb through the two garden chimneys."""
+    pulse=2050
+    track=[0.]*(8*6*pulse)
+    for bar,low in enumerate((48,43,46,41,48,43,41,43)):
+        start=bar*6*pulse
+        mix(track,start,tone(low,.85,"bass"),.25)
+        mix(track,start,tone(low+19,1.13,"pad"),.15)
+        for beat,interval in enumerate((12,19,24,16,23,28)):
+            note=tone(low+interval,.43,"glass")
+            mix(track,start+beat*pulse,note,.18 if beat%3==0 else .12)
+            mix(track,start+(beat+2)*pulse,note,.05)
+        mix(track,start+3*pulse,percussion("brush"),.14)
+    return track
+
+
 def effect(name, notes, length):
     """Give each coil and reward its own attack, decay and resonant material."""
     a=[0.] * round(length*RATE)
@@ -157,6 +190,9 @@ def record():
         bank.extend(clip)
     lines.append(f"#define STRIKE_SAMPLES {len(bank)}")
     (ROOT/"art/strikes.rom").write_bytes(bank)
+    for name,cue in (("salvage",salvage()),("bellows",bellows())):
+        (ROOT/"art"/(name+".rom")).write_bytes(pcm(cue,1.35))
+        lines.append(f"#define {name.upper()}_SAMPLES {len(cue)}")
     (ROOT/"sounds.h").write_text("\n".join(lines)+"\n")
 
 

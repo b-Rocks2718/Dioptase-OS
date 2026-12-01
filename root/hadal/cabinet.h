@@ -23,7 +23,7 @@ struct Log {
 };
 
 /* These sheets either cover the whole glass or temporarily pause the dive underneath. */
-enum Page { HOME, TABLE, PAUSE_SHEET, GUIDE, LOGBOOK, RESULT };
+enum Page { HOME, TABLE, PAUSE_SHEET, GUIDE, LOGBOOK, RESULT, CHART_ROOM };
 
 int log_load(struct Log *log, char *path);
 int log_place(struct Log *log, int score, int depth);
@@ -33,18 +33,20 @@ int sound_enabled(void);
 void sound_event(int event, int pitch);
 void sound_pump(void);
 void sound_bridge(void);
-void sound_scene(int deep);
+void sound_scene(int deck);
 char *video_open(void);
 void show_home(void);
 void home_lights(int time);
 void show_table(struct Game *g);
 void draw_table(struct Game *g);
-void show_pause(int sound_on);
+void show_pause(int sound_on, int practice);
+void show_chart(int deck);
 void show_guide(int page);
 void show_log(struct Log *log);
 void show_result(struct Game *g, int place, char *name, int failure);
 void present(void);
 char *prove_table(void);
+char *prove_plates(void);
 void video_close(void);
 
 #endif

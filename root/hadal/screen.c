@@ -1,15 +1,17 @@
 /* User-mode glass compositor. The foreground game is the only writer after
-   the raw-terminal handshake. Static printed plates stay in read-only memory.
+   the raw-terminal handshake. Packed plates stay in read-only memory.
    Moving pieces are composited in private RAM before any changed band is sent
    to the borrowed VGA mapping. No vblank atomicity is assumed. */
 #include "../crt/sys.h"
 #include "../crt/vga.h"
 #include "../crt/stdlib.h"
 #include "bats.h"
+#include "plates.h"
 #include "cabinet.h"
 
 #define PLATE_PIXELS 75520   /* 320 x 236 complete rows in the user pixel mapping. */
 #define PLATE_WORDS 37760
+#define COPY_SPAN 0x8000   /* High bit of a press packet selects a backward pixel copy. */
 #define BANDS 30            /* Eight scanlines per band, four in the last. */
 #define BLOCKS 20           /* Sixteen pixels per word-aligned transfer block. */
 #define INK 0x210
@@ -21,15 +23,21 @@
 #define RED 0x35d
 #define PEARL_WHITE 0xeff
 
-extern const unsigned short backglass[PLATE_PIXELS];
-extern const unsigned short playfield[PLATE_PIXELS];
+extern const unsigned short backglass[BACKGLASS_WORDS];
+extern const unsigned short playfield[PLAYFIELD_WORDS];
 void glass_blit(volatile void *dst, const void *src, int blocks, int rows);
 
-extern const unsigned short vault[PLATE_PIXELS];
+extern const unsigned short vault[VAULT_WORDS];
+extern const unsigned short meridian[MERIDIAN_WORDS];
+extern const unsigned short garden[GARDEN_WORDS];
+#define CARD_W 124
+#define CARD_H 52
+extern const unsigned short postcards[DECKS][CARD_H][CARD_W];
 extern const unsigned short flippers[BAT_WORDS];
 static unsigned short *pixels;
 static volatile short *vga;
-static const unsigned short *plate;
+static unsigned short *plate;
+static const unsigned short *mounted_rom;
 static unsigned changed[BANDS];
 static unsigned transient[BANDS];
 static int full_upload;
@@ -38,18 +46,14 @@ static int order_shown;
 static int telegraph_shown;
 static int meter_shown;
 static int balls_shown;
+static int cargo_shown;
+static int route_shown=-1;
+
+static void show_route(struct Game *g);
 
 /* Column masks for a seven-pixel instrument lettering set (bit zero is the top). */
-static const unsigned char alphabet[36][5] = {
-    {126,9,9,9,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},
-    {127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},
-    {0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},
-    {127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},
-    {62,65,81,33,94},{127,9,25,41,70},{38,73,73,73,50},{1,1,127,1,1},
-    {63,64,64,64,63},{31,32,64,32,31},{63,64,56,64,63},{99,20,8,20,99},
-    {7,8,112,8,7},{97,81,73,69,67},{62,81,73,69,62},{0,66,127,64,0},
-    {98,81,73,73,70},{34,65,73,73,54},{24,20,18,127,16},{39,69,69,69,57},
-    {60,74,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,41,30}
+static const unsigned char alphabet[41][5] = {
+#include "alphabet.inc"
 };
 
 /* Clip primitive points so effects can safely cross the edge of the visible glass. */
@@ -121,6 +125,11 @@ static void text_at(int x, int y, const char *s, int color, int scale){
         int index = -1;
         if (c >= 'A' && c <= 'Z') index = c-'A';
         if (c >= '0' && c <= '9') index = 26+c-'0';
+        if (c=='-') index=36;
+        if (c=='+') index=37;
+        if (c=='=') index=38;
+        if (c=='/') index=39;
+        if (c=='.') index=40;
         if (index >= 0){
             for (int col = 0; col < 5; ++col){
                 int bits = alphabet[index][col];
@@ -129,12 +138,7 @@ static void text_at(int x, int y, const char *s, int color, int scale){
                     bits >>= 1;
                 }
             }
-        } else if (c=='-' || c=='+' || c=='='){
-            box(x,y+3*scale,5*scale,scale,color);
-            if (c=='+') box(x+2*scale,y+scale,scale,5*scale,color);
-            if (c=='=') box(x,y+5*scale,5*scale,scale,color);
-        } else if (c=='/') line(x,y+6*scale,x+4*scale,y,color);
-        else if (c=='.') box(x+2*scale,y+6*scale,scale,scale,color);
+        }
         x += 6*scale;
     }
 }
@@ -193,16 +197,38 @@ void present(void){
     full_upload=0;
 }
 
-/* Switch plates on a page transition. UI painting follows before the first upload. */
+/* Each trusted ROM packet ends inside the current eight-row band. A high bit
+   selects a backward copy from already expanded pixels, which may overlap
+   the destination. The press checks every decoded pixel before emitting a ROM. */
+static const unsigned short *expand_band(const unsigned short *src, unsigned short *out, int count){
+    unsigned short *end=out+count;
+    while (out<end){
+        int header=*src++;
+        int n=header & (COPY_SPAN-1);
+        if (header & COPY_SPAN){
+            /* Widen before scaling a pixel distance into a byte displacement. */
+            unsigned distance=*src++;
+            const unsigned short *from=out-distance;
+            while (n--) *out++=*from++;
+        } else {
+            while (n--) *out++=*src++;
+        }
+    }
+    return src;
+}
+
+/* Unpack a cold plate into the backing store. Service audio between bands,
+   then compose widgets into a separate buffer before publishing any pixels. */
 static void reset_plate(const unsigned short *src){
     sound_bridge();
-    plate=src;
-    /* A cold plate pulls many ELF pages from SD. Service the DAC between
-       slices so opening the guide or dropping decks cannot starve a note. */
-    for (int y=0; y<GLASS_H; y+=32){
-        int rows=GLASS_H-y<32 ? GLASS_H-y : 32;
-        glass_blit(pixels+y*GLASS_W,plate+y*GLASS_W,BLOCKS,rows);
-        sound_pump();
+    int cold=src!=mounted_rom;
+    mounted_rom=src;
+    for (int y=0; y<GLASS_H; y+=8){
+        int rows=GLASS_H-y<8 ? GLASS_H-y : 8;
+        int at=y*GLASS_W;
+        if (cold) src=expand_band(src,plate+at,rows*GLASS_W);
+        glass_blit(pixels+at,plate+at,BLOCKS,rows);
+        if (!(y%32)) sound_pump();
     }
     sound_bridge();
     full_upload=1;
@@ -234,8 +260,9 @@ char *video_open(void){
     if (vga==(volatile short *)-1) return "get_pixel_fb could not map the playfield";
     if (map==(volatile short *)-1) return "get_tilemap could not map the transparent tile";
     if (tiles==(volatile short *)-1) return "get_tile_fb could not map the text layer";
-    pixels=malloc(PLATE_PIXELS*2);
-    if (!pixels) return "cannot allocate the 320x236 composition buffer";
+    pixels=malloc(2*PLATE_PIXELS*sizeof(unsigned short));
+    if (!pixels) return "cannot allocate two 320x236 glass buffers";
+    plate=pixels+PLATE_PIXELS;
     set_pixel_scale(0);
     set_tile_scale(0);
     set_hscroll(0);
@@ -250,7 +277,7 @@ char *video_open(void){
 }
 
 /* Reset the signed backglass between games. */
-void show_home(void){ sound_scene(0); reset_plate(backglass); }
+void show_home(void){ sound_scene(SHELF); reset_plate(backglass); }
 
 /* Bubbles climb from the diving bell's exhaust and the porthole catches its lamp. */
 void home_lights(int time){
@@ -315,21 +342,23 @@ static void chrome(struct Ball *b, int multi){
 static void inserts(struct Game *g){
     int beat=(g->clock/12)&1;
     for (int i=0; i<POPS; ++i){
-        const struct Pop *p=g->stage>=PEARL ? &deep_pops[i] : &pops[i];
+        const struct Pop *p=&layouts[g->deck].pops[i];
         int flash=g->pop_light[i];
         if (flash){
             int r=p->radius+2+(15-flash)/2;
             mark(p->x-r-1,p->y-r-1,2*r+3,2*r+3,1);
             ring(p->x,p->y,r,flash>7 ? CREAM : AQUA);
             disc(p->x-1,p->y-2,3,PEARL_WHITE);
-        } else if (g->stage==SOUNDINGS && ((g->clock/20)%3==i)){
+        } else if (g->stage==SOUNDINGS && !(g->bells & (1<<i)) && beat){
             mark(p->x-5,p->y-5,11,11,1);
             ring(p->x-1,p->y-1,4,AMBER);
         }
     }
     for (int i=0; i<2; ++i){
         int x=i ? 169 : 15;
-        int want = g->stage==VENTS && !(g->vents & (1<<i));
+        int spare=g->stage==PEARL && !g->relief_used &&
+                  (g->ball[0].state==EMPTY || g->ball[1].state==EMPTY || g->ball[2].state==EMPTY);
+        int want = (g->stage==VENTS || spare) && !(g->vents & (1<<i));
         if (want || g->vent_light[i]){
             mark(x-8,102,17,23,1);
             int color = g->vent_light[i] ? PEARL_WHITE : beat ? AMBER : RED;
@@ -343,29 +372,123 @@ static void inserts(struct Game *g){
             line(x1,147,x2,186,g->sling_light[i]>6 ? PEARL_WHITE : AMBER);
         }
     }
-    if (g->stage==MOON_POOL || g->cap_time){
+    if (g->stage==MOON_POOL){
         mark(76,35,29,29,1);
         ring(POOL_X,POOL_Y,beat ? 12 : 10,beat ? AMBER : CREAM);
         ring(POOL_X,POOL_Y,3+(g->clock/4)%6,AQUA);
     }
+    int skill=0;
+    for (int i=0; i<BALLS; ++i) if (g->ball[i].state!=EMPTY && g->ball[i].skill) skill=1;
+    if (!skill) return;
     int lane=g->skill_lane==0 ? 48 : g->skill_lane==1 ? 90 : 133;
     mark(lane-3,21,7,10,1);
     disc(lane,26,2,beat ? AQUA : CREAM);
 }
 
-/* The winch pays out from the locked scoop, carrying the lit bell through the print. */
-static void descend(struct Game *g){
-    int t=60-g->cap_time;
-    int y=POOL_Y+t*2;
-    mark(POOL_X-13,POOL_Y-11,27,y-POOL_Y+26,1);
-    line(POOL_X,POOL_Y,POOL_X,y,BRASS);
-    box(POOL_X-4,y-9,9,5,AMBER);
-    disc(POOL_X,y,8,INK);
-    disc(POOL_X,y-1,7,BRASS);
-    ring(POOL_X,y-1,6,AMBER);
-    disc(POOL_X+1,y-2,3,AQUA);
-    dot(POOL_X+2,y-3,PEARL_WHITE);
-    box(POOL_X-5,y+6,11,2,BRASS);
+/* Standing dogs rise from the black slots printed on the wreck. Each fallen
+   dog leaves an open path. The salvage bell flashes through the open hatch. */
+static void hatch_lamps(struct Game *g){
+    int lit=sweep_dog(g);
+    const struct Layout *layout=&layouts[WRECK];
+    for (int i=0; i<layout->rail_count; ++i){
+        const struct Rail *r=&layout->rails[i];
+        int dog=r->material-DOG_PORT;
+        if (dog<0 || (g->dogs & (1<<dog))) continue;
+        mark(r->ax-3,71,r->bx-r->ax+7,17,1);
+        for (int j=-2; j<=2; ++j)
+            line(r->ax,r->ay+j,r->bx,r->by+j,j==-2 ? CREAM : dog==lit ? AMBER : RED);
+        int x=(r->ax+r->bx)/2;
+        int y=(r->ay+r->by)/2;
+        disc(x,y,2,INK);
+        dot(x,y,dog==lit ? PEARL_WHITE : BRASS);
+    }
+    if (g->stage==CARGO_HOLD){
+        mark(HOLD_X-18,HOLD_Y-18,37,37,1);
+        ring(HOLD_X,HOLD_Y,13+(g->clock/7)%4,AMBER);
+    }
+}
+
+/* Beads travel from the root to the crown inside the physical current. A
+   collected flower stays open; an active pump lights the entire watercourse. */
+static void current_lamps(struct Game *g){
+    for (int side=0; side<2; ++side){
+        int root=current_x(side,ROOT_Y);
+        int crown=current_x(side,CROWN_Y);
+        int done=g->flowers & (1<<side);
+        int active=g->flow_time && g->flow_side==side;
+        mark(crown-12,CROWN_Y-12,25,25,1);
+        for (int i=0; i<4; ++i){
+            int off=done ? 6 : active ? 5 : 3;
+            int x=crown+(i==0 ? -off : i==1 ? off : 0);
+            int y=CROWN_Y+(i==2 ? -off : i==3 ? off : 0);
+            disc(x,y,done || active ? 4 : 3,INK);
+            disc(x,y,done || active ? 3 : 2,done ? 0x8ef : active ? AQUA : 0x897);
+        }
+        disc(crown,CROWN_Y,2,done ? AMBER : CREAM);
+        if (done) continue;
+        for (int j=0; j<4; ++j){
+            int y=ROOT_Y-(g->clock/(active ? 1 : 3)+j*18)%(ROOT_Y-CROWN_Y);
+            int x=current_x(side,y);
+            mark(x-3,y-1,7,5,1);
+            line(x-2,y+2,x,y,active ? CREAM : AQUA);
+            line(x,y,x+2,y+2,active ? CREAM : AQUA);
+        }
+        mark(root-10,ROOT_Y-3,21,8,1);
+        line(root-9,ROOT_Y+3,root,ROOT_Y,AMBER);
+        line(root,ROOT_Y,root+9,ROOT_Y+3,AMBER);
+    }
+}
+
+/* Winding in a specimen and paying out the diving bell share a hoist.
+   The cable originates at the switch that actually secured the ball. */
+static void winch(struct Game *g){
+    struct Ball *b=&g->ball[0];
+    int x=b->x/UNIT;
+    int start=b->y/UNIT;
+    int t=WINCH_TICKS-g->cap_time;
+    int y=g->deck==SHELF ? start+t*2 : start-t/2;
+    int top=y<start ? y : start;
+    int span=y<start ? start-y : y-start;
+    mark(x-13,top-11,27,span+26,1);
+    line(x,start,x,y,BRASS);
+    box(x-4,y-9,9,5,AMBER);
+    disc(x,y,8,INK);
+    disc(x,y-1,7,g->deck==GARDEN ? AQUA : BRASS);
+    ring(x,y-1,6,AMBER);
+    disc(x+1,y-2,3,g->deck==WRECK ? AMBER : AQUA);
+    dot(x+2,y-3,PEARL_WHITE);
+    box(x-5,y+6,11,2,BRASS);
+}
+
+/* Plot the ballistic sight with the same gravity and flight time as the coil.
+   A wire crossing this dotted trajectory still interrupts a real shot. */
+static void sight(struct Game *g, struct Ball *b){
+    int x=b->x;
+    int y=b->y;
+    int vx=(sight_x(g,b->sight)*UNIT-x)/SIGHT_FLIGHT;
+    int vy=(sight_y(g)*UNIT-y)/SIGHT_FLIGHT-GRAVITY*(SIGHT_FLIGHT-1)/2;
+    for (int t=1; t<=SIGHT_FLIGHT; ++t){
+        int last_x=x/UNIT;
+        int last_y=y/UNIT;
+        x+=vx;
+        y+=vy;
+        vy+=GRAVITY;
+        if (t%2) continue;
+        int px=x/UNIT;
+        int py=y/UNIT;
+        int left=px<last_x ? px : last_x;
+        int right=px>last_x ? px : last_x;
+        mark(left,py,right-left+2,last_y-py+2,1);
+        line(last_x+1,last_y+1,px+1,py+1,INK);
+        line(last_x,last_y,px,py,CREAM);
+    }
+    int tx=sight_x(g,b->sight);
+    int ty=sight_y(g);
+    mark(tx-7,ty-7,15,15,1);
+    ring(tx,ty,6,INK);
+    ring(tx,ty,5,AMBER);
+    line(tx-7,ty,tx-4,ty,CREAM);
+    line(tx+4,ty,tx+7,ty,CREAM);
 }
 
 /* The vault's brass contacts are solid. The dotted tracks and the spark left
@@ -399,6 +522,37 @@ static void orrery(struct Game *g){
     if (!open){
         for (int i=-1; i<=1; ++i) line(cx-7+i*3,cy+6-i*2,cx+4+i*3,cy-6-i*2,BRASS);
     } else ring(cx,cy,12+(g->clock/4)%5,((g->clock/10)&1) ? AQUA : 0xa77);
+}
+
+/* Exercise the guest's own copy and pointer arithmetic across every packed plate.
+   Published ink sums come from the original, full-color native pixels at press time. */
+char *prove_plates(void){
+    static const unsigned expected[5]={BACKGLASS_INK,PLAYFIELD_INK,MERIDIAN_INK,GARDEN_INK,VAULT_INK};
+    unsigned short *decoded=malloc(PLATE_PIXELS*sizeof(unsigned short));
+    if (!decoded) return "cannot allocate 320x236 pixels for the plate ink check";
+    char *failure=0;
+    for (int i=0; i<5 && !failure; ++i){
+        const unsigned short *src=backglass;
+        if (i==1) src=playfield;
+        if (i==2) src=meridian;
+        if (i==3) src=garden;
+        if (i==4) src=vault;
+        for (int y=0; y<GLASS_H; y+=8){
+            int rows=GLASS_H-y<8 ? GLASS_H-y : 8;
+            src=expand_band(src,decoded+y*GLASS_W,rows*GLASS_W);
+        }
+        unsigned hash=2166136261u;
+        for (int j=0; j<PLATE_PIXELS; ++j) hash=(hash^decoded[j])*16777619u;
+        if (hash!=expected[i]){
+            if (!i) failure="backglass pixels disagree with the signed press proof";
+            if (i==1) failure="Sonar Shelf pixels disagree with the press proof";
+            if (i==2) failure="Meridian Wreck pixels disagree with the press proof";
+            if (i==3) failure="Glass Garden pixels disagree with the press proof";
+            if (i==4) failure="Blackwater pixels disagree with the press proof";
+        }
+    }
+    free(decoded);
+    return failure;
 }
 
 /* Digit masks follow the seven physical bars in clockwise order starting at the top. */
@@ -442,26 +596,33 @@ static void meter(struct Game *g){
 
 /* The order window always names a physical shot and keeps the remaining switches visible. */
 static void order(struct Game *g){
-    const char *top="RING THE BELLS";
-    const char *bottom="3 POP HITS";
+    const char *top="SURVEY THE SHELF";
+    const char *bottom=g->bells ? "ONE NEW BELL" : "TWO DISTINCT POPS";
     if (g->stage==VENTS){ top="SAMPLE VENTS"; bottom=g->vents==1 ? "HIT RIGHT BANK" : g->vents==2 ? "HIT LEFT BANK" : "HIT BOTH BANKS"; }
     if (g->stage==MOON_POOL){ top="SHOOT MOON POOL"; bottom="LOCK IN THE CUP"; }
+    if (g->stage==HATCHES){ top="DROP HATCH DOGS"; bottom="LIT DOG PAYS 2500"; }
+    if (g->stage==CARGO_HOLD){ top="SHOOT OPEN HOLD"; bottom="CARGO"; }
+    if (g->stage==CURRENTS){
+        top=g->flowers==1 ? "RIDE RIGHT PLUME" : g->flowers==2 ? "RIDE LEFT PLUME" : "RIDE EITHER PLUME";
+        bottom="SHOOT UP THE ROOT";
+        if (g->flow_time) bottom=g->flow_side ? "HOLD M TO PUMP" : "HOLD Z TO PUMP";
+        if (g->flowers==3){ top="LENS RECOVERED"; bottom="PEARL PAYS DOUBLE"; }
+    }
     if (g->stage==PEARL){
-        top=g->open_seals==OPEN_SEALS ? "TAKE THE PEARL" : "BREAK THE SEALS";
-        bottom=g->open_seals==OPEN_SEALS ? "SHOOT THE CENTER" : "HIT ORBITING KEYS";
+        top=g->open_seals==OPEN_SEALS ? "SHOOT THE PEARL" : "BREAK THREE SEALS";
+        bottom=g->open_seals==OPEN_SEALS ? "JACKPOT" : "HIT ORBITING KEYS";
     }
     if (g->stage==SALVAGED){ top="PEARL RECOVERED"; bottom="RETURN TO PORT"; }
     patch(210,148,103,24);
     text_at(212,150,top,CREAM,1);
     text_at(212,163,bottom,AQUA,1);
-    if (g->stage==SOUNDINGS){
-        box(212,163,5,7,0x220);
-        digits(212,163,3-g->pings,1,AMBER,1);
-    }
+    if (g->stage==CARGO_HOLD) digits(265,163,cargo_value(g),4,AMBER,1);
+    if (g->stage==PEARL && g->open_seals==OPEN_SEALS)
+        digits(265,163,jackpot_value(g),5,AMBER,1);
 }
 
 /* The telegraph prioritizes plunger feedback and important notices over idle status. */
-static void dispatch(struct Game *g, int ready, int id){
+static void dispatch(struct Game *g, int ready, int id, int cradle){
     patch(209,180,104,23);
     const char *a="";
     const char *b="";
@@ -471,6 +632,10 @@ static void dispatch(struct Game *g, int ready, int id){
         return;
     }
     if (id==TILTED){ a="TILT"; b="COILS OFF"; }
+    else if (cradle>=0){
+        a=cradle ? "TAP Z TO AIM" : "TAP M TO AIM";
+        b=cradle ? "RELEASE M TO FIRE" : "RELEASE Z TO FIRE";
+    } else if (ready && id==BELL_RESCUE){ a="BELL RESCUE"; b="SPACE TO SERVE"; }
     else if (ready){
         a=g->notice==BALL_SAVED && g->notice_time ? "BALL SAVED" : "HOLD SPACE";
         b=g->notice==BALL_SAVED && g->notice_time ? "SPACE TO SERVE" : "RELEASE TO LAUNCH";
@@ -482,9 +647,24 @@ static void dispatch(struct Game *g, int ready, int id){
     else if (id==IRIS_OPEN){ a="THE IRIS OPENS"; b="PEARL EXPOSED"; }
     else if (id==LOCK_BALL){ a="PRESSURE LOCK"; b="FLOODING CHAMBER"; }
     else if (id==MULTIBALL){ a="MULTIBALL"; b="THREE BALLS LIVE"; }
-    else if (id==JACKPOT){ a="PEARL ON BOARD"; b="JACKPOT +25000"; }
+    else if (id==JACKPOT || id==LENS_ABOARD || id==BELL_ABOARD){
+        text_at(212,182,id==JACKPOT ? "PEARL ON BOARD" : id==LENS_ABOARD ? "GLASS LENS ABOARD" : "SHIP BELL ABOARD",AMBER,1);
+        text_at(212,194,"+",AQUA,1);
+        digits(220,194,g->paid,g->paid>=10000 ? 5 : 4,CREAM,1);
+        return;
+    }
+    else if (id==HATCH_OPEN){ a="HOLD IS FLOODING"; b="CASH THE BELL"; }
+    else if (id==SWEEP_HIT){ a="LANTERN SHOT"; b="+2500"; }
+    else if (id==DOG_DOWN){ a="HATCH DOG DOWN"; b="+700"; }
+    else if (id==FLOW_LIT){ a="ROOT PRIMED"; b="RIDE TO THE CROWN"; }
+    else if (id==BLOOM){ a="FIRST BLOOM"; b="12S TO LINK BOTH"; }
+    else if (id==ADD_BALL){ a="RELIEF BALL"; b="MAGAZINE EMPTY"; }
     else if (id==TILT_WARN){ a="CABINET NUDGE"; b="LET IT SETTLE"; }
     else if (id==BALL_LOST && g->finish){ a="FINAL DRAIN"; b="CLOSING DIVE LOG"; }
+    else if (g->deck==VAULT && !g->relief_used && jackpot_value(g)<(g->cargo&GLASS_LENS ? 90000 : 45000)){
+        a="ADD A BALL";
+        b=g->vents==1 ? "HIT RIGHT BANK" : g->vents==2 ? "HIT LEFT BANK" : "HIT BOTH BANKS";
+    }
     else if (g->watch){ a="WATCH MODE"; b="ENTER TO PLAY"; }
     else if (g->saver){ a="BALL SAVE LIT"; b="N  NUDGE"; }
     else { a="DIVE IN PROGRESS"; b="P  PAUSE"; }
@@ -497,47 +677,93 @@ static void instruments(struct Game *g){
     if (g->score!=score_shown){ score_reels(g->score); score_shown=g->score; }
     int depth=dive_depth(g);
     if (depth!=meter_shown){ meter(g); meter_shown=depth; }
-    int ord=g->stage*1000 + g->open_seals*100 + g->pings*10 + g->vents;
+    int detail=g->bells+8*g->vents;
+    if (g->stage==CARGO_HOLD) detail=cargo_value(g);
+    if (g->stage==CURRENTS) detail=g->flowers+4*(g->flow_time ? g->flow_side+1 : 0);
+    if (g->stage==PEARL) detail=g->open_seals+8*(jackpot_value(g)/1000);
+    int ord=g->stage*10000+detail;
     if (ord!=order_shown){ order(g); order_shown=ord; }
     if (g->number!=balls_shown){
-        patch(274,47,39,9);
+        patch(252,47,61,9);
         if (g->watch) text_at(280,48,"WATCH",AMBER,1);
         else {
-            text_at(276,48,"BALL",AQUA,1);
-            digits(305,48,g->number,1,CREAM,1);
+            text_at(253,48,g->practice ? "DRILL" : "BALL",AQUA,1);
+            digits(291,48,g->number,1,CREAM,1);
+            text_at(297,48,"/3",AQUA,1);
         }
         balls_shown=g->number;
     }
+    int cargo=g->cargo+4*g->bell_save;
+    if (cargo!=cargo_shown){
+        patch(285,5,30,17);
+        if (g->cargo & SHIP_BELL){
+            disc(292,13,7,INK);
+            disc(292,12,3,g->bell_save ? AMBER : BRASS);
+            box(288,15,9,2,g->bell_save ? CREAM : BRASS);
+            dot(292,18,AMBER);
+        }
+        if (g->cargo & GLASS_LENS){
+            disc(307,13,7,INK);
+            ring(307,13,5,AQUA);
+            disc(307,13,3,0x8a5);
+            dot(306,12,PEARL_WHITE);
+        }
+        cargo_shown=cargo;
+    }
     int ready=0;
-    for (int i=0; i<BALLS; ++i) if (g->ball[i].state==READY) ready=1;
-    int id = g->tilt ? TILTED : g->notice_time ? g->notice : QUIET;
-    int mode=id + 32*(ready + 2*(g->saver>0) + 4*(g->charge ? 1+(g->charge-1)/5 : 0));
-    if (mode!=telegraph_shown){ dispatch(g,ready,id); telegraph_shown=mode; }
+    int cradle=-1;
+    for (int i=0; i<BALLS; ++i){
+        if (g->ball[i].state==READY) ready=1;
+        if (g->ball[i].state==CRADLED) cradle=g->ball[i].side;
+    }
+    int id=g->tilt ? TILTED : g->notice_time ? g->notice : QUIET;
+    int mode=id+32*(ready+2*(g->saver>0)+4*(g->charge ? 1+(g->charge-1)/5 : 0));
+    mode+=2048*(cradle+1)+8192*(g->vents+4*g->relief_used);
+    if (g->deck==VAULT) mode+=65536*(jackpot_value(g)/1000);
+    if (mode!=telegraph_shown){ dispatch(g,ready,id,cradle); telegraph_shown=mode; }
 }
 
-/* Reset gauges along with the print after a sheet has covered the table. */
+/* All pictures are full-resolution native plates; changing decks invalidates every gauge. */
+static const unsigned short *table_plate(int deck){
+    if (deck==WRECK) return meridian;
+    if (deck==GARDEN) return garden;
+    if (deck==VAULT) return vault;
+    return playfield;
+}
+
+/* Restore the right print after a modal sheet, including a pending voyage choice. */
 void show_table(struct Game *g){
-    sound_scene(g->stage>=PEARL);
-    reset_plate(g->stage>=PEARL ? vault : playfield);
+    if (g->chart_time){ show_route(g); return; }
+    sound_scene(g->deck);
+    reset_plate(table_plate(g->deck));
+    route_shown=-1;
     score_shown=-1;
     order_shown=-1;
     telegraph_shown=-1;
     meter_shown=-1;
     balls_shown=-1;
+    cargo_shown=-1;
 }
 
-/* Draw insert halos underneath the bats and balls so their silhouettes are always legible. */
+/* Draw insert halos and sight marks under the mechanical pieces and the balls. */
 void draw_table(struct Game *g){
-    if (g->stage>=PEARL && plate!=vault) show_table(g);
+    if (g->chart_time){
+        if (mounted_rom!=backglass || route_shown!=g->choice) show_route(g);
+        return;
+    }
+    if (mounted_rom!=table_plate(g->deck)) show_table(g);
     erase_pieces();
     inserts(g);
-    if (g->cap_time) descend(g);
-    if (g->stage>=PEARL) orrery(g);
+    if (g->deck==WRECK) hatch_lamps(g);
+    if (g->deck==GARDEN) current_lamps(g);
+    if (g->deck==VAULT) orrery(g);
+    if (g->cap_time) winch(g);
+    for (int i=0; i<BALLS; ++i) if (g->ball[i].state==CRADLED) sight(g,&g->ball[i]);
     bat(0,g->flip[0]);
     bat(1,g->flip[1]);
     for (int i=0; i<BALLS; ++i){
         struct Ball *b=&g->ball[i];
-        if (b->state==READY || b->state==ROLLING) chrome(b,g->stage==PEARL);
+        if (b->state==READY || b->state==ROLLING || b->state==CRADLED) chrome(b,g->deck==VAULT);
     }
     if (g->stage==SALVAGED){
         int y=VAULT_Y-((105-g->finish)/3);
@@ -571,6 +797,65 @@ static void sheet(const char *kind, const char *heading){
     }
 }
 
+/* Names on the manifest match the plates mounted inside the cabinet. */
+static const char *site_name(int deck){
+    if (deck==WRECK) return "MERIDIAN WRECK";
+    if (deck==GARDEN) return "GLASS GARDEN";
+    if (deck==VAULT) return "BLACKWATER";
+    return "SONAR SHELF";
+}
+
+/* The brass clip holds an illustration-only print. Captions never pass through a scaler. */
+static void postcard(int x, int y, int deck){
+    const unsigned short *src=postcards[deck][0];
+    box(x-2,y-2,CARD_W+4,CARD_H+4,BRASS);
+    for (int row=0; row<CARD_H; ++row){
+        unsigned short *dst=pixels+(y+row)*GLASS_W+x;
+        for (int col=0; col<CARD_W; ++col) *dst++=*src++;
+    }
+}
+
+/* A practice ticket starts any single plate and keeps ranked expeditions separate. */
+void show_chart(int deck){
+    sound_scene(SHELF);
+    sheet("PELAGIC / UNRANKED PRACTICE","CHART ROOM");
+    text_at(25,74,"CHOOSE A PLAYFIELD",PETROL,1);
+    for (int i=0; i<DECKS; ++i){
+        int y=94+19*i;
+        if (i==deck) box(25,y-4,131,15,PETROL);
+        disc(31,y+3,2,i==deck ? AMBER : BRASS);
+        text_at(39,y,site_name(i),i==deck ? CREAM : INK,1);
+    }
+    postcard(168,91,deck);
+    const char *prize="THE MOON POOL";
+    if (deck==WRECK) prize="THE SHIP BELL";
+    if (deck==GARDEN) prize="THE GLASS LENS";
+    if (deck==VAULT) prize="THE BLACK PEARL";
+    text_at(169,154,prize,INK,1);
+    text_at(25,178,"THREE BALLS. THIS TICKET PLAYS ONE SITE.",PETROL,1);
+    text_at(25,198,"ARROWS  PICK     ENTER  PLAY     ESC  BACK",INK,1);
+}
+
+/* The fork is only offered with the ball safe in the bell. The live choice
+   spells out the benefit of each specimen before the diver sets a course. */
+static void show_route(struct Game *g){
+    sheet("PELAGIC / EXPEDITION CHART",g->cargo ? "PRESS YOUR LUCK" : "CHOOSE A SITE");
+    for (int i=0; i<2; ++i){
+        int x=i ? 165 : 27;
+        int deck=route_deck(g,i);
+        int selected=i==g->choice;
+        box(x-4,72,132,94,selected ? PETROL : 0xade);
+        postcard(x,78,deck);
+        text_at(x,137,site_name(deck),selected ? CREAM : INK,1);
+        const char *prize=deck==WRECK ? "SAVE ONE DRAIN" : deck==GARDEN ? "DOUBLE THE PEARL" : "GO FOR THE PEARL";
+        text_at(x,151,prize,selected ? AQUA : PETROL,1);
+        if (selected) box(x-2,73,128,2,AMBER);
+    }
+    text_at(25,178,g->cargo ? "TRY ANOTHER SITE ON YOUR REMAINING BALLS." : "ONE RECOVERY OPENS THE BLACKWATER VAULT.",PETROL,1);
+    text_at(25,198,g->watch ? "WATCH DIVE     ENTER  START YOUR OWN" : "Z / M  PICK     SPACE OR ENTER  DIVE",INK,1);
+    route_shown=g->choice;
+}
+
 /* Render a boxed operator key on the field card, with its action beside it. */
 static void key_row(int y, const char *key, const char *action){
     box(25,y-3,47,14,PETROL);
@@ -579,52 +864,66 @@ static void key_row(int y, const char *key, const char *action){
 }
 
 /* Pause preserves the balls, timer, tilt pendulum and plunger until play resumes. */
-void show_pause(int sound_on){
+void show_pause(int sound_on, int practice){
     sheet("PELAGIC / CABINET CONTROLS","DIVE ON HOLD");
     key_row(81,"P / ESC","RESUME THIS BALL");
     key_row(104,"H","OPEN THE FIELD GUIDE");
     key_row(127,"S",sound_on ? "SOUND ON / SWITCH OFF" : "SOUND OFF / SWITCH ON");
-    key_row(150,"Q","ABANDON DIVE TO TITLE");
+    key_row(150,"Q",practice ? "RETURN TO THE CHART ROOM" : "ABANDON DIVE TO TITLE");
     box(24,182,269,1,BRASS);
     text_at(25,194,"THREE BALLS PER DIVE. EARLY DRAINS SAVE.",PETROL,1);
 }
 
-/* The second leaf pairs shot names with their actual locations on a pocket field plan. */
+/* Each field-guide leaf pairs a site photograph with its physical shots and
+   reward. Opening the guide during play bookmarks the currently mounted plate. */
 void show_guide(int page){
-    sheet(page ? "FIELD GUIDE / 2 OF 2" : "FIELD GUIDE / 1 OF 2",
-          page ? "DIVE ORDERS" : "AT THE GLASS");
     if (!page){
-        key_row(78,"SPACE","HOLD TO CHARGE. RELEASE TO FIRE.");
-        key_row(98,"Z / M","LEFT AND RIGHT FLIPPERS.");
-        key_row(118,"ARROWS","LEFT / RIGHT ALSO FLIP.");
-        key_row(138,"N / UP","NUDGE. THREE QUICK SHOVES TILT.");
-        key_row(158,"P / S","PAUSE / TOGGLE SOUND.");
-        text_at(25,180,"HOLD A FLIPPER TO CRADLE A SLOW BALL.",PETROL,1);
-        text_at(25,195,"ENTER  DIVE ORDERS     ESC  BACK",INK,1);
+        sheet("FIELD GUIDE / AT THE GLASS","BALL CONTROL");
+        key_row(80,"SPACE","HOLD TO CHARGE. RELEASE TO SERVE.");
+        key_row(100,"Z / M","TAP TO FLIP. HOLD TO CATCH.");
+        key_row(120,"CAUGHT","TAP THE OTHER BAT TO AIM.");
+        key_row(140,"SHOOT","RELEASE THE BAT HOLDING THE BALL.");
+        key_row(160,"N / UP","NUDGE. THREE QUICK SHOVES TILT.");
+        text_at(25,179,"LEFT / RIGHT ALSO FLIP. P PAUSES. S MUTES.",PETROL,1);
     } else {
-        box(25,73,68,107,PETROL);
-        line(30,147,30,88,AQUA); line(30,88,40,78,AQUA);
-        line(40,78,77,78,AQUA); line(77,78,88,88,AQUA);
-        line(88,88,88,151,AQUA);
-        line(30,147,49,165,AQUA); line(88,151,68,165,AQUA);
-        line(49,165,56,168,AMBER); line(68,165,62,168,AMBER);
-        for (int i=0; i<3; ++i){
-            int x=i==0 ? 44 : i==1 ? 73 : 59;
-            int y=i==2 ? 111 : 96;
-            disc(x,y,4,RED); dot(x-1,y-1,CREAM);
+        int deck=page-1;
+        sheet("FIELD GUIDE / EXPEDITION CHART",site_name(deck));
+        postcard(26,75,deck);
+        const char *depth="0200-1800 M";
+        const char *specimen="MOON POOL";
+        const char *reward="OPENS THE CHART";
+        const char *a="RING TWO DIFFERENT BELLS TO SURVEY THE SHELF.";
+        const char *b="A LIT TOP-LANE SKILL SHOT SKIPS THE SURVEY.";
+        const char *c="THEN HIT BOTH SIDE BANKS AND THE MOON POOL.";
+        const char *e="AT THE SPRING Z/M MOVES THE LIT SKILL LANE.";
+        if (deck==WRECK){
+            depth="3200 M"; specimen="SHIP BELL"; reward="SAVES ONE DRAIN";
+            a="DROP THE THREE DOGS ACROSS THE CARGO HATCH.";
+            b="THE MOVING LANTERN PAYS 2500 FOR A LIT DOG.";
+            c="SHOOT THE OPEN HOLD TO LIFT THE SHIP BELL.";
+            e="THE FLOOD LOWERS ITS VALUE FROM 8000 TO 2000.";
+        } else if (deck==GARDEN){
+            depth="4800 M"; specimen="GLASS LENS"; reward="DOUBLES THE PEARL";
+            a="SHOOT UP THROUGH A ROOT AT THE BOTTOM.";
+            b="HOLD ITS FLIPPER TO PUMP WATER TO THE CROWN.";
+            c="BLOOM BOTH CROWNS TO GROW THE GLASS LENS.";
+            e="LINK THE TWO WITHIN 12 SECONDS FOR 4000 MORE.";
+        } else if (deck==VAULT){
+            depth="6800 M"; specimen="BLACK PEARL"; reward="UP TO 90000";
+            a="HIT ALL THREE ORBITING KEYS THEN THE PEARL.";
+            b="AFTER A DRAIN HIT BOTH BANKS TO ADD ONE BALL.";
+            c="ONE BALL PAYS 25000. EACH EXTRA ADDS 10000.";
+            e="THE GLASS LENS DOUBLES THE ENTIRE JACKPOT.";
         }
-        ring(59,90,4,AMBER);
-        line(32,128,37,121,AMBER); line(85,128,81,121,AMBER);
-        text_at(102,77,"1  SOUND THE BELLS",INK,1);
-        text_at(102,89,"RING ANY THREE POPS.",PETROL,1);
-        text_at(102,106,"2  SAMPLE EACH VENT",INK,1);
-        text_at(102,118,"HIT BOTH AMBER SIDE BANKS.",PETROL,1);
-        text_at(102,135,"3  LOCK THE MOON POOL",INK,1);
-        text_at(102,147,"DESCEND TO THE LOWER DECK.",PETROL,1);
-        text_at(102,164,"4  OPEN THE PEARL VAULT",INK,1);
-        text_at(102,176,"HIT 3 KEYS THEN THE PEARL.",PETROL,1);
-        text_at(25,197,"ENTER  BACK TO CABINET",INK,1);
+        text_at(161,78,depth,PETROL,1);
+        text_at(161,97,specimen,INK,1);
+        text_at(161,113,reward,PETROL,1);
+        text_at(25,138,a,INK,1);
+        text_at(25,151,b,PETROL,1);
+        text_at(25,164,c,INK,1);
+        text_at(25,177,e,PETROL,1);
     }
+    text_at(25,198,"ARROWS  TURN PAGE     H / ESC  CLOSE",INK,1);
 }
 
 /* A fresh machine has genuinely empty score rows. A pearl marks a recovered specimen. */
@@ -650,13 +949,26 @@ void show_log(struct Log *log){
 
 /* A qualifying diver signs the result card before it goes into the persistent log. */
 void show_result(struct Game *g, int place, char *name, int failure){
+    if (g->practice){
+        int cleared=g->stage==SALVAGED || g->ball[0].state==LOCKED;
+        sheet("PELAGIC / PRACTICE TICKET",cleared ? "SITE CLEARED" : "BACK ON DECK");
+        postcard(26,78,g->deck);
+        text_at(160,84,site_name(g->deck),INK,1);
+        text_at(160,104,"POINTS",PETROL,1);
+        digits(160,116,g->score,7,INK,2);
+        text_at(26,153,"ENTER  PLAY THIS SITE AGAIN",INK,1);
+        text_at(26,175,"C / ESC  CHOOSE ANOTHER PLAYFIELD",PETROL,1);
+        return;
+    }
     int won=g->stage==SALVAGED;
     sheet(won ? "SALVAGE RECEIPT / SPECIMEN H-01" : "SALVAGE RECEIPT / END OF SHIFT",
           won ? "PEARL RECOVERED" : "BACK IN PORT");
     text_at(25,77,won ? "ONE BLACK PEARL. ALL HANDS ACCOUNTED FOR." : "THE CREW HAULS YOUR DIVING BELL ABOARD.",PETROL,1);
     text_at(26,99,"POINTS",INK,1); digits(26,112,g->score,7,INK,2);
-    text_at(155,99,"DEPTH / METERS",INK,1); digits(155,112,dive_depth(g),4,INK,2);
+    text_at(155,99,"DEPTH / METERS",INK,1); digits(155,112,logged_depth(g),4,INK,2);
     box(25,136,267,1,BRASS);
+    if (g->cargo) text_at(26,181,g->cargo==(SHIP_BELL|GLASS_LENS) ? "CARGO / SHIP BELL + GLASS LENS" :
+        (g->cargo&SHIP_BELL) ? "CARGO / SHIP BELL" : "CARGO / GLASS LENS",PETROL,1);
     if (g->watch){
         text_at(26,150,"WATCH DIVE COMPLETE",INK,1);
         text_at(26,170,"ENTER  TAKE THE NEXT SHIFT",PETROL,1);

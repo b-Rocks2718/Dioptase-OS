@@ -11,6 +11,8 @@
 
 extern const signed char groove[MUSIC_SAMPLES];
 extern const signed char undertow[DEEP_SAMPLES];
+extern const signed char salvage[SALVAGE_SAMPLES];
+extern const signed char bellows[BELLOWS_SAMPLES];
 extern const signed char strikes[STRIKE_SAMPLES];
 
 /* Each voice can change playback rate without changing the other coils or the music. */
@@ -25,8 +27,8 @@ static struct Voice voices[3];
 static int next_voice;
 static int music_pos;
 static int enabled;
-static int deep_wanted;
-static int deep_playing;
+static int wanted_deck;
+static int playing_deck;
 static int music_gain=80;
 static short pending[CHUNK];
 static int pending_at;
@@ -64,30 +66,36 @@ void sound_event(int event, int pitch){
         case FLIP_SOUND: strike(FLIP_AT,FLIP_LEN,128,98); break;
         case LAUNCH: strike(SPRING_AT,SPRING_LEN,128,122); break;
         case PING: strike(BELL_AT,BELL_LEN,114+pitch*20,147); break;
-        case KEY_STRIKE: strike(METAL_AT,METAL_LEN,175,142); break;
-        case IRIS_OPEN: strike(CHIME_AT,CHIME_LEN,155,149); break;
+        case SWEEP_HIT: case BLOOM: strike(CHIME_AT,CHIME_LEN,150,141); break;
+        case DOG_DOWN: case KEY_STRIKE: strike(METAL_AT,METAL_LEN,175,142); break;
+        case HATCH_OPEN: case IRIS_OPEN: strike(CHIME_AT,CHIME_LEN,155,149); break;
         case VENT_HIT: strike(METAL_AT,METAL_LEN,134,133); break;
-        case SHOVE: strike(KICK_AT,KICK_LEN,121,132); break;
+        case CAUGHT: case SHOVE: strike(KICK_AT,KICK_LEN,121,132); break;
         case TILTED: case TILT_WARN: strike(BUZZ_AT,BUZZ_LEN,108,104); break;
         case BALL_LOST: strike(DRAIN_AT,DRAIN_LEN,110,134); break;
         case LOCK_BALL: strike(DIVE_AT,DIVE_LEN,108,137); break;
         case MULTIBALL: case JACKPOT: strike(PEARL_AT,PEARL_LEN,128,139); break;
+        case FLOW_LIT: strike(BELL_AT,BELL_LEN,169,102); break;
+        case BELL_ABOARD: case LENS_ABOARD: case ADD_BALL: case BELL_RESCUE:
         case SKILL: case ORDER_UP: case BALL_SAVED: strike(CHIME_AT,CHIME_LEN,128,125); break;
     }
 }
 
-/* Request the vault score or surface score. The mixer switches at zero gain. */
-void sound_scene(int deep){ deep_wanted=deep; }
+/* The new deck takes over its own downbeat after the previous cue fades out. */
+void sound_scene(int deck){ wanted_deck=deck; }
 
 /* Upsample the music 2:1 at the documented 25,000 Hz, mix the coils, then saturate. */
 static void synth(int count){
-    if (!music_gain && deep_wanted!=deep_playing){
+    if (!music_gain && wanted_deck!=playing_deck){
         music_pos=0;
-        deep_playing=deep_wanted;
+        playing_deck=wanted_deck;
     }
-    const signed char *track=deep_playing ? undertow : groove;
-    int length=deep_playing ? DEEP_SAMPLES : MUSIC_SAMPLES;
-    int goal=deep_playing==deep_wanted ? 80 : 0;
+    const signed char *track=groove;
+    int length=MUSIC_SAMPLES;
+    if (playing_deck==WRECK){ track=salvage; length=SALVAGE_SAMPLES; }
+    if (playing_deck==GARDEN){ track=bellows; length=BELLOWS_SAMPLES; }
+    if (playing_deck==VAULT){ track=undertow; length=DEEP_SAMPLES; }
+    int goal=playing_deck==wanted_deck ? 80 : 0;
     for (int i = 0; i < count; ++i){
         if (!(i&7) && music_gain!=goal) music_gain += music_gain<goal ? 1 : -1;
         int j = music_pos/2;

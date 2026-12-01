@@ -3,15 +3,8 @@
    All dimensions here describe the game, independent of device timing. */
 #include "hadal.h"
 
-static const struct Rail rails[33] = {
+static const struct Rail common_rails[27] = {
 #include "rails.inc"
-};
-const struct Pop pops[POPS] = {
-#include "pops.inc"
-};
-
-const struct Pop deep_pops[POPS] = {
-#include "deep_pops.inc"
 };
 
 /* Sampled centerline of a 32-pixel flipper from rest to full stroke. */
@@ -41,7 +34,7 @@ static int magnitude(int x, int y){
 }
 
 /* Major events keep the telegraph long enough to read through subsequent hits. */
-static void announce(struct Game *g, int event, int duration){
+void announce(struct Game *g, int event, int duration){
     g->sound = event;
     if (duration >= 60 || g->notice_time < 30){
         g->notice = event;
@@ -50,12 +43,12 @@ static void announce(struct Game *g, int event, int duration){
 }
 
 /* A tilted machine still resolves contact but its score reels are disconnected. */
-static void award(struct Game *g, int value){
+void award(struct Game *g, int value){
     if (!g->tilt) g->score = clamp(g->score + value, 0, SCORE_LIMIT);
 }
 
 /* Only a fresh serve arms the skill switch. A return to the same alley cannot cash it twice. */
-static void rack(struct Game *g, struct Ball *ball, int new_serve){
+void rack(struct Game *g, struct Ball *ball, int new_serve){
     ball->state = READY;
     ball->x = SHOOT_X * UNIT;
     ball->y = SHOOT_Y * UNIT;
@@ -76,14 +69,6 @@ void new_dive(struct Game *g, int watch){
     rack(g, &g->ball[0], 1);
 }
 
-/* The gauge descends from the shelf to the trench as the dive card fills. */
-int dive_depth(struct Game *g){
-    if (g->stage == SOUNDINGS) return 200 + g->pings * 450;
-    if (g->stage == VENTS) return g->vents ? 2900 : 1800;
-    if (g->stage == MOON_POOL) return g->cap_time ? 4500+(60-g->cap_time)*2300/60 : 4500;
-    return 6800;
-}
-
 /* Expand a completed order, with a knock that cuts through the ordinary bells. */
 static void advance(struct Game *g, int stage){
     g->stage = stage;
@@ -98,15 +83,19 @@ static void pop_hit(struct Game *g, int index){
     if (g->tilt) return;
     award(g, g->stage == PEARL ? 900 : 300);
     announce(g, PING, 24);
-    if (g->stage == SOUNDINGS && ++g->pings == 3) advance(g, VENTS);
+    if (g->stage == SOUNDINGS){
+        g->bells |= 1<<index;
+        if (g->bells & (g->bells-1)) advance(g, VENTS);
+    }
 }
 
-/* Both sample banks must close before the pool opens. On the deep deck they remain scoring rubbers. */
+/* Both sample banks must close before the pool opens. In Blackwater they can vend a relief ball. */
 static void vent_hit(struct Game *g, int side){
     g->vent_light[side] = 20;
     if (g->tilt) return;
     award(g, 450);
     announce(g, VENT_HIT, 32);
+    if (g->stage==PEARL) relief_bank(g,side);
     if (g->stage == VENTS){
         int mask = 1 << side;
         if (!(g->vents & mask)) award(g, 1200);
@@ -160,15 +149,21 @@ static int in_span(int pos, int a, int b, int margin){
 }
 
 /* Resolve static metal and rubber. Slings kick diagonally off their live face. */
-static void rails_hit(struct Game *g, struct Ball *b){
+static void rails_hit(struct Game *g, struct Ball *b, const struct Rail *rails, int count){
     int x = b->x / UNIT;
     int y = b->y / UNIT;
-    for (unsigned i = 0; i < sizeof(rails)/sizeof(rails[0]); ++i){
+    for (int i = 0; i < count; ++i){
         const struct Rail *r = &rails[i];
         if (!in_span(y, r->ay, r->by, 6) || !in_span(x, r->ax, r->bx, 6)) continue;
+        int dog=r->material-DOG_PORT;
+        if (dog>=0 && (g->dogs & (1<<dog))) continue;
         int taper=r->material==RETURN_LEFT ? -2 : r->material==RETURN_RIGHT ? 2 : 0;
         int radius=BALL_RADIUS+(taper<0 ? 3 : 1);
         if (!segment(b,r->ax,r->ay,r->bx,r->by,radius*UNIT,0,0,170,taper)) continue;
+        if (dog>=0){
+            hatch_hit(g,dog);
+            continue;
+        }
         if (b->cooldown) continue;
         if (r->material == SLING){
             int side = r->ax > POOL_X;
@@ -190,7 +185,7 @@ static void rails_hit(struct Game *g, struct Ball *b){
 /* Kicker coils push radially away from the cap, with a small alternating tangential
    component to break otherwise perfectly vertical repeats. */
 static void bumpers_hit(struct Game *g, struct Ball *b){
-    const struct Pop *caps = g->stage >= PEARL ? deep_pops : pops;
+    const struct Pop *caps = layouts[g->deck].pops;
     for (int i = 0; i < POPS; ++i){
         int dx = b->x - caps[i].x*UNIT;
         int dy = b->y - caps[i].y*UNIT;
@@ -217,7 +212,22 @@ static void flipper_hit(struct Game *g, struct Ball *b, int side, int previous){
     int dy = flip_dy[step];
     int vx = (dx - flip_dx[previous]*sign)*STEPS*UNIT;
     int vy = (dy - flip_dy[previous])*STEPS*UNIT;
-    segment(b, pivot,PIVOT_Y, pivot+dx,PIVOT_Y+dy, (BALL_RADIUS+3)*UNIT, vx,vy,105,0);
+    int descending=b->vy>0;
+    int slow=b->vx*b->vx+b->vy*b->vy <= (8*UNIT)*(8*UNIT);
+    int above=(b->y-PIVOT_Y*UNIT)*flip_dx[step] < (b->x-pivot*UNIT)*sign*dy;
+    if (!segment(b,pivot,PIVOT_Y,pivot+dx,PIVOT_Y+dy,(BALL_RADIUS+3)*UNIT,vx,vy,105,0)) return;
+    if (g->tilt || step!=FLIP_STEPS || previous!=step || !descending || !above || !slow) return;
+    for (int i=0; i<BALLS; ++i){
+        if (g->ball[i].state==CRADLED && g->ball[i].side==side) return;
+    }
+    b->state=CRADLED;
+    b->side=side;
+    b->sight=SIGHTS/2;
+    b->x=(pivot+sign*12)*UNIT;
+    b->y=(PIVOT_Y-14)*UNIT;
+    b->vx=0;
+    b->vy=0;
+    announce(g,CAUGHT,35);
 }
 
 /* Share normal velocity between equal masses while leaving tangential motion alone. */
@@ -270,21 +280,42 @@ static void turn_wheel(struct Game *g){
     }
 }
 
-/* When the diving bell reaches the vault, three launch sockets fire across the upper deck. */
-static void release_pool(struct Game *g){
-    for (int i = 0; i < BALLS; ++i){
-        struct Ball *b = &g->ball[i];
-        b->state = ROLLING;
-        b->x = (VAULT_X + (i-1)*35)*UNIT;
-        b->y = (32 + i*4)*UNIT;
-        b->vx = (i-1)*120;
-        b->vy = 800+i*110;
-        b->skill = 0;
-        b->cooldown = 5;
+/* The sight drum is graduated against the current bank. Its endpoints on the
+   survey deck can address the outboard vents, beyond the ordinary pop bumpers. */
+int sight_x(struct Game *g, int sight){
+    if (g->stage==VENTS){
+        if (!sight) return 16;
+        if (sight==SIGHTS-1) return 169;
     }
-    g->stage = PEARL;
-    g->saver = SAVE_TICKS;
-    announce(g, MULTIBALL, 120);
+    return 26+33*sight;
+}
+
+/* Each graduation marks a point on the glass. Intervening metal stays solid. */
+int sight_y(struct Game *g){
+    if (g->stage==MOON_POOL) return POOL_Y;
+    if (g->stage==VENTS) return 112;
+    if (g->stage==HATCHES) return 79;
+    if (g->stage==CARGO_HOLD) return HOLD_Y;
+    if (g->stage==CURRENTS) return ROOT_Y;
+    if (g->stage==PEARL) return VAULT_Y;
+    return 59;
+}
+
+/* Tap the far bat to index the sight; release the supporting bat to shoot.
+   The spring compensates for twenty ticks of gravity. Wires, current and
+   other balls can interrupt the sight line before the marked distance. */
+static void cradle_tick(struct Game *g, struct Ball *b, struct Controls *k){
+    int hold=b->side ? k->right : k->left;
+    int index=b->side ? k->left : k->right;
+    if (hold && !g->tilt){
+        if (index && !g->pressed[1-b->side]) b->sight=(b->sight+1)%SIGHTS;
+        return;
+    }
+    b->state=ROLLING;
+    if (g->tilt) return;
+    b->vx=(sight_x(g,b->sight)*UNIT-b->x)/SIGHT_FLIGHT;
+    b->vy=(sight_y(g)*UNIT-b->y)/SIGHT_FLIGHT-GRAVITY*(SIGHT_FLIGHT-1)/2;
+    g->sound=LAUNCH;
 }
 
 /* Hit separate orbiting contacts to retract the dome, then shoot the exposed pearl.
@@ -309,7 +340,8 @@ static void vault_hit(struct Game *g, struct Ball *b){
     if (g->open_seals!=OPEN_SEALS || g->tilt){
         bounce(b,dx,dy,14*UNIT,0,0,208);
     } else if (dx*dx+dy*dy < (9*UNIT)*(9*UNIT)){
-        award(g,25000);
+        g->paid=jackpot_value(g);
+        award(g,g->paid);
         b->state=LOCKED;
         b->x=VAULT_X*UNIT;
         b->y=VAULT_Y*UNIT;
@@ -327,6 +359,7 @@ static void switches(struct Game *g, struct Ball *b, int old_y){
         int lane = x < 69 ? 0 : x < 112 ? 1 : 2;
         b->skill = 0;
         if (lane == g->skill_lane && !g->tilt){
+            if (g->stage==SOUNDINGS) advance(g,VENTS);
             award(g, 2400);
             announce(g, SKILL, 75);
         }
@@ -335,15 +368,24 @@ static void switches(struct Game *g, struct Ball *b, int old_y){
         int dx = x - POOL_X;
         int dy = y - POOL_Y;
         if (dx*dx + dy*dy <= POOL_RADIUS*POOL_RADIUS){
-            b->state = LOCKED;
-            b->x = POOL_X*UNIT;
-            b->y = POOL_Y*UNIT;
-            g->cap_time = 60;
             award(g, 5000);
-            announce(g, LOCK_BALL, 60);
+            secure_ball(g,b,POOL_X,POOL_Y,LOCK_BALL);
+            return;
         }
     }
-    if (y > SHOOT_Y && x > 178 && b->vy > 0) rack(g, b, 0);
+    if (g->deck==WRECK || g->deck==GARDEN) site_switches(g,b,old_y);
+    if (y > SHOOT_Y && x > 178 && b->vy > 0){
+        /* Only one ball fits against the spring. Its rollover switch auto-fires
+           a second arrival, preserving both the waiting ball and its charge. */
+        for (int i=0; i<BALLS; ++i){
+            if (g->ball[i].state==READY){
+                b->vx=0;
+                b->vy=-8*UNIT;
+                return;
+            }
+        }
+        rack(g,b,0);
+    }
     else if (y > GLASS_H + BALL_RADIUS) b->state = EMPTY;
 }
 
@@ -367,7 +409,9 @@ static void substep(struct Game *g, struct Controls *k){
         int old_y = b->y;
         b->x += b->vx / STEPS;
         b->y += b->vy / STEPS;
-        rails_hit(g,b);
+        rails_hit(g,b,common_rails,sizeof(common_rails)/sizeof(common_rails[0]));
+        const struct Layout *layout=&layouts[g->deck];
+        rails_hit(g,b,layout->rails,layout->rail_count);
         bumpers_hit(g,b);
         if (g->stage==PEARL){
             vault_hit(g,b);
@@ -375,15 +419,23 @@ static void substep(struct Game *g, struct Controls *k){
         }
         if (b->y > (PIVOT_Y-24)*UNIT && b->y < (PIVOT_Y+23)*UNIT){
             flipper_hit(g,b,0,prev_left);
-            flipper_hit(g,b,1,prev_right);
+            if (b->state==ROLLING) flipper_hit(g,b,1,prev_right);
+            if (b->state==CRADLED) continue;
         }
         limit_speed(b);
         switches(g,b,old_y);
     }
     for (int i = 0; i < BALLS; ++i){
         if (g->ball[i].state != ROLLING) continue;
-        for (int j = i+1; j < BALLS; ++j){
-            if (g->ball[j].state == ROLLING) ball_pair(&g->ball[i], &g->ball[j]);
+        for (int j=0; j<BALLS; ++j){
+            struct Ball *other=&g->ball[j];
+            if (other->state==ROLLING && j>i) ball_pair(&g->ball[i],other);
+            if (other->state!=CRADLED) continue;
+            int dx=g->ball[i].x-other->x;
+            int dy=g->ball[i].y-other->y;
+            int diameter=2*BALL_RADIUS*UNIT;
+            if (dx>-diameter && dx<diameter && dy>-diameter && dy<diameter)
+                bounce(&g->ball[i],dx,dy,diameter,0,0,180);
         }
     }
 }
@@ -413,6 +465,9 @@ static void drain(struct Game *g){
     if (g->saver > 0 && !g->tilt){
         g->saver = 0;
         announce(g, BALL_SAVED, 85);
+    } else if (g->bell_save && !g->tilt){
+        g->bell_save=0;
+        announce(g,BELL_RESCUE,100);
     } else {
         if (g->number == 3){
             g->finish = 65;
@@ -425,6 +480,7 @@ static void drain(struct Game *g){
     }
     g->tilt = 0;
     g->stress = 0;
+    g->flow_time = 0;
     rack(g,&g->ball[0],1);
 }
 
@@ -437,7 +493,11 @@ void table_tick(struct Game *g, struct Controls *keys){
         if (!--g->finish) g->over = 1;
         return;
     }
+    if (g->cap_time || g->chart_time){ travel_tick(g,keys); return; }
     if (g->saver) --g->saver;
+    if (g->hurry) --g->hurry;
+    if (g->flow_time) --g->flow_time;
+    if (g->link_time) --g->link_time;
     if (g->stress) --g->stress;
     if (g->notice_time) --g->notice_time;
     for (int i = 0; i < POPS; ++i) if (g->pop_light[i]) --g->pop_light[i];
@@ -445,7 +505,6 @@ void table_tick(struct Game *g, struct Controls *keys){
         if (g->vent_light[i]) --g->vent_light[i];
         if (g->sling_light[i]) --g->sling_light[i];
     }
-    if (g->cap_time && !--g->cap_time) release_pool(g);
     if (g->stage==PEARL) turn_wheel(g);
     if (keys->nudge) nudge(g, keys->nudge);
     for (int i = 0; i < BALLS; ++i){
@@ -466,44 +525,20 @@ void table_tick(struct Game *g, struct Controls *keys){
                 g->served = 1;
                 announce(g, LAUNCH, 30);
             }
+        } else if (b->state==CRADLED){
+            cradle_tick(g,b,keys);
         } else if (b->state == ROLLING){
-            b->vy += 18;
+            b->vy += GRAVITY;
+            if (g->stage==CURRENTS) pump_current(g,b,keys);
             b->vx -= b->vx / 600;
         }
     }
+    g->pressed[0]=keys->left!=0;
+    g->pressed[1]=keys->right!=0;
     for (int s = 0; s < STEPS; ++s){
         substep(g,keys);
-        if (g->finish) return;
+        if (g->finish || g->cap_time) return;
     }
     for (int i = 0; i < BALLS; ++i) if (g->ball[i].state != EMPTY) return;
     drain(g);
-}
-
-/* Watch mode reads the same ball positions and operates the same buttons as a player.
-   It releases the flipper after each stroke so a later shot has a fresh backswing. */
-void autopilot(struct Game *g, struct Controls *keys){
-    keys->pull = 0;
-    keys->release = 0;
-    keys->nudge = 0;
-    for (int s = 0; s < 2; ++s) if (g->bot_hold[s]) --g->bot_hold[s];
-    for (int i = 0; i < BALLS; ++i){
-        struct Ball *b = &g->ball[i];
-        if (b->state == READY){
-            keys->pull = 1;
-            keys->release = g->charge >= 24 + (g->plunges * 13) % 35;
-            continue;
-        }
-        if (b->state != ROLLING) continue;
-        int x = b->x / UNIT;
-        int y = b->y / UNIT;
-        int side = x >= 92;
-        int reach = side ? RIGHT_PIVOT - x : x - LEFT_PIVOT;
-        if (y >= PIVOT_Y-5 + reach/3 && y < PIVOT_Y+18 && reach >= -4 && reach <= 34 &&
-            b->vy > 0 && !g->bot_hold[side] && g->flip[side] == 0)
-            g->bot_hold[side] = 5;
-        if (x >= 84 && x <= 100 && y >= 208 && y < 215 && b->vy > 0 && !g->stress)
-            keys->nudge = x < 92 ? -1 : 1;
-    }
-    keys->left = g->bot_hold[0] > 0;
-    keys->right = g->bot_hold[1] > 0;
 }

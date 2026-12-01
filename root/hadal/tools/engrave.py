@@ -1,32 +1,59 @@
-"""Make HADAL's two 12-bit printed plates. Only art regeneration needs Pillow."""
+"""Make HADAL's native-pixel cabinet plates. Only art regeneration needs Pillow."""
 import math
-import os
 from pathlib import Path
 import re
 import struct
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageOps
+import plate_codec
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = Path(os.environ.get("HADAL_FONT_DIR", "/usr/share/fonts/truetype/dejavu"))
 W, H = 320, 236
 INK, DARK, TEAL = "#051b24", "#102e37", "#22797a"
 MINT, IVORY, BRASS, GOLD, RED = "#88d7bb", "#ffebbb", "#ac8151", "#ffb657", "#db532d"
 SOURCE = Image.open(ROOT / "tools/leviathan.png").convert("RGB")
 
 
-def label(im, xy, text, size, color=IVORY, face="DejaVuSans-Bold.ttf", spacing=0):
-    """Typeset small panel legends at triple size before filtering to native pixels."""
-    font = ImageFont.truetype(str(FONT / face), size * 3)
-    widths = [round(font.getlength(c)) + spacing * 3 for c in text]
-    layer = Image.new("RGBA", (max(3, sum(widths) + 6), (size + 5) * 3))
-    p = ImageDraw.Draw(layer)
-    x = 0
-    baseline = -font.getbbox("H", anchor="ls")[1]
-    for c, width in zip(text, widths):
-        p.text((x, baseline), c, font=font, anchor="ls", fill=color)
-        x += width
-    layer = layer.resize((layer.width // 3, layer.height // 3), Image.Resampling.LANCZOS)
-    im.paste(layer, xy, layer)
+def read_type():
+    """Read the very same punched glyph columns as the guest's instrument lettering."""
+    result = {}
+    for row in (ROOT/"alphabet.inc").read_text().splitlines():
+        glyph = re.fullmatch(r"\{([0-9,]+)\}, /\* (.) \*/", row)
+        if glyph:
+            result[glyph[2]] = tuple(map(int, glyph[1].split(",")))
+    return result
+
+
+TYPE = read_type()
+PRINTS = [SOURCE, Image.open(ROOT/"tools/meridian.png").convert("RGB"),
+          Image.open(ROOT/"tools/fumarole.png").convert("RGB"),
+          Image.open(ROOT/"tools/observatory.png").convert("RGB")]
+NAMES = ["SONAR SHELF", "MERIDIAN WRECK", "GLASS GARDEN", "BLACKWATER"]
+
+
+def label(im, xy, text, color=IVORY, spacing=0):
+    """Strike opaque dots directly on the final pixel grid. Each capital is five by seven."""
+    x,y = xy
+    end = x + len(text)*(6+spacing) - 1-spacing
+    if x<0 or y<0 or end>im.width or y+7>im.height:
+        raise ValueError(f"{text!r} at {xy} extends beyond the {im.size} plate")
+    d = ImageDraw.Draw(im)
+    for c in text:
+        if c != " ":
+            for col, bits in enumerate(TYPE[c]):
+                for row in range(7):
+                    if bits & (1<<row):
+                        d.point((x+col,y+row),fill=color)
+        x += 6+spacing
+
+
+def plaque(im, cx, y, text, color=IVORY):
+    """An opaque enamel surround keeps field labels legible over the illustration."""
+    left = cx - (len(text)*6-1)//2
+    right = left + len(text)*6-2
+    d=ImageDraw.Draw(im)
+    d.rectangle((left-3,y-2,right+3,y+8),fill=INK)
+    d.line((left-2,y+8,right+2,y+8),fill=BRASS)
+    label(im,(left,y),text,color)
 
 
 def nameplate(im, x, y, w, h, shadow=True):
@@ -46,7 +73,7 @@ def nameplate(im, x, y, w, h, shadow=True):
         for k, poly in enumerate(paths[c]):
             dr.polygon([(pos+xx+(48-yy)//7, yy) for xx, yy in poly], fill=255 if k==0 else 0)
         pos += 35
-    mask = mask.crop(mask.getbbox()).resize((w,h), Image.Resampling.LANCZOS)
+    mask = mask.crop(mask.getbbox()).resize((w,h), Image.Resampling.NEAREST)
     if shadow:
         im.paste(INK, (x+3,y+3,x+w+3,y+h+3), mask)
         im.paste(RED, (x+1,y+2,x+w+1,y+h+2), mask)
@@ -77,27 +104,30 @@ def cover():
     d.line((8,171,311,171), fill=BRASS)
     d.line((8,10,8,16),fill=GOLD)
     d.line((311,10,311,16),fill=GOLD)
-    label(im,(13,20),"P E L A G I C",8,MINT)
-    label(im,(13,31),"INSTRUMENT COMPANY",5,IVORY,spacing=1)
-    label(im,(12,62),"DEEP-SEA PINBALL",8,GOLD,spacing=1)
+    label(im,(13,20),"PELAGIC",MINT,spacing=3)
+    label(im,(13,33),"INSTRUMENT COMPANY")
+    label(im,(13,61),"DEEP-SEA PINBALL",GOLD,spacing=1)
     nameplate(im,10,76,153,40)
-    label(im,(13,127),"Bring back the black pearl.",9,IVORY,"DejaVuSerif-Italic.ttf")
+    label(im,(13,129),"BRING BACK THE",IVORY)
+    label(im,(13,141),"BLACK PEARL.",IVORY)
     d.rectangle((0,177,319,235),fill="#132e35")
     d.rectangle((0,179,319,181),fill="#29474a")
     d.rectangle((10,186,133,206),fill="#00151c")
     d.rectangle((10,184,133,204),fill=IVORY)
     d.polygon(((17,190),(17,198),(23,194)),fill=DARK)
-    label(im,(28,190),"START DIVE",9,INK,spacing=0)
-    label(im,(94,192),"ENTER",6,"#6c5140")
-    label(im,(148,188),"D",9,GOLD)
-    label(im,(161,189),"WATCH TABLE",8,IVORY)
-    label(im,(148,202),"H",8,GOLD)
-    label(im,(161,202),"FIELD GUIDE",7,MINT)
-    label(im,(241,202),"L",8,GOLD)
-    label(im,(252,202),"DIVE LOG",7,MINT)
+    label(im,(27,191),"START DIVE",INK)
+    label(im,(97,191),"ENTER","#69402d")
+    label(im,(146,187),"D",GOLD)
+    label(im,(157,187),"WATCH",IVORY)
+    label(im,(225,187),"C",GOLD)
+    label(im,(236,187),"CHART ROOM",IVORY)
+    label(im,(146,201),"H",GOLD)
+    label(im,(157,201),"GUIDE",MINT)
+    label(im,(225,201),"L",GOLD)
+    label(im,(236,201),"DIVE LOG",MINT)
     d.line((10,215,309,215),fill="#546158")
-    label(im,(11,222),"ESC   LEAVE CABINET",6,"#bbbfaa",spacing=0)
-    label(im,(170,221),"GPT-6.2-ASTRA / OPENAI CODEX",7,IVORY)
+    label(im,(11,222),"ESC  LEAVE",MINT)
+    label(im,(144,222),"GPT-6.2-ASTRA / OPENAI CODEX",IVORY)
     return im
 
 
@@ -140,18 +170,45 @@ def manometer(d):
         d.line((x+c*start,y+s*start,x+c*end,y+s*end),fill=RED if i>=20 else DARK)
 
 
-def field(deep=False):
+def chimney_inlays(im):
+    """Print dark glass channels under the live current arrows, using the physical gates."""
+    dims={name:int(value) for name,value in
+          re.findall(r"^#define (\w+) (\d+)$",(ROOT/"hadal.h").read_text(),re.M)}
+    low,high=dims["ROOT_Y"],dims["CROWN_Y"]
+    d=ImageDraw.Draw(im)
+    for side in (0,1):
+        root,crown=dims["LEFT_ROOT_X"],dims["LEFT_CROWN_X"]
+        if side:
+            root,crown=dims["FIELD_MIRROR_X"]-root,dims["FIELD_MIRROR_X"]-crown
+        for y in range(high,low+1):
+            x=crown+(root-crown)*(y-high)//(low-high)
+            for xx in range(x-5,x+6):
+                r,g,b=im.getpixel((xx,y))
+                im.putpixel((xx,y),(r//4,22+g//4,25+b//4))
+        for offset in (-6,6):
+            d.line((root+offset,low,crown+offset,high),fill="#50967c")
+        for y,center,width in ((low,root,dims["ROOT_WIDTH"]),(high,crown,dims["CROWN_WIDTH"])):
+            for tip in (center-width,center+width):
+                d.ellipse((tip-2,y-2,tip+2,y+2),fill=GOLD,outline=INK)
+        plaque(im,root,low+7,"ROOT",MINT)
+
+
+def field(deck):
     """Print the field, apron and console. Contact surfaces come from the physics layout."""
     im=Image.new("RGB",(W,H),INK)
     d=ImageDraw.Draw(im)
-    vault=Image.open(ROOT/"tools/observatory.png").convert("RGB") if deep else None
-    art=ImageOps.fit(vault,(199,225)) if deep else ImageOps.fit(SOURCE,(207,167),centering=(.75,.50))
+    deep=deck==3
+    source=PRINTS[deck]
+    art=ImageOps.fit(source,(199,225)) if deck else ImageOps.fit(SOURCE,(207,167),centering=(.75,.50))
     for yy in range(222):
         for xx in range(199):
             # Printed inks darken near the edges. The coil lamps are the brightest objects.
-            if deep:
+            if deck:
                 r,g,b=art.getpixel((xx,yy))
-                im.putpixel((xx,yy),(8+int(r*.55),12+int(g*.60),29+int(b*.68)))
+                if deep:
+                    im.putpixel((xx,yy),(8+int(r*.55),12+int(g*.60),29+int(b*.68)))
+                else:
+                    im.putpixel((xx,yy),(5+int(r*.74),10+int(g*.70),12+int(b*.69)))
             else:
                 r,g,b=art.getpixel((min(206,xx+7),max(0,min(166,yy-29))))
                 amt=max(0,min(.73,(yy-22)/47,(214-yy)/34,(xx+6)/18,(202-xx)/20))
@@ -165,7 +222,14 @@ def field(deep=False):
             c,v=math.cos(a),math.sin(a)
             start=27 if i%3==0 else 30
             d.line((92+c*start,72+v*start,92+c*33,72+v*33),fill="#a4a2ae")
-        label(im,(71,109),"PEARL VAULT",6,"#c8c7d9")
+        plaque(im,92,110,"PEARL VAULT")
+    elif deck==1:
+        for r,col in ((16,BRASS),(14,INK),(11,"#794925"),(9,"#302821")):
+            d.ellipse((92-r,58-r,92+r,58+r), fill=col)
+        d.polygon(((85,62),(87,59),(88,54),(91,52),(95,54),(97,60),(99,62)),fill=GOLD)
+        d.ellipse((90,62,94,65),fill=IVORY)
+    elif deck==2:
+        chimney_inlays(im)
     else:
         for gx in range(13,180,12):
             for gy in range(12,101,10):
@@ -176,11 +240,11 @@ def field(deep=False):
         d.arc((84,43,96,55),40,164,fill=TEAL)
         for dx,dy in ((-8,-7),(8,-7),(-8,7),(8,7)):
             d.point((90+dx,49+dy),fill=IVORY)
-        label(im,(72,63),"MOON POOL",5,"#cfb791")
+        plaque(im,90,64,"MOON POOL")
     for x in (48,90,133):
         d.polygon(((x,21),(x+4,26),(x,32),(x-4,26)),fill=BRASS,outline=INK)
         d.polygon(((x,23),(x+2,26),(x,29),(x-2,26)),fill="#234c52")
-    for xx,yy,r in geometry("deep_pops.inc" if deep else "pops.inc"):
+    for xx,yy,r in geometry(("pops.inc","wreck_pops.inc","garden_pops.inc","deep_pops.inc")[deck]):
         x,y,r=int(xx),int(yy),int(r)
         cap(im,x,y,r)
         if deep:
@@ -199,13 +263,17 @@ def field(deep=False):
                    (sx(67),232),(sx(5),232)],fill="#23535a",outline=BRASS)
         for y in range(196,226,4):
             d.line((sx(9),y,sx(16+(y-196)),y),fill="#163b46")
-    for row in geometry("rails.inc"):
+    extra=("shelf_rails.inc","wreck_rails.inc","garden_rails.inc","shelf_rails.inc")[deck]
+    for row in geometry("rails.inc")+geometry(extra):
         kind=row[0].strip()
         ax,ay,bx,by=map(int,row[1:])
         if kind in ("PORT","STARBOARD"):
             capsule(d,ax+1,ay+1,bx+1,by+1,3,INK)
             capsule(d,ax,ay,bx,by,2,"#a84727")
             d.line((ax,ay-1,bx,by-1),fill=GOLD,width=2)
+        elif kind.startswith("DOG_"):
+            capsule(d,ax,ay,bx,by,3,BRASS)
+            capsule(d,ax,ay,bx,by,2,INK)
         elif kind.startswith("RETURN_"):
             if kind=="RETURN_RIGHT": ax,ay,bx,by=bx,by,ax,ay
             for t in range(33):
@@ -226,46 +294,53 @@ def field(deep=False):
     d.rectangle((0,232,197,235),fill=BRASS)
     rivet(d,12,226)
     rivet(d,169,226)
-    if deep:
-        label(im,(64,170),"BLACKWATER",8,"#f2e4c0",spacing=1)
-        label(im,(74,181),"LOWER DECK",5,"#a5ced3")
+    if deck:
+        plaque(im,92,169,NAMES[deck])
     else:
         nameplate(im,61,151,62,14)
-        label(im,(68,169),"PEARL FISHERY",5,IVORY)
+        plaque(im,92,170,"PEARL FISHERY")
     # High contrast backbox: lamp reels, pressure meter, telegraph and operator keys.
     d.rectangle((197,0,319,235),fill="#153137")
     d.rectangle((199,0,201,235),fill=BRASS)
     d.line((202,0,202,235),fill="#5f543d")
     top=ImageOps.fit(SOURCE.crop((150,0,SOURCE.width,SOURCE.height)),(113,38),centering=(.8,.48))
-    if deep: top=ImageOps.fit(vault,(113,38),centering=(.65,.78))
+    if deck: top=ImageOps.fit(source,(113,38),centering=(.65,.68))
     im.paste(top,(205,3))
     nameplate(im,209,8,63,18)
-    label(im,(210,30),"THE LOWER DECK" if deep else "DEEP-SEA PINBALL",5,IVORY,spacing=1)
+    d.rectangle((205,29,317,39),fill=INK)
+    label(im,(210,31),NAMES[deck])
     d.rectangle((207,44,315,78),fill=INK,outline=BRASS)
-    label(im,(211,48),"DIVE SCORE",6,MINT,spacing=1)
+    label(im,(211,48),"SCORE",MINT)
     d.rectangle((210,58,312,75),fill="#311f20")
     manometer(d)
-    label(im,(224,118),"KM",5,DARK,spacing=1)
-    label(im,(264,91),"DEPTH",7,MINT,spacing=1)
-    label(im,(264,116),"METERS",6,IVORY,spacing=1)
-    d.line((262,126,311,126),fill=BRASS)
+    label(im,(228,117),"KM",DARK)
+    label(im,(264,91),"DEPTH",MINT)
+    label(im,(264,117),"METERS",IVORY)
+    d.line((262,127,311,127),fill=BRASS)
     d.rectangle((207,137,315,174),fill="#082327",outline=BRASS)
-    d.rectangle((208,138,314,146),fill="#285056")
-    label(im,(212,139),"DIVE ORDER",6,IVORY,spacing=1)
+    d.rectangle((208,138,314,147),fill="#285056")
+    label(im,(212,139),"DIVE ORDER",IVORY)
     d.rectangle((207,178,315,204),fill="#0b1d25",outline="#64736b")
     d.line((208,209,314,209),fill=BRASS)
-    label(im,(209,214),"Z / M   FLIPPERS",7,IVORY)
-    label(im,(209,226),"SPACE  PLUNGER",6,MINT)
-    label(im,(278,226),"H  GUIDE",6,MINT)
+    label(im,(209,214),"HOLD Z/M TO CATCH",IVORY)
+    label(im,(209,226),"SPACE SERVE",MINT)
+    label(im,(280,226),"H HELP",MINT)
     return im
 
 
-def emit(image, name):
-    """Store adjacent native-color pixels little-endian, ready for word-aligned blits."""
+def emit(image, name, packed=False):
+    """Store native ink, losslessly packing full glass plates into the guest address range."""
     native=bytearray()
     for r,g,b in struct.iter_unpack("BBB",image.tobytes()):
         native.extend(struct.pack("<H",(r>>4)|((g>>4)<<4)|((b>>4)<<8)))
-    (ROOT/"art"/(name+".rom")).write_bytes(native)
+    data=plate_codec.pack(native) if packed else native
+    if packed and plate_codec.unpack(data,image.width*image.height)!=native:
+        raise ValueError(f"{name}: plate decoder changed the native ink")
+    (ROOT/"art"/(name+".rom")).write_bytes(data)
+    checksum=2166136261
+    for pixel, in struct.iter_unpack("<H",native):
+        checksum=((checksum^pixel)*16777619)&0xffffffff
+    return len(data)//2, checksum
 
 
 def flipper_rom():
@@ -307,7 +382,17 @@ def flipper_rom():
 
 
 if __name__=="__main__":
-    emit(cover(),"backglass")
-    emit(field(),"playfield")
-    emit(field(True),"vault")
+    sizes={"backglass":emit(cover(),"backglass",packed=True)}
+    for deck,name in enumerate(("playfield","meridian","garden","vault")):
+        sizes[name]=emit(field(deck),name,packed=True)
+    lines=["/* Engraved plate lengths in 16-bit words, including pixel-copy packets. */"]
+    for name,(size,checksum) in sizes.items():
+        lines.extend((f"#define {name.upper()}_WORDS {size}",f"#define {name.upper()}_INK 0x{checksum:08x}u"))
+    (ROOT/"plates.h").write_text("\n".join(lines)+"\n")
+    # These prints contain only the illustration. All chart captions are struck
+    # separately at their final resolution, including the two-choice route cards.
+    cards=Image.new("RGB",(124,52*len(PRINTS)))
+    for i,source in enumerate(PRINTS):
+        cards.paste(ImageOps.fit(source,(124,52),centering=(.65,.60)),(0,i*52))
+    emit(cards,"postcards")
     flipper_rom()

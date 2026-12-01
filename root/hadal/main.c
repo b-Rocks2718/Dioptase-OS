@@ -15,6 +15,7 @@ static unsigned char held[256];
 static int page;
 static int guide_return;
 static int guide_leaf;
+static int chart_deck;
 static int terminal_input;
 static int partial = -1;
 static int running = 1;
@@ -44,7 +45,8 @@ static void paint_page(void){
     if (page==HOME) show_home();
     else if (page==TABLE){ show_table(&game); draw_table(&game); }
     else if (page==GUIDE) show_guide(guide_leaf);
-    else if (page==PAUSE_SHEET) show_pause(sound_enabled());
+    else if (page==PAUSE_SHEET) show_pause(sound_enabled(),game.practice);
+    else if (page==CHART_ROOM) show_chart(chart_deck);
     else if (page==LOGBOOK) show_log(&logbook);
     else show_result(&game,placing,initials,retry_write);
 }
@@ -68,6 +70,13 @@ static void start_game(int watch){
     sound_event(ORDER_UP,0);
 }
 
+/* A chart-room ticket plays one board from its normal starting position. */
+static void start_practice(void){
+    practice_deck(&game,chart_deck);
+    turn_to(TABLE);
+    sound_event(ORDER_UP,0);
+}
+
 /* Left and right bats can each be held through any of their physical aliases. */
 static int flipper(int key){
     if (key=='z' || key==KEY_LEFT || key==KEY_LEFT_SHIFT) return 0;
@@ -81,7 +90,7 @@ static void sign_card(void){
     for (int i=0; i<3; ++i) entry.name[i]=signed_count ? (i<signed_count ? initials[i] : ' ') : "SEA"[i];
     entry.name[3]=0;
     entry.score=game.score;
-    entry.depth=dive_depth(&game);
+    entry.depth=logged_depth(&game);
     entry.pearl=game.stage==SALVAGED;
     if (!log_save(&logbook,LOG_PATH,&entry)){
         retry_write=1;
@@ -93,6 +102,11 @@ static void sign_card(void){
 
 /* The sheet shows dashes for the remaining letters. The file stores initials and spaces. */
 static void result_key(int key){
+    if (game.practice){
+        if (key==KEY_ENTER) start_practice();
+        else if (key==27 || key=='c') turn_to(CHART_ROOM);
+        return;
+    }
     if (key==27){ turn_to(HOME); return; }
     if (key==KEY_ENTER){
         if (placing>=0 && !game.watch) sign_card();
@@ -127,9 +141,9 @@ static void key_event(int key, int up){
     if (page==GUIDE){
         if (key==27 || key=='h'){ turn_to(guide_return); return; }
         if (key==KEY_ENTER || key==KEY_RIGHT){
-            if (guide_leaf) turn_to(guide_return);
-            else { guide_leaf=1; paint_page(); }
-        } else if (key==KEY_LEFT){ guide_leaf=0; paint_page(); }
+            if (guide_leaf==DECKS) turn_to(guide_return);
+            else { ++guide_leaf; paint_page(); }
+        } else if (key==KEY_LEFT && guide_leaf){ --guide_leaf; paint_page(); }
         return;
     }
     if (page==LOGBOOK){
@@ -138,26 +152,40 @@ static void key_event(int key, int up){
     }
     if (key=='h'){
         guide_return=page;
-        guide_leaf=0;
+        guide_leaf=(page==TABLE || page==PAUSE_SHEET) ? game.deck+1 : 0;
         turn_to(GUIDE);
+        return;
+    }
+    if (page==CHART_ROOM){
+        if (key==KEY_ENTER) start_practice();
+        else if (key==27 || key=='c') turn_to(HOME);
+        else if (key==KEY_LEFT || key==KEY_UP || key=='z'){
+            chart_deck=(chart_deck+DECKS-1)%DECKS;
+            paint_page();
+        } else if (key==KEY_RIGHT || key==KEY_DOWN || key=='m'){
+            chart_deck=(chart_deck+1)%DECKS;
+            paint_page();
+        }
         return;
     }
     if (page==HOME){
         if (key==KEY_ENTER) start_game(0);
         else if (key=='d') start_game(1);
         else if (key=='l') turn_to(LOGBOOK);
+        else if (key=='c') turn_to(CHART_ROOM);
         else if (key==27 || key=='q') running=0;
         return;
     }
     if (page==PAUSE_SHEET){
         if (key=='p' || key==27 || key==KEY_ENTER) turn_to(TABLE);
-        else if (key=='q') turn_to(HOME);
+        else if (key=='q') turn_to(game.practice ? CHART_ROOM : HOME);
         return;
     }
     if (game.watch && key==27){ turn_to(HOME); return; }
     if (game.watch && key==KEY_ENTER){ start_game(0); return; }
     if (key=='p' || key==27){ turn_to(PAUSE_SHEET); return; }
     if (game.watch) return;
+    if (game.chart_time && key==KEY_ENTER){ release_latch=1; return; }
     int side=flipper(key);
     if (side>=0) tap[side]=4;
     else if (key=='n' || key==KEY_UP){
@@ -167,8 +195,8 @@ static void key_event(int key, int up){
             struct Ball *b=&game.ball[i];
             if (b->state==ROLLING && b->y>lowest){ lowest=b->y; x=b->x/UNIT; }
         }
-        nudge_latch=held[KEY_LEFT] || held['z'] ? -1 :
-                    held[KEY_RIGHT] || held['m'] ? 1 : x<92 ? -1 : 1;
+        nudge_latch=held[KEY_LEFT] || held['z'] || held[KEY_LEFT_SHIFT] ? -1 :
+                    held[KEY_RIGHT] || held['m'] || held[KEY_RIGHT_SHIFT] ? 1 : x<92 ? -1 : 1;
     }
 }
 
@@ -227,7 +255,7 @@ static void tick(void){
     table_tick(&game,&k);
     if (game.sound) sound_event(game.sound,game.sound_pitch);
     if (game.over){
-        placing=game.watch ? -1 : log_place(&logbook,game.score,dive_depth(&game));
+        placing=game.watch || game.practice ? -1 : log_place(&logbook,game.score,logged_depth(&game));
         signed_count=0;
         initials[0]='-'; initials[1]='-'; initials[2]='-'; initials[3]=0;
         retry_write=0;
@@ -243,8 +271,9 @@ int main(int argc, char **argv){
     for (int i=0; i<argc; ++i){
         if (streq(argv[i],"--selftest")){
             char *error=prove_table();
+            if (!error) error=prove_plates();
             if (error){ puts("*** hadal: "); puts(error); puts("\n"); return 1; }
-            puts("*** hadal: physical dive, multiball, tilt and three-ball drain passed\n");
+            puts("*** hadal: four-deck recovery, aimed shots, route choice, tilt and multiball passed\n");
             return 0;
         }
         if (streq(argv[i],"--silent")) silent=1;

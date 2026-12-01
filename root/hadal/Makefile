@@ -13,7 +13,7 @@ CRT_SOURCES := $(wildcard $(CRT)/*.c)
 START := $(CRT)/crt0.s $(filter-out $(CRT)/crt0.s,$(wildcard $(CRT)/*.s))
 OBJECTS := $(patsubst $(CRT)/%.c,$(BUILD)/crt_%.s,$(CRT_SOURCES)) \
            $(patsubst %.c,$(BUILD)/%.s,$(wildcard *.c)) $(BUILD)/proof.s
-ROMS := art/backglass.rom art/playfield.rom art/vault.rom art/flippers.rom art/groove.rom art/undertow.rom art/strikes.rom
+ROMS := art/backglass.rom art/playfield.rom art/vault.rom art/meridian.rom art/garden.rom art/postcards.rom art/flippers.rom art/groove.rom art/undertow.rom art/salvage.rom art/bellows.rom art/strikes.rom
 
 .PHONY: all play test art FORCE clean
 all: $(PROGRAM)
@@ -24,7 +24,9 @@ $(PROGRAM): $(START) $(OBJECTS) blit.s $(BUILD)/rom.s $(BASM) Makefile | ../sbin
 $(BUILD)/%.s: %.c $(wildcard *.h) $(CRT_HEADERS) $(BUILD)/flags $(CC) | $(BUILD)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 
-$(BUILD)/table.s: rails.inc pops.inc deep_pops.inc
+$(BUILD)/screen.s: alphabet.inc
+$(BUILD)/table.s: rails.inc
+$(BUILD)/sites.s: $(wildcard *_rails.inc *pops.inc)
 
 $(BUILD)/proof.s: tests/proof.c cabinet.h hadal.h $(BUILD)/flags $(CC) | $(BUILD)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
@@ -55,8 +57,9 @@ play: $(PROGRAM)
 	$(MAKE) -C ../.. run ROOTFS_DIR=build/hadal-cabinet ROOT_PROGRAM_DIRS=
 
 test: | $(BUILD)
-	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -o $(BUILD)/proof table.c tests/proof.c tests/host.c
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -o $(BUILD)/proof table.c sites.c pilot.c tests/proof.c tests/host.c
 	./$(BUILD)/proof
+	$(PYTHON) tests/lettering.py
 
 # Normal builds use the checked-in ROMs. Only rebuilding the plates requires Pillow.
 art:
