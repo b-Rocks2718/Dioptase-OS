@@ -6,6 +6,7 @@
 #define RECALL_TICKS 50
 #define TAPE_CAPACITY 121
 #define FORECAST_TICKS 60
+#define TRAFFIC_PREVIEW_TICKS (20 * RAIL_HZ)
 #define ROUTE_NODES 20
 #define ROUTE_CHOICES 4
 
@@ -24,6 +25,16 @@ struct WaybillTrace {
   int arrival;
   int terminal;
   int stop_signal;
+  int stop_tick;
+};
+
+/* The hypothetical release leaves the other signal aspects and orders in place.
+ * Arrival is the best case with all greens. The horizon bounds the clash check. */
+struct SignalRelease {
+  int signal;
+  int arrival;
+  int horizon;
+  struct RailIncident incident;
 };
 
 /* The first incident on the whole railway may involve other waybills. */
@@ -60,6 +71,9 @@ int tape_floor(const struct DispatchTape *tape);
  * shift has already been stamped and cannot be reopened by the tape. */
 int tape_rewind(struct DispatchTape *tape, struct RailState *state, int tick);
 
+/* Return the latest retained tick with a legal route for this waybill, or -1. */
+int tape_route_tick(const struct DispatchTape *tape, int job);
+
 /* Look up a live service by waybill index, independent of the reusable slots. */
 const struct RailTrain *train_for_job(const struct RailState *state, int job);
 
@@ -72,11 +86,18 @@ int relay_key(int signal);
 /* Read the first red signal or estimate arrival, without simulating traffic. */
 void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, int job);
 
+/* Estimate arrival at the correct yard with all signals open, or return -1. */
+int green_arrival(const struct RailState *state, int job);
+
 /* Find the first incident within a number of ticks on a copy of the railway. */
 void forecast_incident(struct RailIncident *incident, struct RailState *state, int ticks);
 
 /* Forecast on a private copy of the dispatcher, leaving its controls intact. */
 void forecast_make(struct Forecast *forecast, struct RailState *state, int job);
+
+/* Inspect what opening the first red now would do without touching the levers. */
+void forecast_release(struct SignalRelease *release, struct RailState *state,
+                      const struct WaybillTrace *trace, int job);
 
 /* Enumerate the legal remaining paths for a live or pending waybill. */
 void route_cards_make(struct RouteCards *cards, const struct RailState *state, int job);

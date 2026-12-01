@@ -52,6 +52,7 @@ static void clear_shift(int chapter, const struct Lever *changes, size_t count) 
   assert(state.status == RAIL_CLEAR && "each shift must have a collision-free solution");
   assert(state.next_job == state.shift->job_count);
   assert(state.delivered == state.shift->job_count);
+  assert(state.on_time == state.delivered && "the authored solutions meet every deadline");
   assert(events & RAIL_EVENT_CLEAR);
   assert(!rail_step(&state) && "a finished shift should stop advancing");
   assert(next == count);

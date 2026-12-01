@@ -20,6 +20,12 @@ the first rose train enter the upper branch, then throw switch 1 to send the
 jade trains down the lower branch. Facing trains take the selected branch.
 Trains from either branch take the common stem.
 
+Gloam Bridge introduces deadlines and signal timing. Press `S` to hold the
+jade train, then select it with Tab and file its route with `P` and Enter.
+Start the clock with Space. The opening test changes as the rose train
+clears the shared block. Switch `S` back to red before the next pair needs
+the bridge.
+
 In Heron Loop, press `P` and Enter to file Route 1 for the first train.
 Use Tab, `P`, the right arrow, and Enter to file Route 2 for the second.
 Space sends them around opposite sides of the lake. Each train's number on
@@ -54,12 +60,12 @@ suspended shift. Authored shift stamps live separately in
 | Space or click the clock | Run or hold the railway |
 | Number key or click a numbered switch | Throw the points. Green marks the selected exit. |
 | Signal letter or click its lamp | Change the signal. Red holds the train on its approach block. |
-| `B` or click Waybills | Hold the railway and see every departure, deadline, status, and projected seconds to spare. Select with arrows or click a row. |
+| `B` or click Waybills | Hold the railway and see every departure, deadline, status, and seconds to spare. Select with arrows or click a row. |
 | Tab or click a locomotive number | Switch the selected waybill |
 | `P` or click Route Card | Hold the railway and inspect routes for the selected train. Arrows choose, Enter files, Backspace withdraws, and Esc closes. |
 | `C` | Look out from the selected engine or return to the map. The cab shows the next signal, point, or depot. |
-| `V` | Toggle the forecast and the selected train's dashed path |
-| `U` | Recall five seconds to try a different route |
+| `V` | Toggle the traffic forecast, release test, and selected train's dashed path |
+| `U` | Recall five seconds, or return to the last usable point after a wrong-yard fault |
 | Click the cyan tape while held | Recall to a particular tick within the last twelve seconds |
 | `.` | Advance one tenth of a second while held |
 | `X` | Switch between normal and double speed |
@@ -81,14 +87,25 @@ The dashed trace shows the selected journey. An amber pin names the trains
 involved in the first warning, and the footer shows the time left to act.
 If a block or junction conflict happens, the clock stops and the red marker
 stays on the chart. The upper lane of the tape shows the available rewind
-window. Recalling also restores the orders and levers saved at that tick.
+window. After a wrong-yard fault, a mint tick marks the last retained point
+where the affected train still had a path to its depot. Recalling restores
+the orders, signals, and deliveries saved at that tick.
+
+When the selected train has a red ahead, **IF GREEN** tests opening that
+signal now. It looks as far as the train's earliest arrival or 20 seconds,
+whichever comes first, with the rest of the railway as set. **CLASH** names
+a conflict involving the selected train. **OTHER** flags a forecast incident
+involving different trains. **ROUTE** asks for a path to the correct yard.
+**AHEAD** means the signal is outside the preview window. **SPARE** shows
+the best deadline margin with green signals. The waybill sheet shows the
+actual margin after delivery, and a completed leg shows the tightest one.
 
 ## Build and verify
 
 `make -C Dioptase-OS root-sbin` builds the guest program at
 `Dioptase-OS/root/sbin/nightpost`. `make -C Dioptase-OS/root/nightpost test`
 runs the original shift solutions, seeded dispatcher checks, route cards,
-tape and forecast checks, receipt validation, and cab rendering tests with
+release window and tape checks, receipt validation, and cab rendering tests with
 undefined-behavior sanitization. `make -C Dioptase-OS/root/nightpost test-codes`
 drives all 40,000 generated legs through the rail engine and checks that every
 booked path can be filed from its waybill.

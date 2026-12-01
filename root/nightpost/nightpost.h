@@ -43,7 +43,6 @@
 #define CARD_FILE_Y 133
 #define CARD_CLEAR_Y 146
 #define CARD_ACTION_H 13
-#define CARD_FORECAST_TICKS (20 * RAIL_HZ)
 #define TAPE_LEFT 67
 #define TAPE_WIDTH 237
 #define TAPE_TOP 204
@@ -60,6 +59,7 @@ enum DeskScene {
 struct Desk {
   struct RailState rail;
   struct Forecast forecast;
+  struct SignalRelease release;
   struct RouteCards cards;
   struct Forecast card_preview;
   struct Ledger ledger;
@@ -82,6 +82,7 @@ struct Desk {
   int time_span;
   int tape_first;
   int recalled;
+  int recovery_tick;
   int code;
   int code_digits;
   int run_leg;

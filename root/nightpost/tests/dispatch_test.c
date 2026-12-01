@@ -1,5 +1,5 @@
-/* Compare route cards and forecasts with live trains. Cover tape wrap,
- * per-service routing through a loop, deadline scoring, and damaged saves. */
+/* Compare the dispatcher's route, release, and recovery tools with live
+ * trains, including tape wrap, deadline scoring, and damaged saves. */
 #include <assert.h>
 #include <stdio.h>
 
@@ -29,7 +29,8 @@ static void rewind_tape(void) {
     rail_step(&state);
     tape_capture(&tape, &state);
   }
-  assert(state.status == RAIL_CLEAR && state.on_time == 1);
+  assert(state.status == RAIL_CLEAR && state.delivered == 1 && state.late_jobs == 1);
+  assert(state.arrival_ticks[0] == 122 + 30 + 25 + 40);
   assert(!tape_rewind(&tape, &state, 50) && "a stamped waybill cannot score twice");
 }
 
@@ -54,6 +55,49 @@ static void test_forecast(void) {
   assert(rail_signal(&state, 1));
   forecast_make(&forecast, &state, 1);
   assert(forecast.trace.stop_signal == 1 && forecast.trace.arrival < 0);
+}
+
+/* Opening red too early clashes at the merge, then the same move becomes viable. */
+static void test_release_window(void) {
+  struct RailState state;
+  rail_start(&state, 1);
+  assert(rail_signal(&state, 1));
+  struct RouteCards cards;
+  route_cards_make(&cards, &state, 1);
+  assert(cards.count == 1);
+  state.orders[1] = cards.cards[0].order;
+  while (state.ticks < 32) assert(!(rail_step(&state) & RAIL_EVENT_FAULT));
+
+  struct WaybillTrace trace;
+  trace_waybill(&trace, &state, 1);
+  assert(trace.stop_signal == 1 && trace.stop_tick == 8 + 24);
+  struct SignalRelease release;
+  forecast_release(&release, &state, &trace, 1);
+  assert(release.signal == 1 && release.arrival == 32 + 30 + 25 + 40);
+  assert(release.horizon == 30 + 25 + 40);
+  assert(release.incident.kind == RAIL_INCIDENT_JUNCTION && release.incident.tick == 32 + 30);
+  assert(release.incident.first == 0 && release.incident.second == 1);
+  assert(state.ticks == 32 && !state.signals[1] && train_for_job(&state, 1)->waiting);
+
+  while (state.ticks < 57) assert(!(rail_step(&state) & RAIL_EVENT_FAULT));
+  trace_waybill(&trace, &state, 1);
+  forecast_release(&release, &state, &trace, 1);
+  assert(release.arrival == 57 + 30 + 25 + 40 && !release.incident.reason);
+  assert(release.arrival - state.ticks == release.horizon);
+  assert(rail_signal(&state, 1));
+  while (state.ticks < release.arrival) assert(!(rail_step(&state) & RAIL_EVENT_FAULT));
+  assert(state.arrival_ticks[1] == release.arrival && state.on_time == 2);
+
+  struct RailShift later = *rail_shift(1);
+  struct RailJob job = {210, 0, SCARLET, 400, 0};
+  later.jobs = &job;
+  later.job_count = 1;
+  rail_begin(&state, &later);
+  assert(rail_signal(&state, 0));
+  trace_waybill(&trace, &state, 0);
+  forecast_release(&release, &state, &trace, 0);
+  assert(trace.stop_tick == 210 + 24 && release.horizon == 0 && !release.incident.reason);
+  assert(release.arrival == 210 + 24 + 30 + 25 + 40);
 }
 
 /* File opposite routes for the first Heron wave while the levers disagree. */
@@ -115,6 +159,26 @@ static void test_missed_turn(void) {
   assert(!cards.count && cards.current == -1);
 }
 
+/* The wrong yard is more than five seconds past the last useful turnout. */
+static void test_recall_to_point(void) {
+  struct RailState state;
+  rail_start(&state, 0);
+  tape_start(&tape, &state);
+  while (state.status == RAIL_RUNNING && state.ticks < 200) {
+    rail_step(&state);
+    tape_capture(&tape, &state);
+  }
+  assert(state.incident.kind == RAIL_INCIDENT_DEPOT && state.incident.first == 1);
+  assert(state.arrival_ticks[0] == 8 + 40 + 27 + 32);
+  int safe = tape_route_tick(&tape, state.incident.first);
+  assert(safe == 62 + 40 && safe < state.ticks - RECALL_TICKS);
+  assert(tape_rewind(&tape, &state, safe));
+  assert(!(state.delivered_jobs & 1) && state.arrival_ticks[0] == 0);
+  assert(rail_switch(&state, 0));
+  while (state.ticks < 62 + 40 + 27 + 32) assert(!(rail_step(&state) & RAIL_EVENT_FAULT));
+  assert(state.delivered == 2 && state.arrival_ticks[1] == 62 + 40 + 27 + 32);
+}
+
 /* Express time rounds up block by block, and a train may deliver one tick late. */
 static void test_deadline(void) {
   struct RailShift solo = *rail_shift(0);
@@ -161,10 +225,12 @@ static void test_ledger(void) {
 int main(void) {
   rewind_tape();
   test_forecast();
+  test_release_window();
   test_route_cards();
   test_missed_turn();
+  test_recall_to_point();
   test_deadline();
   test_ledger();
-  puts("NIGHT POST: route cards, recall, forecast, deadlines, and receipt checks passed");
+  puts("NIGHT POST: route cards, release windows, recall, deadlines, and receipt checks passed");
   return 0;
 }

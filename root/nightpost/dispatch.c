@@ -67,12 +67,14 @@ int relay_key(int signal) {
   return keys[signal];
 }
 
-/* Trace one engine; the traffic forecast checks for incompatible moves. */
-void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, int job_index) {
+/* Walk one itinerary without moving any of the other trains. */
+static void trace_route(struct WaybillTrace *trace, const struct RailState *state,
+                        int job_index, int all_green) {
   trace->count = 0;
   trace->arrival = -1;
   trace->terminal = -1;
   trace->stop_signal = -1;
+  trace->stop_tick = -1;
   const struct RailShift *shift = state->shift;
   if (!shift || job_index < 0 || job_index >= shift->job_count ||
       (state->delivered_jobs & (1u << job_index))) return;
@@ -100,8 +102,9 @@ void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, in
     seen |= 1u << to;
     arrival += duration;
     int signal = shift->nodes[to].signal;
-    if (signal >= 0 && !state->signals[signal]) {
+    if (!all_green && signal >= 0 && !state->signals[signal]) {
       trace->stop_signal = signal;
+      trace->stop_tick = arrival;
       return;
     }
     edge = rail_job_exit(state, job_index, from, to);
@@ -115,9 +118,22 @@ void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, in
   }
 }
 
+/* The map trace ends at the first signal preventing further movement. */
+void trace_waybill(struct WaybillTrace *trace, const struct RailState *state, int job_index) {
+  trace_route(trace, state, job_index, 0);
+}
+
+/* Travel time with open signals gives a lower bound on arrival. */
+int green_arrival(const struct RailState *state, int job) {
+  struct WaybillTrace trace;
+  trace_route(&trace, state, job, 1);
+  if (trace.arrival < 0 || trace.terminal != state->shift->jobs[job].color) return -1;
+  return trace.arrival;
+}
+
 /* Simulate reservations on a copy so an inspection cannot move a train. */
 void forecast_incident(struct RailIncident *incident, struct RailState *state, int ticks) {
-  struct RailIncident empty = {0, -1, -1, -1, -1, -1};
+  struct RailIncident empty = {0, -1, -1, -1, -1, -1, RAIL_INCIDENT_NONE};
   *incident = empty;
   if (!state->shift || state->status != RAIL_RUNNING) return;
   struct RailState copy = *state;
@@ -129,6 +145,26 @@ void forecast_incident(struct RailIncident *incident, struct RailState *state, i
 void forecast_make(struct Forecast *forecast, struct RailState *state, int job) {
   trace_waybill(&forecast->trace, state, job);
   forecast_incident(&forecast->incident, state, FORECAST_TICKS);
+}
+
+/* Probe the release through the arrival or twenty seconds, whichever comes first.
+ * A train outside that window has yet to reach the lever being tested. */
+void forecast_release(struct SignalRelease *release, struct RailState *state,
+                      const struct WaybillTrace *trace, int job) {
+  release->signal = trace->stop_signal;
+  release->arrival = -1;
+  release->horizon = 0;
+  struct RailIncident empty = {0, -1, -1, -1, -1, -1, RAIL_INCIDENT_NONE};
+  release->incident = empty;
+  if (trace->stop_signal < 0 || state->status != RAIL_RUNNING) return;
+  release->arrival = green_arrival(state, job);
+  int until = state->ticks + TRAFFIC_PREVIEW_TICKS;
+  if (release->arrival >= 0 && release->arrival < until) until = release->arrival;
+  if (trace->stop_tick >= until) return;
+  release->horizon = until - state->ticks;
+  struct RailState copy = *state;
+  copy.signals[trace->stop_signal] = 1;
+  forecast_incident(&release->incident, &copy, release->horizon);
 }
 
 /* Search storage is shared by branches. Each accepted card copies the walk. */
@@ -206,4 +242,17 @@ void route_cards_make(struct RouteCards *cards, const struct RailState *state, i
       break;
     }
   }
+}
+
+/* The most recent viable snapshot is immediately before the missed facing point. */
+int tape_route_tick(const struct DispatchTape *tape, int job) {
+  int index = tape->newest;
+  struct RouteCards cards;
+  for (int i = 0; i < tape->count; ++i) {
+    const struct RailState *past = tape->states + index;
+    route_cards_make(&cards, past, job);
+    if (cards.count) return past->ticks;
+    if (--index < 0) index = TAPE_CAPACITY - 1;
+  }
+  return -1;
 }

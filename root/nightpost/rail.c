@@ -28,8 +28,10 @@ static const struct RailEdge gloam_edges[7] = {
   {2, 5, 25}, {5, 6, 40}, {5, 7, 40}
 };
 static const struct RailSwitch gloam_switches[2] = {{5, 1, 4}, {2, 6, 7}};
+/* Each held service has room to wait for the bridge and still bring its mail in on time. */
 static const struct RailJob gloam_jobs[4] = {
-  POST(8, 0, SCARLET), POST(8, 3, TEAL), POST(104, 0, SCARLET), POST(104, 3, TEAL)
+  {8, 0, SCARLET, 145, 0}, {8, 3, TEAL, 177, 0},
+  {104, 0, SCARLET, 244, 0}, {104, 3, TEAL, 272, 0}
 };
 
 static const struct RailNode heron_nodes[9] = {
@@ -125,6 +127,11 @@ static const struct RailJob dawn_jobs[10] = {
   }
 
 static struct RailShift shifts[RAIL_SHIFTS];
+/* Indexed by RailIncidentKind so all views report the same fault. */
+static const char *const incident_names[7] = {
+  "", "NO ROUTE FROM SWITCH", "NO TRACK AT DISPATCH", "TOO MANY TRAINS ON TRACK",
+  "TWO TRAINS AT ONE JUNCTION", "TWO TRAINS ON ONE BLOCK", "MAIL AT THE WRONG DEPOT"
+};
 
 /* Bind map pointers on first use, since bcc requires literal static initializers. */
 const struct RailShift *rail_shift(int chapter) {
@@ -155,12 +162,15 @@ void rail_begin(struct RailState *state, const struct RailShift *shift) {
   state->delivered_jobs = 0;
   state->late_jobs = 0;
   state->next_job = 0;
-  struct RailIncident empty_incident = {0, -1, -1, -1, -1, -1};
+  struct RailIncident empty_incident = {0, -1, -1, -1, -1, -1, RAIL_INCIDENT_NONE};
   state->incident = empty_incident;
   state->status = RAIL_RUNNING;
   for (int i = 0; i < RAIL_MAX_JUNCTIONS; ++i) state->junctions[i] = 0;
   for (int i = 0; i < RAIL_MAX_SIGNALS; ++i) state->signals[i] = 1;
-  for (int i = 0; i < RAIL_MAX_JOBS; ++i) state->orders[i] = 0;
+  for (int i = 0; i < RAIL_MAX_JOBS; ++i) {
+    state->orders[i] = 0;
+    state->arrival_ticks[i] = 0;
+  }
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) {
     struct RailTrain empty = {0};
     state->trains[i] = empty;
@@ -255,9 +265,9 @@ static void enter(const struct RailShift *shift, struct RailTrain *train, int ed
 }
 
 /* Preserve the incident on the board until the dispatcher retries. */
-static int halt(struct RailState *state, const char *reason, int node, int edge,
+static int halt(struct RailState *state, int kind, int node, int edge,
                 int first, int second) {
-  struct RailIncident incident = {reason, state->ticks, node, edge, first, second};
+  struct RailIncident incident = {incident_names[kind], state->ticks, node, edge, first, second, kind};
   state->status = RAIL_FAULT;
   state->incident = incident;
   return RAIL_EVENT_FAULT;
@@ -306,7 +316,7 @@ int rail_step(struct RailState *state) {
         continue;
       }
       int edge = rail_job_exit(state, train->job, train->from, train->to);
-      if (edge < 0) return halt(state, "NO ROUTE FROM SWITCH", train->to, -1, train->job, -1);
+      if (edge < 0) return halt(state, RAIL_INCIDENT_SWITCH, train->to, -1, train->job, -1);
       enter(shift, train, edge, train->to);
     }
     ++train->progress;
@@ -324,7 +334,7 @@ int rail_step(struct RailState *state) {
     if (job->tick > state->ticks) break;
     if (proposed[i].active) continue;
     int edge = rail_job_exit(state, job_index, -1, job->start);
-    if (edge < 0) return halt(state, "NO TRACK AT DISPATCH", job->start, -1, job_index, -1);
+    if (edge < 0) return halt(state, RAIL_INCIDENT_DISPATCH, job->start, -1, job_index, -1);
     proposed[i].active = 1;
     proposed[i].color = job->color;
     proposed[i].job = job_index;
@@ -335,7 +345,7 @@ int rail_step(struct RailState *state) {
     events |= RAIL_EVENT_INCOMING;
   }
   if (job_index < shift->job_count && shift->jobs[job_index].tick <= state->ticks) {
-    return halt(state, "TOO MANY TRAINS ON TRACK", shift->jobs[job_index].start, -1, job_index, -1);
+    return halt(state, RAIL_INCIDENT_CAPACITY, shift->jobs[job_index].start, -1, job_index, -1);
   }
 
   for (int i = 0; i < RAIL_MAX_TRAINS; ++i) state->trains[i] = proposed[i];
@@ -345,18 +355,18 @@ int rail_step(struct RailState *state) {
     for (int j = i + 1; j < RAIL_MAX_TRAINS; ++j) {
       if (!proposed[j].active) continue;
       if (crossing[i] >= 0 && crossing[i] == crossing[j]) {
-        return halt(state, "TWO TRAINS AT ONE JUNCTION", crossing[i], -1,
+        return halt(state, RAIL_INCIDENT_JUNCTION, crossing[i], -1,
                     proposed[i].job, proposed[j].job);
       }
       if (proposed[i].edge == proposed[j].edge) {
         int node = crossing[i] >= 0 ? crossing[i] : crossing[j];
         if (node < 0) node = proposed[j].from;
-        return halt(state, "TWO TRAINS ON ONE BLOCK", node, proposed[i].edge,
+        return halt(state, RAIL_INCIDENT_BLOCK, node, proposed[i].edge,
                     proposed[i].job, proposed[j].job);
       }
     }
     if (endpoint[i] != NOT_A_TERMINUS && endpoint[i] != proposed[i].color) {
-      return halt(state, "MAIL AT THE WRONG DEPOT", proposed[i].to, -1, proposed[i].job, -1);
+      return halt(state, RAIL_INCIDENT_DEPOT, proposed[i].to, -1, proposed[i].job, -1);
     }
   }
 
@@ -365,6 +375,7 @@ int rail_step(struct RailState *state) {
     int job = state->trains[i].job;
     int due = shift->jobs[job].due;
     state->trains[i].active = 0;
+    state->arrival_ticks[job] = state->ticks;
     ++state->delivered;
     state->delivered_jobs |= 1u << job;
     if (!due || state->ticks <= due) ++state->on_time;

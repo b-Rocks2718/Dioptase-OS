@@ -20,6 +20,17 @@ enum RailStatus {
   RAIL_FAULT
 };
 
+/* Incidents identify simulator outcomes independently of their display text. */
+enum RailIncidentKind {
+  RAIL_INCIDENT_NONE,
+  RAIL_INCIDENT_SWITCH,
+  RAIL_INCIDENT_DISPATCH,
+  RAIL_INCIDENT_CAPACITY,
+  RAIL_INCIDENT_JUNCTION,
+  RAIL_INCIDENT_BLOCK,
+  RAIL_INCIDENT_DEPOT
+};
+
 /* Facing branches can be encoded in an order. Through moves need no instruction. */
 enum RailTurn { RAIL_THROUGH, RAIL_BRANCH_A, RAIL_BRANCH_B, RAIL_BLOCKED };
 
@@ -104,6 +115,7 @@ struct RailIncident {
   int edge;
   int first;
   int second;
+  int kind;
 };
 
 /* A single dispatcher's simulation. Each tick considers all trains together. */
@@ -114,6 +126,7 @@ struct RailState {
   int on_time;
   unsigned delivered_jobs;
   unsigned late_jobs;
+  int arrival_ticks[RAIL_MAX_JOBS];
   int status;
   int junctions[RAIL_MAX_JUNCTIONS];
   int signals[RAIL_MAX_SIGNALS];

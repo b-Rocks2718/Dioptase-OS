@@ -852,6 +852,25 @@ static const struct RailIncident *visible_incident(const struct Desk *desk) {
   return 0;
 }
 
+/* The release test belongs to the selected train and the forecast toggle. */
+static int release_visible(const struct Desk *desk) {
+  return desk->forecast_on && desk->rail.status == RAIL_RUNNING && desk->release.signal >= 0;
+}
+
+/* Distinguish a clash on this train's release from a separate traffic problem. */
+static const char *release_answer(const struct Desk *desk, int *tone) {
+  const struct SignalRelease *release = &desk->release;
+  *tone = TEXT_AMBER;
+  if (release->arrival < 0) return "ROUTE";
+  if (release->horizon <= 0) return "AHEAD";
+  if (release->incident.reason) {
+    if (release->incident.first == desk->focus || release->incident.second == desk->focus) return "CLASH";
+    return "OTHER";
+  }
+  *tone = TEXT_MINT;
+  return "CLEAR";
+}
+
 /* Describe the live approach, including the selected branch for filed trains. */
 static void cab_instruments(const struct Desk *desk) {
   const struct RailState *rail = &desk->rail;
@@ -859,7 +878,7 @@ static void cab_instruments(const struct Desk *desk) {
   struct CabApproach approach;
   field(16, 168, 10, "MAIL FOR", TEXT_MUTED);
   field(68, 176, 7, "NEXT IN", TEXT_MUTED);
-  field(176, 168, 9, "PACE", TEXT_MUTED);
+  const char *instrument = "PACE";
   const char *motion = "PLATFORM";
   int tone = TEXT_MUTED;
   if (rail->status == RAIL_FAULT) {
@@ -868,6 +887,10 @@ static void cab_instruments(const struct Desk *desk) {
   } else if (train && train->waiting) {
     motion = "AT RED";
     tone = TEXT_AMBER;
+    if (release_visible(desk)) {
+      instrument = "IF GREEN";
+      motion = release_answer(desk, &tone);
+    }
   } else if (desk->focus < 0) {
     motion = "DONE";
   } else if (desk->paused) {
@@ -876,6 +899,7 @@ static void cab_instruments(const struct Desk *desk) {
     motion = rail->shift->jobs[train->job].express ? "EXPRESS" : "LOCAL";
     tone = TEXT_MINT;
   }
+  field(176, 168, 9, instrument, TEXT_MUTED);
   field(176, 176, 9, motion, tone);
   if (!cab_approach(&approach, desk, train)) {
     field(16, 176, 10, "", TEXT_MUTED);
@@ -982,9 +1006,40 @@ static void focus_fields(const struct Desk *desk) {
   field(284, 124, 7, desk->cab ? "C MAP" : "C CAB", TEXT_MINT);
 }
 
+/* Show the bounded opening test and the margin the train can still preserve. */
+static void release_fields(const struct Desk *desk) {
+  const struct SignalRelease *release = &desk->release;
+  const struct RailJob *job = desk->rail.shift->jobs + desk->focus;
+  field(236, 148, 3, "IF", TEXT_MUTED);
+  letter(248, 148, relay_key(release->signal) - 'a' + 'A', TEXT_AMBER);
+  field(252, 148, 8, " GREEN", TEXT_MUTED);
+  field(284, 148, 7, job->due ? "SPARE" : "", TEXT_MUTED);
+  field(236, 152, 19, "", TEXT_MUTED);
+  int tone;
+  const char *answer = release_answer(desk, &tone);
+  field(236, 156, 5, answer, tone);
+  if (release->horizon > 0 && release->arrival >= 0) {
+    int ticks = release->horizon;
+    if (release->incident.reason) ticks = release->incident.tick - desk->rail.ticks;
+    if (ticks < 0) ticks = 0;
+    time_label(256, 156, ticks, tone);
+    letter(276, 156, 'S', tone);
+    letter(280, 156, ' ', TEXT_MUTED);
+  } else {
+    field(256, 156, 7, "", TEXT_MUTED);
+  }
+  if (job->due && release->arrival >= 0) slack_label(284, 156, job->due - release->arrival);
+  else field(284, 156, 6, "", TEXT_MUTED);
+}
+
 /* Put the selected service's arrival or first red under its order button. */
 static void forecast_fields(const struct Desk *desk) {
   const struct RailState *rail = &desk->rail;
+  int show_release = release_visible(desk);
+  if (!show_release) {
+    field(236, 148, 19, "", TEXT_MUTED);
+    field(236, 156, 19, "", TEXT_MUTED);
+  }
   if (rail->status != RAIL_RUNNING) {
     if (desk->run_leg < 0) {
       field(236, 140, 19, "", TEXT_MUTED);
@@ -1005,6 +1060,10 @@ static void forecast_fields(const struct Desk *desk) {
   if (desk->rehearsal) button = "WATCHING REHEARSAL";
   else if (desk->focus >= 0 && rail->orders[desk->focus]) button = "P  EDIT FILED ORDER";
   field(236, 140, 19, button, desk->rehearsal ? TEXT_MUTED : TEXT_MINT);
+  if (show_release) {
+    release_fields(desk);
+    return;
+  }
   const struct WaybillTrace *trace = &desk->forecast.trace;
   if (!desk->forecast_on) field(236, 152, 19, "V FORECAST OFF", TEXT_MUTED);
   else if (trace->stop_signal >= 0) {
@@ -1100,15 +1159,21 @@ static void tape_art(const struct Desk *desk, const struct RailIncident *inciden
     box(tape_x(desk, incident->tick), y - 8, 2, 8,
         rail->status == RAIL_FAULT ? LAMP_RED : LAMP_GOLD);
   }
+  if (desk->recovery_tick >= 0) box(tape_x(desk, desk->recovery_tick), y - 8, 2, 4, LAMP_GREEN);
   box(elapsed, y - 8, 1, 12, PAPER);
   field(12, 204, 13, rail->status == RAIL_CLEAR ? "HISTORY" : "U RECALL", TEXT_MINT);
   field(12, 212, 13, "DEPART", TEXT_MUTED);
 }
 
 /* Match the board's conflict labels and show the remaining reaction time. */
-static void incident_fields(const struct RailIncident *incident, int now, int stopped) {
+static void incident_fields(const struct Desk *desk, const struct RailIncident *incident) {
+  int stopped = desk->rail.status == RAIL_FAULT;
   int tone = stopped ? TEXT_RED : TEXT_AMBER;
-  field(12, 196, 9, stopped ? "STOPPED" : "FORECAST", tone);
+  const char *condition = "FORECAST";
+  if (stopped) condition = "STOPPED";
+  else if (desk->scene == DESK_PLAN) condition = "IF FILED";
+  else if (release_visible(desk)) condition = "IF RED";
+  field(12, 196, 9, condition, tone);
   if (incident->first >= 0) two_digits(48, 196, incident->first + 1, tone);
   else field(48, 196, 2, "", tone);
   letter(56, 196, incident->second >= 0 ? '/' : ' ', tone);
@@ -1117,8 +1182,24 @@ static void incident_fields(const struct RailIncident *incident, int now, int st
   letter(68, 196, ' ', tone);
   field(72, 196, 42, incident->reason, tone);
   field(240, 196, 4, stopped ? "AT" : "IN", tone);
-  time_label(256, 196, stopped ? incident->tick : incident->tick - now, tone);
+  time_label(256, 196, stopped ? incident->tick : incident->tick - desk->rail.ticks, tone);
   field(276, 196, 7, "S", tone);
+}
+
+/* Report the closest deadline on a finished shift using its actual stamps. */
+static int tightest_waybill(const struct RailState *rail) {
+  int tightest = -1;
+  int margin = 0;
+  for (int i = 0; i < rail->shift->job_count; ++i) {
+    int due = rail->shift->jobs[i].due;
+    if (!(rail->delivered_jobs & (1u << i)) || !due) continue;
+    int spare = due - rail->arrival_ticks[i];
+    if (tightest < 0 || spare < margin) {
+      tightest = i;
+      margin = spare;
+    }
+  }
+  return tightest;
 }
 
 /* Set the route heading, clock, and actionable dispatcher's note. */
@@ -1157,6 +1238,10 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
   const char *message = shift->brief;
   int ink = TEXT_PAPER;
   const char *keys = "1-8 POINTS  SIGNAL LETTER  TAB TRAIN  P ORDER  B WAYBILLS  H HELP";
+  if (desk->run_leg < 0 && desk->chapter == 1 && !rail->ticks && !desk->cab) {
+    keys = rail->signals[1] ? "S HOLDS JADE    TAB SELECT IT    P SET ITS ROUTE    H HELP" :
+        "JADE IS HELD    TAB SELECT IT    P SET ITS ROUTE    H HELP";
+  }
   if (desk->cab) keys = "C MAP   TAB TRAIN   P ORDER   SPACE HOLD   U RECALL   H HELP";
   if (desk->rehearsal) keys = "REHEARSAL   TAB TRAIN   C CAB   X SPEED   SPACE HOLD   ESC DESK";
   if (rail->status == RAIL_CLEAR) {
@@ -1180,6 +1265,10 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
   } else if (rail->status == RAIL_FAULT) {
     clock = "ENTER  /  RETRY";
     keys = "U RECALL FIVE SECONDS    ENTER RETRY    ESC BACK    H HELP";
+    if (rail->incident.kind == RAIL_INCIDENT_DEPOT) {
+      keys = desk->recovery_tick >= 0 ? "U RECALL TO LAST POINT    ENTER RETRY    ESC BACK" :
+          "LAST POINT OFF TAPE    ENTER RETRY    ESC BACK";
+    }
   } else if (planning) {
     clock = "ESC  /  BACK";
     keys = "ARROWS CHOOSE     ENTER FILE     BACKSPACE WITHDRAW     ESC BACK";
@@ -1193,11 +1282,21 @@ static void route_labels(const struct Desk *desk, const struct RailIncident *inc
     }
   } else if (desk->recalled) {
     message = "TAPE RECALLED. CHECK THE POINTS OR FILE AN ORDER WITH P.";
+    keys = "NUMBER THROWS POINTS    P FILES A ROUTE    SPACE RUN    H HELP";
     ink = TEXT_MINT;
   }
   field(240, 177, 17, clock, rail->status == RAIL_FAULT ? TEXT_RED : TEXT_MINT);
-  if (incident) incident_fields(incident, rail->ticks, rail->status == RAIL_FAULT);
-  else field(12, 196, 73, message, ink);
+  int tightest = rail->status == RAIL_CLEAR ? tightest_waybill(rail) : -1;
+  if (incident) {
+    incident_fields(desk, incident);
+  } else if (tightest >= 0) {
+    field(12, 196, 48, message, ink);
+    field(204, 196, 17, "TIGHTEST MARGIN", TEXT_MUTED);
+    slack_label(272, 196, shift->jobs[tightest].due - rail->arrival_ticks[tightest]);
+    field(296, 196, 2, "S", TEXT_MUTED);
+  } else {
+    field(12, 196, 73, message, ink);
+  }
   field(12, 224, 73, keys, TEXT_MUTED);
   tape_art(desk, incident);
 }
@@ -1327,7 +1426,7 @@ static void manifest_labels(const struct Desk *desk) {
       field(268, y, 6, "-", TEXT_MUTED);
     }
   }
-  field(28, 181, 66, "+ EXPRESS   /   SLACK ESTIMATES SECONDS TO SPARE AS SET", TEXT_MUTED);
+  field(28, 181, 66, "+ EXPRESS   /   SLACK IS BEST IF GREEN, ACTUAL AFTER STAMP", TEXT_MUTED);
   field(28, 204, 66, "ARROWS SELECT    ENTER FOLLOW    P ORDER    C CAB    ESC BACK", TEXT_PAPER);
 }
 
@@ -1341,10 +1440,11 @@ static void manual_labels(void) {
   field(28, 85, 46, "Either branch feeds the common stem.", TEXT_MUTED);
   field(28, 97, 46, "Click a signal or press its letter.", TEXT_MUTED);
   field(28, 105, 46, "Red holds a train in its approach block.", TEXT_MUTED);
+  field(28, 113, 46, "IF GREEN previews opening the next red.", TEXT_MUTED);
   field(28, 120, 64, "WAYBILLS AND RECALL", TEXT_PAPER);
   field(28, 130, 64, "TAB selects a train. P picks a route and files its own points.", TEXT_MUTED);
-  field(28, 138, 64, "V forecasts six seconds. Amber pins mark conflicting trains.", TEXT_MUTED);
-  field(28, 146, 64, "U recalls five seconds. Click the cyan tape while held.", TEXT_MUTED);
+  field(28, 138, 64, "V forecasts six seconds. The release test checks up to 20.", TEXT_MUTED);
+  field(28, 146, 64, "U recalls five seconds, or the last point after a wrong yard.", TEXT_MUTED);
   field(28, 154, 64, "B shows the waybills. C opens the selected train's cab.", TEXT_MUTED);
   field(28, 165, 64, "Night Run   /   + marks express. Deliver by the due time.", TEXT_AMBER);
   field(28, 185, 64, "SPACE Run or hold    . Step    X Speed    R Retry    M Sound", TEXT_PAPER);

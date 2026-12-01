@@ -140,6 +140,7 @@ static void prepare_route(void) {
   desk.cab = 0;
   desk.forecast_on = !desk.rehearsal;
   desk.recalled = 0;
+  desk.recovery_tick = -1;
   desk.tape_first = 0;
   const struct RailShift *shift = desk.rail.shift;
   desk.time_span = shift->jobs[shift->job_count - 1].tick + CAMPAIGN_TAPE_MARGIN;
@@ -270,7 +271,12 @@ static void advance_shift(void) {
     forecast_dirty = 1;
   }
   if (event & RAIL_EVENT_CLEAR) finish_shift();
-  else if (event & RAIL_EVENT_FAULT) sound_cue(SOUND_FAULT);
+  else if (event & RAIL_EVENT_FAULT) {
+    if (desk.rail.incident.kind == RAIL_INCIDENT_DEPOT) {
+      desk.recovery_tick = tape_route_tick(&tape, desk.rail.incident.first);
+    }
+    sound_cue(SOUND_FAULT);
+  }
   else if (event & RAIL_EVENT_DELIVERY) sound_cue(SOUND_DELIVERY);
   else if (event & RAIL_EVENT_INCOMING) sound_cue(SOUND_DEPARTURE);
 }
@@ -288,6 +294,7 @@ static void recall(int tick) {
   count_recovery();
   desk.paused = 1;
   desk.recalled = 1;
+  desk.recovery_tick = -1;
   desk.tick_phase = 0;
   desk.tape_first = tape_floor(&tape);
   if (desk.focus < 0 || (desk.rail.delivered_jobs & (1u << desk.focus))) {
@@ -295,6 +302,17 @@ static void recall(int tick) {
   }
   forecast_dirty = 1;
   sound_cue(SOUND_RECALL);
+}
+
+/* A wrong-yard recall returns to the last snapshot that can still reach the yard. */
+static void recall_shortcut(void) {
+  if (desk.rail.status == RAIL_FAULT && desk.rail.incident.kind == RAIL_INCIDENT_DEPOT) {
+    if (desk.recovery_tick < 0) return;
+    desk.focus = desk.rail.incident.first;
+    recall(desk.recovery_tick);
+  } else {
+    recall(desk.rail.ticks - RECALL_TICKS);
+  }
 }
 
 /* Restart the same timetable without awarding credit again for a filed leg. */
@@ -358,11 +376,12 @@ static void toggle_cab(void) {
 /* Show all departures and due times in one place while the railway waits. */
 static void open_manifest(void) {
   desk.manifest_job = desk.focus >= 0 ? desk.focus : 0;
-  struct WaybillTrace trace;
   for (int i = 0; i < desk.rail.shift->job_count; ++i) {
-    trace_waybill(&trace, &desk.rail, i);
-    int color = desk.rail.shift->jobs[i].color;
-    desk.manifest_arrival[i] = trace.terminal == color ? trace.arrival : -1;
+    if (desk.rail.delivered_jobs & (1u << i)) {
+      desk.manifest_arrival[i] = desk.rail.arrival_ticks[i];
+    } else {
+      desk.manifest_arrival[i] = green_arrival(&desk.rail, i);
+    }
   }
   desk.scene = DESK_MANIFEST;
   desk.paused = 1;
@@ -385,7 +404,7 @@ static void preview_card(void) {
   struct RailState copy = desk.rail;
   if (desk.cards.count) copy.orders[desk.focus] = desk.cards.cards[desk.card_index].order;
   trace_waybill(&desk.card_preview.trace, &copy, desk.focus);
-  forecast_incident(&desk.card_preview.incident, &copy, CARD_FORECAST_TICKS);
+  forecast_incident(&desk.card_preview.incident, &copy, TRAFFIC_PREVIEW_TICKS);
 }
 
 /* Hold the clock so the route starts from the same place until it is filed. */
@@ -473,7 +492,7 @@ static void route_key(int key) {
   if (key == KEY_ESCAPE && desk.cab) toggle_cab();
   else if (key == KEY_ESCAPE) leave_route();
   else if (key == 'r') replay_shift();
-  else if (key == 'u') recall(desk.rail.ticks - RECALL_TICKS);
+  else if (key == 'u') recall_shortcut();
   else if (key == 'c') toggle_cab();
   else if (key == 'b') open_manifest();
   else if (key == 'p') open_route_card();
@@ -720,6 +739,7 @@ static void update_forecast(void) {
   int elapsed = desk.rail.ticks - forecast_tick;
   if (!forecast_dirty && elapsed < FORECAST_REFRESH && !(desk.paused && elapsed)) return;
   forecast_make(&desk.forecast, &desk.rail, desk.focus);
+  forecast_release(&desk.release, &desk.rail, &desk.forecast.trace, desk.focus);
   forecast_tick = desk.rail.ticks;
   forecast_dirty = 0;
 }
