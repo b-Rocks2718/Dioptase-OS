@@ -23,9 +23,8 @@ void interrupt_waiter_prepare(struct InterruptWaiter* waiter){
   __atomic_store_n(&waiter->event_pending, false);
 }
 
-// Publish the waiting thread, returning it when an interrupt won the race.
-struct TCB* interrupt_waiter_publish(struct InterruptWaiter* waiter,
-    struct TCB* thread){
+// First step of publish: make the blocked thread visible to signalers.
+void interrupt_waiter_show(struct InterruptWaiter* waiter, struct TCB* thread){
   assert(waiter != NULL,
     "interrupt waiter publish: waiter pointer is NULL.\n");
   assert(thread != NULL,
@@ -34,24 +33,55 @@ struct TCB* interrupt_waiter_publish(struct InterruptWaiter* waiter,
     "interrupt waiter publish: another thread is already waiting.\n");
 
   __atomic_store_n((int*)&waiter->thread, (int)thread);
+}
 
-  if (!__atomic_exchange_n(&waiter->event_pending, false)){
+// Second step of publish: take the visible thread back if a signal is
+// outstanding.
+struct TCB* interrupt_waiter_take_if_signalled(struct InterruptWaiter* waiter){
+  /*
+   * Read the flag; do not clear it. It belongs to the waiting thread, which
+   * clears it in prepare before it looks at its backing state.
+   *
+   * This step can run long after the show() it follows: the core running the
+   * block() continuation can be held up between the two (a host thread of the
+   * emulator can be descheduled between any two guest instructions, even with
+   * guest interrupts disabled). In that time a signaler can detach and wake
+   * the thread, and the thread can handle the event, call prepare, find
+   * nothing, and start its next wait. If this step cleared the flag, it could
+   * clear the one a signaler set for that next wait before the thread was
+   * visible, find no thread to wake, and leave the next publish to see no
+   * signal: the thread would sleep with an event waiting for it.
+   *
+   * Only reading keeps every outcome correct. If the flag is clear, this
+   * step does nothing. If it is set, a signal has arrived since the thread's
+   * last prepare, so waking whichever publication is visible is right, even
+   * when it is a later one than this step belongs to; and when none is
+   * visible yet, the flag is still there for the publish that follows.
+   */
+  if (!__atomic_load_n(&waiter->event_pending)){
     return NULL;
   }
 
   /*
-   * A concurrent ISR may detach the thread after setting event_pending but
-   * before this exchange. Atomic exchange assigns the one wake to exactly one
-   * caller: the other caller observes NULL and must do nothing.
+   * A concurrent signaler may detach the thread after setting event_pending
+   * but before this exchange. Atomic exchange assigns the one wake to exactly
+   * one caller: the other caller observes NULL and must do nothing.
    */
   return (struct TCB*)__atomic_exchange_n((int*)&waiter->thread, (int)NULL);
+}
+
+// Publish the waiting thread, returning it when a signal is outstanding.
+struct TCB* interrupt_waiter_publish(struct InterruptWaiter* waiter,
+    struct TCB* thread){
+  interrupt_waiter_show(waiter, thread);
+  return interrupt_waiter_take_if_signalled(waiter);
 }
 
 // Record an interrupt and detach any thread that is already waiting.
 struct TCB* interrupt_waiter_signal(struct InterruptWaiter* waiter){
   /*
    * Publish the event first. If no thread is visible yet, the later publish
-   * consumes this flag. Reversing these operations would recreate the lost
+   * sees this flag. Reversing these operations would recreate the lost
    * wakeup window this helper exists to close.
    */
   __atomic_store_n(&waiter->event_pending, true);
