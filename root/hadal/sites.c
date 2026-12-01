@@ -202,6 +202,7 @@ static void enter_deck(struct Game *g, int deck){
     g->cap_time=0;
     g->charge=0;
     g->vents=0;
+    g->skill_hits=0;
     g->saver=0;
     g->served=0;
     g->flow_time=0;
@@ -216,6 +217,7 @@ static void enter_deck(struct Game *g, int deck){
     for (int i=0; i<BALLS; ++i) g->ball[i].state=EMPTY;
     if (deck==VAULT){
         g->stage=PEARL;
+        turn_vault_wheel(g);
         for (int i=0; i<BALLS; ++i) vault_ball(&g->ball[i],i);
         g->served=1;
         g->saver=SAVE_TICKS;

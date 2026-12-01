@@ -2,7 +2,7 @@
  * Exercise the same fixed-step table on host and guest. The reference diver can
  * only press the five ordinary controls. To reach the black pearl it must launch,
  * catch and aim, survey both new sites, launch three real balls into the vault,
- * break each orbiting seal and hit the pearl.
+ * break each orbiting key and hit the pearl.
  * Isolated drain and tilt fixtures cover the accountancy a winning dive can miss.
  */
 #include "../cabinet.h"
@@ -212,9 +212,16 @@ static char *skill_test(void){
     table_tick(&g,&k);
     if (g.stage!=VENTS || g.score!=4900 || b->skill)
         return "lit skill lane failed to pay once and punch the sounding order";
+    if (g.skill_hits!=2) return "scoring the center rollover failed to latch its lamp";
     b->y=33*UNIT-15;
     table_tick(&g,&k);
     if (g.score!=4900) return "a spent skill lane paid again on a repeat crossing";
+    b->skill=1; b->x=48*UNIT; b->y=33*UNIT-15; b->vy=UNIT;
+    table_tick(&g,&k);
+    if (g.skill_hits!=2 || b->skill) return "crossing an unlit rollover incorrectly credited a skill lamp";
+    g.chart_time=1; k.release=1;
+    table_tick(&g,&k);
+    if (g.deck!=WRECK || g.skill_hits) return "a rollover lamp from the shelf followed the ball to the wreck";
     return 0;
 }
 

@@ -36,7 +36,8 @@ def check_glass():
                        ("garden","GLASS GARDEN"),("vault","BLACKWATER")):
         inscription(plate,210,31,deck,0xbef,0x210)
         inscription(plate,211,48,"SCORE",0xbd8,0x210)
-        inscription(plate,209,214,"HOLD Z/M TO CATCH",0xbef,0x331)
+        inscription(plate,209,218,"HOLD Z/M TO CATCH",0xbef,0x331)
+        inscription(plate,209,227,"SPACE SERVE",0xbd8,0x331)
 
 
 if __name__=="__main__":

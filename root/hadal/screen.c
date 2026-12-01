@@ -22,6 +22,8 @@
 #define AMBER 0x5bf
 #define RED 0x35d
 #define PEARL_WHITE 0xeff
+#define MINT 0xbf7
+#define ICE_BLUE 0xfd9
 
 extern const unsigned short backglass[BACKGLASS_WORDS];
 extern const unsigned short playfield[PLAYFIELD_WORDS];
@@ -338,33 +340,79 @@ static void chrome(struct Ball *b, int multi){
     dot(x+2,y-1,CREAM);
 }
 
-/* Lamps point at the physical switch currently requested on the dive card. */
+/* Silhouettes distinguish the current order, a credited target and an optional payout. */
+enum TargetLamp { AIM_LAMP, HIT_LAMP, BONUS_LAMP };
+
+/* The same native-pixel arrow, check and hollow diamond appear on the glass and its legend. */
+static void lamp_symbol(int x, int y, enum TargetLamp lamp){
+    if (lamp==AIM_LAMP){
+        for (int row=0; row<=5; ++row){
+            box(x-row,y-4+row,2*row+1,1,INK);
+            if (row) box(x-row+1,y-4+row,2*row-1,1,AMBER);
+        }
+        box(x-5,y+2,11,1,INK);
+        box(x-2,y+2,5,3,INK);
+        box(x-1,y+1,3,3,AMBER);
+    } else if (lamp==HIT_LAMP){
+        box(x-4,y-4,9,9,INK);
+        box(x-5,y-3,11,7,INK);
+        line(x-4,y-1,x-1,y+2,MINT);
+        line(x-4,y,x-1,y+3,MINT);
+        line(x-1,y+2,x+4,y-3,MINT);
+        line(x-1,y+3,x+4,y-2,MINT);
+    } else {
+        for (int row=-4; row<=4; ++row){
+            int half=row<0 ? 4+row : 4-row;
+            box(x-half-1,y+row,2*half+3,1,INK);
+            dot(x-half,y+row,ICE_BLUE);
+            dot(x+half,y+row,ICE_BLUE);
+        }
+    }
+}
+
+/* Include the whole symbol in the next frame's restore when a shot changes or a ball crosses it. */
+static void field_lamp(int x, int y, enum TargetLamp lamp){
+    mark(x-6,y-4,13,9,1);
+    lamp_symbol(x,y,lamp);
+}
+
+/* Repeatable rubbers flash on impact. Only scored switches latch their check on the playfield. */
 static void inserts(struct Game *g){
     int beat=(g->clock/12)&1;
     for (int i=0; i<POPS; ++i){
         const struct Pop *p=&layouts[g->deck].pops[i];
         int flash=g->pop_light[i];
+        int hit=g->bells & (1<<i);
+        int survey=g->deck==SHELF && (g->stage==SOUNDINGS || hit);
         if (flash){
             int r=p->radius+2+(15-flash)/2;
             mark(p->x-r-1,p->y-r-1,2*r+3,2*r+3,1);
             ring(p->x,p->y,r,flash>7 ? CREAM : AQUA);
             disc(p->x-1,p->y-2,3,PEARL_WHITE);
-        } else if (g->stage==SOUNDINGS && !(g->bells & (1<<i)) && beat){
-            mark(p->x-5,p->y-5,11,11,1);
-            ring(p->x-1,p->y-1,4,AMBER);
+        }
+        if (survey){
+            int x=p->x-1;
+            int y=p->y-2;
+            int r=p->radius-2;
+            mark(x-r,y-r,2*r+1,2*r+1,1);
+            disc(x,y,r,hit ? PETROL : 0x247);
+            ring(x,y,r,hit ? MINT : AMBER);
+            lamp_symbol(x,y,hit ? HIT_LAMP : AIM_LAMP);
         }
     }
+    int spare=g->stage==PEARL && !g->relief_used &&
+              (g->ball[0].state==EMPTY || g->ball[1].state==EMPTY || g->ball[2].state==EMPTY);
     for (int i=0; i<2; ++i){
         int x=i ? 169 : 15;
-        int spare=g->stage==PEARL && !g->relief_used &&
-                  (g->ball[0].state==EMPTY || g->ball[1].state==EMPTY || g->ball[2].state==EMPTY);
-        int want = (g->stage==VENTS || spare) && !(g->vents & (1<<i));
-        if (want || g->vent_light[i]){
+        int hit=g->vents & (1<<i);
+        int lit=g->stage==VENTS || spare || hit;
+        if (lit || g->vent_light[i]){
             mark(x-8,102,17,23,1);
-            int color = g->vent_light[i] ? PEARL_WHITE : beat ? AMBER : RED;
+            int color=g->vent_light[i] ? PEARL_WHITE : hit ? MINT : spare ? ICE_BLUE : AMBER;
             line(x+(i ? -4 : 4),106,x+(i ? 4 : -4),119,color);
             disc(x,113,2,color);
         }
+        if (lit) field_lamp(x,125,hit ? HIT_LAMP : spare ? BONUS_LAMP : AIM_LAMP);
         if (g->sling_light[i]){
             int x1=i ? 164 : 20;
             int x2=i ? 136 : 48;
@@ -374,15 +422,17 @@ static void inserts(struct Game *g){
     }
     if (g->stage==MOON_POOL){
         mark(76,35,29,29,1);
-        ring(POOL_X,POOL_Y,beat ? 12 : 10,beat ? AMBER : CREAM);
+        ring(POOL_X,POOL_Y,beat ? 12 : 10,g->cap_time ? MINT : AMBER);
         ring(POOL_X,POOL_Y,3+(g->clock/4)%6,AQUA);
+        field_lamp(POOL_X,POOL_Y+8,g->cap_time ? HIT_LAMP : AIM_LAMP);
     }
     int skill=0;
     for (int i=0; i<BALLS; ++i) if (g->ball[i].state!=EMPTY && g->ball[i].skill) skill=1;
-    if (!skill) return;
-    int lane=g->skill_lane==0 ? 48 : g->skill_lane==1 ? 90 : 133;
-    mark(lane-3,21,7,10,1);
-    disc(lane,26,2,beat ? AQUA : CREAM);
+    for (int lane=0; lane<3; ++lane){
+        int x=lane==0 ? 48 : lane==1 ? 90 : 133;
+        if (skill && lane==g->skill_lane) field_lamp(x,26,BONUS_LAMP);
+        else if (g->skill_hits & (1<<lane)) field_lamp(x,26,HIT_LAMP);
+    }
 }
 
 /* Standing dogs rise from the black slots printed on the wreck. Each fallen
@@ -393,18 +443,22 @@ static void hatch_lamps(struct Game *g){
     for (int i=0; i<layout->rail_count; ++i){
         const struct Rail *r=&layout->rails[i];
         int dog=r->material-DOG_PORT;
-        if (dog<0 || (g->dogs & (1<<dog))) continue;
+        if (dog<0) continue;
+        int x=(r->ax+r->bx)/2;
+        int y=(r->ay+r->by)/2;
+        int down=g->dogs & (1<<dog);
+        field_lamp(x,y+10,down ? HIT_LAMP : AIM_LAMP);
+        if (down) continue;
         mark(r->ax-3,71,r->bx-r->ax+7,17,1);
         for (int j=-2; j<=2; ++j)
             line(r->ax,r->ay+j,r->bx,r->by+j,j==-2 ? CREAM : dog==lit ? AMBER : RED);
-        int x=(r->ax+r->bx)/2;
-        int y=(r->ay+r->by)/2;
         disc(x,y,2,INK);
         dot(x,y,dog==lit ? PEARL_WHITE : BRASS);
     }
     if (g->stage==CARGO_HOLD){
         mark(HOLD_X-18,HOLD_Y-18,37,37,1);
-        ring(HOLD_X,HOLD_Y,13+(g->clock/7)%4,AMBER);
+        ring(HOLD_X,HOLD_Y,13+(g->clock/7)%4,g->cap_time ? MINT : AMBER);
+        field_lamp(HOLD_X,HOLD_Y+10,g->cap_time ? HIT_LAMP : AIM_LAMP);
     }
 }
 
@@ -422,10 +476,14 @@ static void current_lamps(struct Game *g){
             int x=crown+(i==0 ? -off : i==1 ? off : 0);
             int y=CROWN_Y+(i==2 ? -off : i==3 ? off : 0);
             disc(x,y,done || active ? 4 : 3,INK);
-            disc(x,y,done || active ? 3 : 2,done ? 0x8ef : active ? AQUA : 0x897);
+            disc(x,y,done || active ? 3 : 2,done ? MINT : active ? AQUA : 0x897);
         }
         disc(crown,CROWN_Y,2,done ? AMBER : CREAM);
-        if (done) continue;
+        if (done){
+            field_lamp(root,ROOT_Y-2,HIT_LAMP);
+            field_lamp(crown,CROWN_Y+12,HIT_LAMP);
+            continue;
+        }
         for (int j=0; j<4; ++j){
             int y=ROOT_Y-(g->clock/(active ? 1 : 3)+j*18)%(ROOT_Y-CROWN_Y);
             int x=current_x(side,y);
@@ -436,6 +494,8 @@ static void current_lamps(struct Game *g){
         mark(root-10,ROOT_Y-3,21,8,1);
         line(root-9,ROOT_Y+3,root,ROOT_Y,AMBER);
         line(root,ROOT_Y,root+9,ROOT_Y+3,AMBER);
+        if (active) field_lamp(crown,CROWN_Y+12,AIM_LAMP);
+        else field_lamp(root,ROOT_Y-2,AIM_LAMP);
     }
 }
 
@@ -491,8 +551,8 @@ static void sight(struct Game *g, struct Ball *b){
     line(tx+4,ty,tx+7,ty,CREAM);
 }
 
-/* The vault's brass contacts are solid. The dotted tracks and the spark left
-   by a broken key are light only. The exposed pearl pulses inside the opened iris. */
+/* A standing key carries its arrow on its brass head. Breaking it leaves only a
+   check on the moving arm. The pearl gets its own arrow when the last key falls. */
 static void orrery(struct Game *g){
     int cx=VAULT_X;
     int cy=VAULT_Y;
@@ -503,15 +563,14 @@ static void orrery(struct Game *g){
         int y=k->y/UNIT;
         if (g->open_seals&(1<<i)){
             if (k->flash) ring(x,y,4+(24-k->flash)/3, k->flash>12 ? CREAM : 0xb88);
+            lamp_symbol(x,y,HIT_LAMP);
             continue;
         }
         for (int t=5; t<=9; t+=2) dot(cx+(x-cx)*t/10,cy+(y-cy)*t/10,AQUA);
-        disc(x+1,y+1,6,INK);
-        disc(x,y,5,BRASS);
-        ring(x,y,4,AMBER);
-        box(x-2,y-2,5,5,RED);
-        box(x-1,y-3,3,4,PEARL_WHITE);
-        dot(x,y+2,AMBER);
+        disc(x+1,y+1,7,INK);
+        disc(x,y,6,BRASS);
+        ring(x,y,6,AMBER);
+        lamp_symbol(x,y,AIM_LAMP);
     }
     int open=g->open_seals==OPEN_SEALS;
     disc(cx,cy,11,INK);
@@ -521,7 +580,10 @@ static void orrery(struct Game *g){
     box(cx-4,cy-5,4,2,CREAM);
     if (!open){
         for (int i=-1; i<=1; ++i) line(cx-7+i*3,cy+6-i*2,cx+4+i*3,cy-6-i*2,BRASS);
-    } else ring(cx,cy,12+(g->clock/4)%5,((g->clock/10)&1) ? AQUA : 0xa77);
+    } else {
+        ring(cx,cy,12+(g->clock/4)%5,((g->clock/10)&1) ? AQUA : 0xa77);
+        lamp_symbol(cx,cy+13,g->stage==SALVAGED ? HIT_LAMP : AIM_LAMP);
+    }
 }
 
 /* Exercise the guest's own copy and pointer arithmetic across every packed plate.
@@ -549,6 +611,20 @@ char *prove_plates(void){
             if (i==2) failure="Meridian Wreck pixels disagree with the press proof";
             if (i==3) failure="Glass Garden pixels disagree with the press proof";
             if (i==4) failure="Blackwater pixels disagree with the press proof";
+        }
+    }
+    /* Selftest runs before opening VGA. Exercise the normal compositor against
+       its own two RAM buffers so transient erasure is part of the pixel proof. */
+    if (!failure){
+        pixels=malloc(PLATE_PIXELS*sizeof(unsigned short));
+        if (!pixels) failure="cannot allocate the target lamp test frame";
+        else {
+            plate=decoded;
+            failure=prove_target_lamps(pixels);
+            free(pixels);
+            pixels=0;
+            plate=0;
+            mounted_rom=0;
         }
     }
     free(decoded);
@@ -594,25 +670,63 @@ static void meter(struct Game *g){
     digits(263,101,d,4,CREAM,2);
 }
 
-/* The order window always names a physical shot and keeps the remaining switches visible. */
+/* Count distinct switch closures. A single-shot order leaves the end of the header clear. */
+static void order_tally(int contacts, int total){
+    patch(292,139,17,7);
+    if (!total) return;
+    int hit=0;
+    while (contacts){
+        ++hit;
+        contacts &= contacts-1;
+    }
+    char tally[4];
+    tally[0]='0'+hit;
+    tally[1]='/';
+    tally[2]='0'+total;
+    tally[3]=0;
+    text_at(292,139,tally,CREAM,1);
+}
+
+/* The order pairs each physical shot with the switch count or reward for that stage. */
 static void order(struct Game *g){
     const char *top="SURVEY THE SHELF";
-    const char *bottom=g->bells ? "ONE NEW BELL" : "TWO DISTINCT POPS";
-    if (g->stage==VENTS){ top="SAMPLE VENTS"; bottom=g->vents==1 ? "HIT RIGHT BANK" : g->vents==2 ? "HIT LEFT BANK" : "HIT BOTH BANKS"; }
+    const char *bottom=g->bells ? "RING A NEW BELL" : "RING TWO BELLS";
+    int contacts=0;
+    int total=0;
+    if (g->stage==SOUNDINGS){ contacts=g->bells; total=2; }
+    if (g->stage==VENTS){
+        top="SAMPLE VENTS";
+        bottom=g->vents==1 ? "HIT RIGHT BANK" : g->vents==2 ? "HIT LEFT BANK" : "HIT BOTH BANKS";
+        contacts=g->vents;
+        total=2;
+    }
     if (g->stage==MOON_POOL){ top="SHOOT MOON POOL"; bottom="LOCK IN THE CUP"; }
-    if (g->stage==HATCHES){ top="DROP HATCH DOGS"; bottom="LIT DOG PAYS 2500"; }
+    if (g->stage==HATCHES){
+        top="DROP HATCH DOGS";
+        bottom="LIT DOG PAYS 2500";
+        contacts=g->dogs;
+        total=DOGS;
+    }
     if (g->stage==CARGO_HOLD){ top="SHOOT OPEN HOLD"; bottom="CARGO"; }
     if (g->stage==CURRENTS){
         top=g->flowers==1 ? "RIDE RIGHT PLUME" : g->flowers==2 ? "RIDE LEFT PLUME" : "RIDE EITHER PLUME";
         bottom="SHOOT UP THE ROOT";
         if (g->flow_time) bottom=g->flow_side ? "HOLD M TO PUMP" : "HOLD Z TO PUMP";
         if (g->flowers==3){ top="LENS RECOVERED"; bottom="PEARL PAYS DOUBLE"; }
+        contacts=g->flowers;
+        total=2;
     }
     if (g->stage==PEARL){
-        top=g->open_seals==OPEN_SEALS ? "SHOOT THE PEARL" : "BREAK THREE SEALS";
-        bottom=g->open_seals==OPEN_SEALS ? "JACKPOT" : "HIT ORBITING KEYS";
+        if (g->open_seals==OPEN_SEALS){ top="SHOOT THE PEARL"; bottom="JACKPOT"; }
+        else {
+            top="HIT ORBITING KEYS";
+            bottom="TO OPEN THE IRIS";
+            contacts=g->open_seals;
+            total=KEYS;
+        }
     }
     if (g->stage==SALVAGED){ top="PEARL RECOVERED"; bottom="RETURN TO PORT"; }
+    order_tally(contacts,total);
     patch(210,148,103,24);
     text_at(212,150,top,CREAM,1);
     text_at(212,163,bottom,AQUA,1);
@@ -678,16 +792,21 @@ static void instruments(struct Game *g){
     int depth=dive_depth(g);
     if (depth!=meter_shown){ meter(g); meter_shown=depth; }
     int detail=g->bells+8*g->vents;
+    if (g->stage==HATCHES) detail=g->dogs;
     if (g->stage==CARGO_HOLD) detail=cargo_value(g);
     if (g->stage==CURRENTS) detail=g->flowers+4*(g->flow_time ? g->flow_side+1 : 0);
     if (g->stage==PEARL) detail=g->open_seals+8*(jackpot_value(g)/1000);
     int ord=g->stage*10000+detail;
     if (ord!=order_shown){ order(g); order_shown=ord; }
     if (g->number!=balls_shown){
-        patch(252,47,61,9);
+        patch(210,47,103,9);
         if (g->watch) text_at(280,48,"WATCH",AMBER,1);
         else {
-            text_at(253,48,g->practice ? "DRILL" : "BALL",AQUA,1);
+            if (g->practice){
+                box(211,48,47,7,INK);
+                text_at(211,48,"PRACTICE",AMBER,1);
+            }
+            text_at(265,48,"BALL",AQUA,1);
             digits(291,48,g->number,1,CREAM,1);
             text_at(297,48,"/3",AQUA,1);
         }
@@ -736,6 +855,12 @@ void show_table(struct Game *g){
     if (g->chart_time){ show_route(g); return; }
     sound_scene(g->deck);
     reset_plate(table_plate(g->deck));
+    lamp_symbol(214,211,AIM_LAMP);
+    text_at(222,208,"AIM",AMBER,1);
+    lamp_symbol(247,211,HIT_LAMP);
+    text_at(255,208,"HIT",MINT,1);
+    lamp_symbol(278,211,BONUS_LAMP);
+    text_at(285,208,"BONUS",ICE_BLUE,1);
     route_shown=-1;
     score_shown=-1;
     order_shown=-1;

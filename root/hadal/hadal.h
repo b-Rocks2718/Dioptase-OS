@@ -160,6 +160,7 @@ struct Game {
     int sound;
     int sound_pitch;
     int skill_lane;
+    int skill_hits;  /* One bit per rollover actually awarded on the current playfield. */
     int kick_side;
     int stress;
     int tilt;
@@ -184,6 +185,7 @@ int jackpot_value(struct Game *g);
 int cargo_value(struct Game *g);
 int sweep_dog(struct Game *g);
 int current_x(int side, int y);
+void turn_vault_wheel(struct Game *g);
 int sight_x(struct Game *g, int sight);
 int sight_y(struct Game *g);
 void award(struct Game *g, int value);

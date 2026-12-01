@@ -321,10 +321,11 @@ def field(deck):
     d.rectangle((208,138,314,147),fill="#285056")
     label(im,(212,139),"DIVE ORDER",IVORY)
     d.rectangle((207,178,315,204),fill="#0b1d25",outline="#64736b")
-    d.line((208,209,314,209),fill=BRASS)
-    label(im,(209,214),"HOLD Z/M TO CATCH",IVORY)
-    label(im,(209,226),"SPACE SERVE",MINT)
-    label(im,(280,226),"H HELP",MINT)
+    # Leave a dark strip for the live lamp legend above the two printed control lines.
+    d.rectangle((207,206,315,216),fill=INK)
+    label(im,(209,218),"HOLD Z/M TO CATCH",IVORY)
+    label(im,(209,227),"SPACE SERVE",MINT)
+    label(im,(280,227),"H HELP",MINT)
     return im
 
 

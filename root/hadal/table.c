@@ -265,8 +265,9 @@ static int wheel_wave(int tick){
     return sine[i]+(sine[i+1]-sine[i])*(pos%4)/4;
 }
 
-/* Cache Q8 contact centers and velocities for every ball and the painted orrery. */
-static void turn_wheel(struct Game *g){
+/* Place the keys at the current clock phase on entry and on each live vault tick.
+   The contact solver and the lamps both use these centers, including at the first frame. */
+void turn_vault_wheel(struct Game *g){
     for (int i=0; i<KEYS; ++i){
         int phase=g->clock+i*64+192;
         struct Seal *k=&g->seals[i];
@@ -359,6 +360,7 @@ static void switches(struct Game *g, struct Ball *b, int old_y){
         int lane = x < 69 ? 0 : x < 112 ? 1 : 2;
         b->skill = 0;
         if (lane == g->skill_lane && !g->tilt){
+            g->skill_hits |= 1<<lane;
             if (g->stage==SOUNDINGS) advance(g,VENTS);
             award(g, 2400);
             announce(g, SKILL, 75);
@@ -505,7 +507,7 @@ void table_tick(struct Game *g, struct Controls *keys){
         if (g->vent_light[i]) --g->vent_light[i];
         if (g->sling_light[i]) --g->sling_light[i];
     }
-    if (g->stage==PEARL) turn_wheel(g);
+    if (g->stage==PEARL) turn_vault_wheel(g);
     if (keys->nudge) nudge(g, keys->nudge);
     for (int i = 0; i < BALLS; ++i){
         struct Ball *b = &g->ball[i];

@@ -47,6 +47,7 @@ void show_result(struct Game *g, int place, char *name, int failure);
 void present(void);
 char *prove_table(void);
 char *prove_plates(void);
+char *prove_target_lamps(const unsigned short *glass);
 void video_close(void);
 
 #endif

@@ -32,9 +32,13 @@ make -C Dioptase-OS/root/hadal play
 | **Glass Garden** · 4,800 m | Shoot upward through a root. Hold the flipper on that side to pump the current toward its flower. Bloom both crowns for the glass lens. Linking them within 12 seconds adds 4,000, and the lens doubles the eventual pearl jackpot. |
 | **Blackwater** · 6,800 m | Three balls drop around a rotating vault. Break all three moving keys and shoot the exposed pearl. One live ball pays 25,000, two pay 35,000, and three pay 45,000. After losing a ball, hit both side banks for one replacement. A three-ball finish with the lens pays 90,000. |
 
-The dashed sight on the Meridian points at the starboard hatch dog. Tapping the opposite flipper steps the sight while the near flipper holds the ball.
+Look for the **gold arrow** on the playfield. It marks a shot that advances the current order. A **mint check** marks a target you’ve already hit. A **hollow blue diamond** marks an optional shot, such as the lit skill lane or a bank that can replenish multiball. The counter beside **Dive Order** tracks distinct targets. On Glass Garden the arrow moves from the root to its flower while the current is primed.
+
+In the Meridian practice shot below, the dashed sight points at the starboard hatch dog. Tapping the opposite flipper steps the sight while the near flipper holds the ball.
 
 [![A player holding the left flipper and aiming at the starboard hatch dog](../../docs/hadal/wreck.png)](../../docs/hadal/wreck.png)
+
+Releasing the flipper on this shot catches the lantern for 2,500 points. The starboard dog drops, its arrow becomes a check, and the two standing dogs keep their arrows. [See the same bank just after impact](../../docs/hadal/wreck-hit.png)
 
 The left garden root is primed below. Hold the left flipper to carry the shot up the illuminated channel. [Sonar Shelf at full resolution](../../docs/hadal/surface.png) · [Blackwater multiball at full resolution](../../docs/hadal/vault.png)
 
@@ -67,7 +71,7 @@ make -C Dioptase-OS/root/hadal test
 make -C Dioptase-OS -j4 TEST_RUNS=1 hadal_guest.summary-test
 ```
 
-The host proof plays all four practice tickets and checks the stamped lettering in each shipped plate. The guest boot test signs and reopens score cards, damages the latest copy and retries the write. It then runs the production binary’s `--selftest`, which plays the full four-board route, checks the catch, skill lane, tilt, saves, routing and multiball rules, and compares the guest’s decoded pixels to each original plate’s ink checksum.
+The host proof plays all four practice tickets and checks the stamped lettering in each shipped plate. The guest boot test signs and reopens score cards, damages the latest copy and retries the write. It then runs the production binary’s `--selftest`, which plays the full four-board route, checks the catch, skill lane, tilt, saves, routing and multiball rules, and compares the guest’s decoded pixels to each original plate’s ink checksum. The guest also checks the lamp pixels on successive frames as targets are hit, move or stop accepting a shot.
 
 ## Cabinet credits
 

@@ -11,8 +11,9 @@ PROGRAM := ../sbin/hadal
 CRT_HEADERS := $(wildcard $(CRT)/*.h $(CRT)/*/*.h)
 CRT_SOURCES := $(wildcard $(CRT)/*.c)
 START := $(CRT)/crt0.s $(filter-out $(CRT)/crt0.s,$(wildcard $(CRT)/*.s))
+PROOFS := $(BUILD)/proof.s $(BUILD)/lamps.s
 OBJECTS := $(patsubst $(CRT)/%.c,$(BUILD)/crt_%.s,$(CRT_SOURCES)) \
-           $(patsubst %.c,$(BUILD)/%.s,$(wildcard *.c)) $(BUILD)/proof.s
+           $(patsubst %.c,$(BUILD)/%.s,$(wildcard *.c)) $(PROOFS)
 ROMS := art/backglass.rom art/playfield.rom art/vault.rom art/meridian.rom art/garden.rom art/postcards.rom art/flippers.rom art/groove.rom art/undertow.rom art/salvage.rom art/bellows.rom art/strikes.rom
 
 .PHONY: all play test art FORCE clean
@@ -28,7 +29,7 @@ $(BUILD)/screen.s: alphabet.inc
 $(BUILD)/table.s: rails.inc
 $(BUILD)/sites.s: $(wildcard *_rails.inc *pops.inc)
 
-$(BUILD)/proof.s: tests/proof.c cabinet.h hadal.h $(BUILD)/flags $(CC) | $(BUILD)
+$(PROOFS): $(BUILD)/%.s: tests/%.c cabinet.h hadal.h $(BUILD)/flags $(CC) | $(BUILD)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 
 $(BUILD)/crt_%.s: $(CRT)/%.c $(CRT_HEADERS) $(BUILD)/flags $(CC) | $(BUILD)
