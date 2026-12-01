@@ -482,22 +482,64 @@ static int sd_execute_boot_command(enum SdDrive drive,
   return result;
 }
 
-// Wait for one runtime SD command to complete or time out.
-static int sd_wait_runtime_command(enum SdDrive drive,
-    struct SdDriveContext* context, unsigned generation){
-  interrupt_waiter_wait(&context->waiter);
-
+// Whether the wait for `generation` is over, storing its result if so. It is
+// over once the ISR or the watchdog has finished the request. It is also over
+// when the generation on record is not the caller's: command_lock rules that
+// out, so it is a software state-machine failure, reported as an actionable
+// error rather than a generic kernel panic or an endless wait.
+static bool sd_runtime_command_done(struct SdDriveContext* context,
+    unsigned generation, int* result_out){
+  bool done = true;
   unsigned state_was = sd_state_lock_acquire(&context->state_lock);
-  int result;
-  if (context->request.generation != generation ||
-      context->request.active){
-    // This is a software state-machine failure, but return an actionable error
-    // rather than converting a device request into a generic kernel panic.
-    result = SD_DRIVER_ERR_UNEXPECTED_STATUS;
+  if (context->request.generation != generation){
+    *result_out = SD_DRIVER_ERR_UNEXPECTED_STATUS;
+  } else if (context->request.active){
+    done = false;
   } else {
-    result = context->request.result;
+    *result_out = context->request.result;
   }
   sd_state_lock_release(&context->state_lock, state_was);
+  return done;
+}
+
+/*
+ * Wait for one runtime SD command to complete or time out.
+ *
+ * Preconditions: kernel thread context with interrupts enabled; the caller
+ * holds command_lock and has issued the command through
+ * sd_begin_command_locked(), which called interrupt_waiter_prepare() before
+ * the controller could raise the completion interrupt.
+ *
+ * A wake is not proof that this command finished (interrupt_waiter.h). The
+ * signal for the previous command is two steps, set the flag and detach the
+ * thread, and the core running it can be held up between them. If the
+ * previous wait returned through its own publish in that time, the detach
+ * arrives after this command's wait began and wakes it early. Returning then
+ * would report an error for a command that is still using the bounce page.
+ *
+ * So the request state decides, under state_lock, and an early wake waits
+ * again. The order is prepare, then check, then wait: a completion that lands
+ * before the check is seen by it, and one that lands after it sets the flag
+ * again after this prepare, so the next wait returns. The watchdog bounds
+ * the whole wait: at the deadline it finishes the request and notifies.
+ */
+static int sd_wait_runtime_command(enum SdDrive drive,
+    struct SdDriveContext* context, unsigned generation){
+  int result = 0;
+  interrupt_waiter_wait(&context->waiter);
+  while (!sd_runtime_command_done(context, generation, &result)){
+    void* args[2];
+    args[0] = (void*)drive;
+    args[1] = (void*)generation;
+    say("sd driver: operation=wait drive=%d generation=%u woke before its command finished (late notification); waiting again\n",
+      args);
+
+    interrupt_waiter_prepare(&context->waiter);
+    if (sd_runtime_command_done(context, generation, &result)){
+      break;
+    }
+    interrupt_waiter_wait(&context->waiter);
+  }
   return result;
 }
 

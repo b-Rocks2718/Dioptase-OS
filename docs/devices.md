@@ -147,6 +147,13 @@ TCB is no longer running or queued. The ISR and callback use the
 sequentially-consistent `InterruptWaiter` handoff, so an early interrupt becomes
 one pending event and cannot enqueue the TCB twice.
 
+A wake from that handoff means "look again", not "the command finished": the
+notification for the previous command can arrive late, after the next
+command's wait has begun. The waiting thread therefore reads the request state
+under the state lock after every wake and waits again while its generation is
+still active, clearing the notification first and checking once more before
+it sleeps.
+
 Each drive owns one permanent, aligned 4 KiB bounce page. The command lock
 splits larger API requests into at most eight-sector commands. Writes are
 copied into that page before START; reads are copied to the caller only after a
