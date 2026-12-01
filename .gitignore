@@ -35,3 +35,5 @@ tests/powder_guest.dir/sbin/powder
 tests/skyforge_guest.dir/sbin/skyforge
 root/skyforge/scores.sf
 root/skyforge/world.sf
+# IRONCLAD campaign save and high scores
+root/ironclad/ironclad.dat
