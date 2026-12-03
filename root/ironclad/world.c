@@ -40,11 +40,14 @@ int g_hull_paint_mat = MAT_PLAYER_HULL;
 int g_rail_beam_ttl;
 struct Vec3 g_rail_beam_a;
 struct Vec3 g_rail_beam_b;
+int g_mouse_turn_step;
 
 static unsigned world_rng = 0x9E3779B9u;
 static int convoy_spawned;
 static int convoy_escaped;
 static int reinforcement_timer;
+static int unit_gen_counter;
+static int comms_priority;
 
 /* Directional sun vector matching render3d.c for smooth heightfield shading. */
 #define W_SUN_X 28400
@@ -53,8 +56,8 @@ static int reinforcement_timer;
 
 /* Projectile speeds in 16.16 world units per 60 Hz tick. */
 #define SPEED_AUTOCANNON   0x26000  /* 2.375 units/tick */
-#define SPEED_ENEMY_PULSE  0x13000  /* 1.187 units/tick */
-#define SPEED_STRIDER_BEAM 0x1D000  /* 1.812 units/tick */
+#define SPEED_ENEMY_PULSE  0x0A800  /* 0.656 units/tick */
+#define SPEED_STRIDER_BEAM 0x0F800  /* 0.969 units/tick */
 #define SPEED_MISSILE      0x17000  /* 1.437 units/tick */
 #define GRAVITY_MORTAR     0x00A80  /* ~0.041 units/tick^2 */
 #define GRAVITY_TANK       0x00900  /* hover/jump gravity */
@@ -69,11 +72,22 @@ static void copy_str(char* dst, const char* src, int cap) {
   dst[i] = 0;
 }
 
+/* Classify radio speaker urgency so critical briefings are not clobbered. */
+static int speaker_prio(const char* s) {
+  if (s[0] == 'C' || (s[0] == 'L' && s[1] == 'E')) return 2;
+  if (s[0] == 'R' || s[0] == 'E' || s[0] == 'S' || s[0] == 'T') return 1;
+  return 0;
+}
+
 /* Push an incoming tactical radio transmission onto the top comms banner. */
 void world_push_comms(const char* speaker, const char* msg, int duration) {
+  int p = speaker_prio(speaker);
+  if (g_comms_timer > 60 && p < comms_priority) return;
   copy_str(g_comms_speaker, speaker, 16);
   copy_str(g_comms_text, msg, 64);
+  if (duration < 165) duration = 165;
   g_comms_timer = duration;
+  comms_priority = p;
 }
 
 /* Wrap signed angle difference `target - cur` into [-2048, +2047]. */
@@ -268,7 +282,7 @@ static void spawn_explosion(struct Vec3 pos, int scale, int hull_mat, bool defor
                  RGB12(15, 15, 13), RGB12(15, 8, 2), MAT_WHITE_HOT);
 
   /* Core fireballs & rising smoke plumes */
-  int count = scale > (3 * FIX_ONE) ? 10 : 5;
+  int count = scale > (3 * FIX_ONE) ? 5 : 3;
   for (int i = 0; i < count; ++i) {
     struct Vec3 v;
     v.x = rng_range(&world_rng, -0x5000, 0x5000);
@@ -329,6 +343,7 @@ static int spawn_unit(int kind, int team, int wx, int wz, int yaw, int obj_flag)
   memset(u, 0, sizeof(struct Unit));
   u->kind = kind;
   u->team = team;
+  u->spawn_gen = ++unit_gen_counter;
   u->pos.x = wx;
   u->pos.z = wz;
   u->pos.y = terrain_height_at(wx, wz);
@@ -337,6 +352,10 @@ static int spawn_unit(int kind, int team, int wx, int wz, int yaw, int obj_flag)
   u->objective_flag = obj_flag;
   u->target_idx = -1;
   u->anim_phase = (int)(rng_next(&world_rng) & ANGLE_MASK);
+  if (team == TEAM_ENEMY) {
+    u->cooldown1 = 80 + (slot & 7) * 15;
+    u->cooldown2 = 110 + (slot & 7) * 14;
+  }
 
   switch (kind) {
     case UNIT_PLAYER:
@@ -491,7 +510,8 @@ static void damage_unit(int idx, int dmg, struct Vec3 hit_pos, int attacker_idx)
 
     if (sub >= 0) {
       u->sub_hp[sub] -= dmg;
-      u->hit_flash = 4;
+      u->sub_flash[sub] = 5;
+      if (attacker_idx == 0) g_player.hit_confirm = 10;
       audio_play_sfx(SFX_HULL_HIT);
       if (u->sub_hp[sub] <= 0) {
         u->sub_hp[sub] = 0;
@@ -500,9 +520,9 @@ static void damage_unit(int idx, int dmg, struct Vec3 hit_pos, int attacker_idx)
         g_player.score += 400;
         spawn_scrap_drop(hit_pos, 30);
         if (sub == 3) {
-          world_push_comms("TAC-AI", "LEVIATHAN SHIELD GENERATOR SHATTERED! HIT THE CORE!", 210);
+          world_push_comms("TAC-AI", "DORSAL SHIELD SHATTERED - HIT LEVIATHAN CORE!", 240);
         } else {
-          world_push_comms("TAC-AI", "LEVIATHAN WEAPON POD DESTROYED!", 150);
+          world_push_comms("TAC-AI", "LEVIATHAN WEAPON POD DESTROYED!", 180);
         }
       }
       return;
@@ -512,12 +532,30 @@ static void damage_unit(int idx, int dmg, struct Vec3 hit_pos, int attacker_idx)
   /* Pylon-protected structures deflect hull damage until their pylon falls */
   if (unit_has_pylon_invuln(idx)) {
     u->hit_flash = 2;
+    if (attacker_idx == 0) {
+      g_player.hit_confirm = -8;
+      if (g_comms_timer <= 0) {
+        world_push_comms("TAC-AI",
+                         u->kind == UNIT_BOSS_LEVIATHAN
+                             ? "SHIELD ACTIVE - AIM HIGH AT TOP SHIELD GEN!"
+                             : "TARGET SHIELDED - DESTROY SHIELD PYLON FIRST!",
+                         200);
+      }
+    }
     audio_play_sfx(SFX_SHIELD_HIT);
     struct Vec3 zero_v;
     zero_v.x = 0; zero_v.y = 0; zero_v.z = 0;
-    spawn_particle(2, hit_pos, zero_v, FIX_ONE, 8,
+    spawn_particle(2, hit_pos, zero_v, FIX_ONE, 10,
                    RGB12(15, 15, 15), RGB12(4, 11, 15), MAT_SHIELD_BLUE);
     return;
+  }
+
+  if (idx == 0 && attacker_idx >= 0 && g_units[attacker_idx].kind != UNIT_NONE) {
+    g_player.hurt_dir_yaw = iatan2(g_units[attacker_idx].pos.x - u->pos.x,
+                                   g_units[attacker_idx].pos.z - u->pos.z);
+  }
+  if (idx != 0 && u->team == TEAM_ENEMY && attacker_idx == 0) {
+    g_player.hit_confirm = 10;
   }
 
   u->shield_delay = 150;
@@ -525,18 +563,17 @@ static void damage_unit(int idx, int dmg, struct Vec3 hit_pos, int attacker_idx)
     int absorb = dmg <= u->shield ? dmg : u->shield;
     u->shield -= absorb;
     dmg -= absorb;
-    if (idx == 0) audio_play_sfx(SFX_SHIELD_HIT);
+    if (idx == 0) {
+      if (g_player.hurt_flash < 6) g_player.hurt_flash = 6;
+      audio_play_sfx(SFX_SHIELD_HIT);
+    }
   }
 
   if (dmg > 0) {
     u->hp -= dmg;
     u->hit_flash = 5;
     if (idx == 0) {
-      g_player.hurt_flash = 10;
-      if (attacker_idx >= 0 && g_units[attacker_idx].kind != UNIT_NONE) {
-        g_player.hurt_dir_yaw = iatan2(g_units[attacker_idx].pos.x - u->pos.x,
-                                       g_units[attacker_idx].pos.z - u->pos.z);
-      }
+      g_player.hurt_flash = 12;
       audio_play_sfx(SFX_HULL_HIT);
     }
   }
@@ -574,17 +611,17 @@ static void damage_unit(int idx, int dmg, struct Vec3 hit_pos, int attacker_idx)
       if (was_obj && g_objectives_left > 0) {
         g_objectives_left--;
         if (dead_kind == UNIT_SHIELD_PYLON) {
-          world_push_comms("COMMAND", "SHIELD PYLON DOWN! CITADEL BARRIER WEAKENING!", 160);
+          world_push_comms("COMMAND", "SHIELD PYLON DOWN - CITADEL BARRIER WEAKENING!", 200);
         } else if (g_objectives_left > 0) {
-          world_push_comms("COMMAND", "PRIMARY TARGET CONFIRMED DESTROYED!", 140);
+          world_push_comms("COMMAND", "PRIMARY TARGET DESTROYED!", 190);
         }
       }
     } else if (idx == 0) {
       g_mission_state = 2; /* Player destroyed */
-      world_push_comms("COMMAND", "IRONCLAD RIG CRITICAL FAILURE -- EJECTING!", 240);
+      world_push_comms("COMMAND", "IRONCLAD RIG CRITICAL FAILURE - EJECTING!", 240);
     } else if (dead_kind == UNIT_EXTRACTOR) {
       g_mission_state = 2; /* Allied extractor lost */
-      world_push_comms("EXTRACTOR", "RIG CORE BREACHED! SECTOR LOST!", 240);
+      world_push_comms("EXTRACTOR", "EXTRACTOR CORE BREACHED - SECTOR LOST!", 240);
     }
   }
 }
@@ -622,9 +659,12 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
   g_ion_active = 0;
   g_ion_timer = 0;
   g_rail_beam_ttl = 0;
+  g_comms_timer = 0;
+  comms_priority = 0;
+  g_mouse_turn_step = 0;
   convoy_spawned = 0;
   convoy_escaped = 0;
-  reinforcement_timer = 240;
+  reinforcement_timer = 300;
 
   memset(g_units, 0, sizeof(g_units));
   memset(g_projs, 0, sizeof(g_projs));
@@ -688,7 +728,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
   stamp_fortress_pad(home_cx, home_cz, 2, 120, TTEX_STEEL_DECK);
 
   if (sector_idx == 0 || g_skirmish_mode || attract) {
-    stamp_fortress_pad(22, 38, 2, 260, TTEX_STEEL_DECK);
+    stamp_fortress_pad(30, 34, 2, 240, TTEX_STEEL_DECK);
     stamp_fortress_pad(42, 40, 2, 280, TTEX_STEEL_DECK);
     stamp_fortress_pad(32, 48, 3, 420, TTEX_STEEL_DECK);
   } else if (sector_idx == 1) {
@@ -730,9 +770,11 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
   g_player.boost_fuel = 1000;
   g_player.jump_cd = 0;
   g_player.hurt_flash = 0;
+  g_player.hit_confirm = 0;
   g_player.lock_count = 0;
   for (int i = 0; i < 4; ++i) {
     g_player.lock_targets[i] = -1;
+    g_player.lock_gens[i] = 0;
     g_player.lock_progress[i] = 0;
   }
   if (g_player.scrap < 40) g_player.scrap = 40;
@@ -761,24 +803,24 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
     spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 40 << CELL_SHIFT, 34 << CELL_SHIFT, ANGLE_HALF, 1);
     spawn_unit(UNIT_GOLIATH, TEAM_ENEMY, 32 << CELL_SHIFT, 40 << CELL_SHIFT, ANGLE_HALF, 1);
     spawn_unit(UNIT_GUNSHIP, TEAM_ENEMY, 32 << CELL_SHIFT, 44 << CELL_SHIFT, ANGLE_HALF, 1);
-    world_push_comms("SKIRMISH", "WAVE 1 INBOUND -- ELIMINATE ALL HOSTILES!", 200);
+    world_push_comms("SKIRMISH", "WAVE 1 INBOUND - ELIMINATE ALL HOSTILES!", 260);
     return;
   }
 
   switch (sector_idx) {
     case 0: /* Sector 1: Emerald Basin -- Destroy 3 Radar Relays */
       spawn_unit(UNIT_WINGMAN, TEAM_ALLY, (home_cx + 3) << CELL_SHIFT, (home_cz + 2) << CELL_SHIFT, 0, 0);
-      spawn_unit(UNIT_RADAR, TEAM_ENEMY, 22 << CELL_SHIFT, 38 << CELL_SHIFT, 0, 1);
+      spawn_unit(UNIT_RADAR, TEAM_ENEMY, 30 << CELL_SHIFT, 34 << CELL_SHIFT, 0, 1);
       spawn_unit(UNIT_RADAR, TEAM_ENEMY, 42 << CELL_SHIFT, 40 << CELL_SHIFT, 0, 1);
       spawn_unit(UNIT_RADAR, TEAM_ENEMY, 32 << CELL_SHIFT, 48 << CELL_SHIFT, 0, 1);
-      spawn_unit(UNIT_TURRET, TEAM_ENEMY, 24 << CELL_SHIFT, 36 << CELL_SHIFT, ANGLE_HALF, 0);
+      spawn_unit(UNIT_TURRET, TEAM_ENEMY, 27 << CELL_SHIFT, 35 << CELL_SHIFT, ANGLE_HALF, 0);
       spawn_unit(UNIT_TURRET, TEAM_ENEMY, 40 << CELL_SHIFT, 38 << CELL_SHIFT, ANGLE_HALF, 0);
-      spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 28 << CELL_SHIFT, 30 << CELL_SHIFT, ANGLE_HALF, 0);
-      spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 36 << CELL_SHIFT, 32 << CELL_SHIFT, ANGLE_HALF, 0);
+      spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 24 << CELL_SHIFT, 31 << CELL_SHIFT, ANGLE_HALF, 0);
+      spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 38 << CELL_SHIFT, 34 << CELL_SHIFT, ANGLE_HALF, 0);
       spawn_unit(UNIT_GOLIATH, TEAM_ENEMY, 32 << CELL_SHIFT, 44 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 3;
       g_objectives_total = 3;
-      world_push_comms("COMMAND", "SECTOR 1: EMERALD BASIN -- DESTROY ALL 3 RADAR RELAYS!", 240);
+      world_push_comms("COMMAND", "DESTROY ALL 3 CRIMSON RADAR RELAYS AHEAD!", 300);
       break;
 
     case 1: /* Sector 2: Ashfall Rift -- Intercept 4 Armored Supply Haulers */
@@ -791,7 +833,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
       spawn_unit(UNIT_GUNSHIP, TEAM_ENEMY, 30 << CELL_SHIFT, 32 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 4;
       g_objectives_total = 4;
-      world_push_comms("COMMAND", "SECTOR 2: INTERCEPT ALL 4 CONVOY HAULERS BEFORE THE GATE!", 240);
+      world_push_comms("COMMAND", "INTERCEPT ALL 4 CONVOY HAULERS BEFORE WARP GATE!", 300);
       break;
 
     case 2: /* Sector 3: Frostbite Ridge -- Defend Allied Crystal Extractor for 75s */
@@ -803,7 +845,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
       spawn_unit(UNIT_STRIDER, TEAM_ENEMY, 32 << CELL_SHIFT, 48 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 75; /* seconds remaining */
       g_objectives_total = 75;
-      world_push_comms("EXTRACTOR", "SECTOR 3: HOLD FROSTBITE RIDGE FOR 75 SECONDS! USE SCRAP!", 240);
+      world_push_comms("EXTRACTOR", "DEFEND EXTRACTOR 75s - Z/X/C/B DEPLOY SCRAP!", 300);
       break;
 
     case 3: /* Sector 4: Obsidian Night -- Shatter 3 Shield Pylons & Citadel Core */
@@ -817,7 +859,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
       spawn_unit(UNIT_GUNSHIP, TEAM_ENEMY, 38 << CELL_SHIFT, 38 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 4;
       g_objectives_total = 4;
-      world_push_comms("COMMAND", "SECTOR 4: DESTROY THE 3 SHIELD PYLONS TO EXPOSE THE CORE!", 240);
+      world_push_comms("COMMAND", "SHATTER 3 SHIELD PYLONS TO EXPOSE CITADEL CORE!", 300);
       break;
 
     case 4: /* Sector 5: Sunken Caldera -- Eliminate the Mantis Strider Battalion */
@@ -830,7 +872,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
       spawn_unit(UNIT_GUNSHIP, TEAM_ENEMY, 40 << CELL_SHIFT, 42 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 4;
       g_objectives_total = 4;
-      world_push_comms("COMMAND", "SECTOR 5: SUNKEN CALDERA -- CRUSH THE STRIDER BATTALION!", 240);
+      world_push_comms("COMMAND", "SUNKEN CALDERA - CRUSH THE STRIDER BATTALION!", 300);
       break;
 
     default: /* Sector 6: The Iron Citadel -- Boss Dreadnought AEGIS LEVIATHAN */
@@ -841,7 +883,7 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
       spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 40 << CELL_SHIFT, 34 << CELL_SHIFT, ANGLE_HALF, 0);
       g_objectives_left = 1;
       g_objectives_total = 1;
-      world_push_comms("LEVIATHAN", "WARNING: AEGIS LEVIATHAN AIRBORNE! SHATTER ITS DORSAL SHIELD!", 260);
+      world_push_comms("LEVIATHAN", "AEGIS LEVIATHAN! DESTROY TOP SHIELD GEN FIRST!", 320);
       break;
   }
 }
@@ -852,22 +894,39 @@ void world_generate_sector(int sector_idx, int biome_override, unsigned seed, bo
 void world_update_reticle_aim(const struct Camera* cam) {
   struct Vec3 ray = render3d_unproject_ray(cam, g_player.ret_x, g_player.ret_y);
 
-  /* Raymarch terrain intersection up to 96 units */
+  /* Start terrain raymarch forward of the player chassis in chase camera */
+  int start_step = 2;
+  if (g_units[0].kind == UNIT_PLAYER) {
+    int cd = vec3_len(g_units[0].pos.x - cam->pos.x, 0, g_units[0].pos.z - cam->pos.z) >> 16;
+    if (cd > 4) start_step = cd + 3;
+  }
+
+  /* Raymarch terrain intersection up to 96 units with 4-step bisection refinement */
   struct Vec3 hit;
   hit.x = cam->pos.x;
   hit.y = cam->pos.y;
   hit.z = cam->pos.z;
   bool hit_ground = false;
-  for (int step = 2; step <= 96; step += 2) {
+  for (int step = start_step; step <= 96; step += 2) {
     struct Vec3 p;
     p.x = cam->pos.x + ray.x * step;
     p.y = cam->pos.y + ray.y * step;
     p.z = cam->pos.z + ray.z * step;
     int th = terrain_height_at(p.x, p.z);
     if (p.y <= th) {
-      hit.x = p.x;
-      hit.z = p.z;
-      hit.y = th;
+      int lo = (step - 2) * FIX_ONE;
+      int hi = step * FIX_ONE;
+      for (int b = 0; b < 4; ++b) {
+        int mid = (lo + hi) >> 1;
+        int mx = cam->pos.x + fixmul(ray.x, mid);
+        int my = cam->pos.y + fixmul(ray.y, mid);
+        int mz = cam->pos.z + fixmul(ray.z, mid);
+        if (my <= terrain_height_at(mx, mz)) hi = mid;
+        else lo = mid;
+      }
+      hit.x = cam->pos.x + fixmul(ray.x, hi);
+      hit.z = cam->pos.z + fixmul(ray.z, hi);
+      hit.y = terrain_height_at(hit.x, hit.z);
       hit_ground = true;
       break;
     }
@@ -881,12 +940,14 @@ void world_update_reticle_aim(const struct Camera* cam) {
 
   /* Find enemy unit closest to reticle ray (cone pick) */
   int best_u = -1;
-  int best_px2 = 44 * 44;
+  int best_px2 = 46 * 46;
   for (int i = 1; i < MAX_UNITS; ++i) {
     struct Unit* u = &g_units[i];
     if (u->kind == UNIT_NONE || u->team != TEAM_ENEMY) continue;
     struct Vec3 center = u->pos;
-    center.y += FIX_ONE;
+    center.y += (u->kind == UNIT_BOSS_LEVIATHAN && u->sub_hp[3] > 0)
+                    ? ((9 * FIX_ONE) >> 1)
+                    : FIX_ONE;
     int sx, sy, vz;
     if (render3d_project_point(cam, center, &sx, &sy, &vz)) {
       int dx = sx - g_player.ret_x;
@@ -902,15 +963,17 @@ void world_update_reticle_aim(const struct Camera* cam) {
 
   /* Snap aim_world to hovered airborne/ground enemy when using direct weapons */
   if (best_u >= 0 && g_player.heavy_weap != HWEAP_MORTAR) {
-    g_player.aim_world = g_units[best_u].pos;
-    g_player.aim_world.y += FIX_ONE;
+    struct Unit* bu = &g_units[best_u];
+    g_player.aim_world = bu->pos;
+    g_player.aim_world.y += (bu->kind == UNIT_BOSS_LEVIATHAN && bu->sub_hp[3] > 0)
+                                ? ((9 * FIX_ONE) >> 1)
+                                : FIX_ONE;
   }
 
-  /* Compute first-order ballistic lead indicator for moving target */
+  /* Compute first-order ballistic lead indicator measured from player tank */
   g_lead_valid = 0;
   int lead_u = best_u;
   if (lead_u < 0) {
-    /* Fall back to nearest enemy in front of camera within 60 units */
     int near_d = 60 * FIX_ONE;
     for (int i = 1; i < MAX_UNITS; ++i) {
       if (g_units[i].kind == UNIT_NONE || g_units[i].team != TEAM_ENEMY) continue;
@@ -926,10 +989,16 @@ void world_update_reticle_aim(const struct Camera* cam) {
 
   if (lead_u >= 0) {
     const struct Unit* tu = &g_units[lead_u];
-    int dist = vec3_len(tu->pos.x - cam->pos.x, tu->pos.y - cam->pos.y, tu->pos.z - cam->pos.z);
+    int ox_p = (g_units[0].kind == UNIT_PLAYER) ? g_units[0].pos.x : cam->pos.x;
+    int oy_p = (g_units[0].kind == UNIT_PLAYER) ? g_units[0].pos.y : cam->pos.y;
+    int oz_p = (g_units[0].kind == UNIT_PLAYER) ? g_units[0].pos.z : cam->pos.z;
+    int dist = vec3_len(tu->pos.x - ox_p, tu->pos.y - oy_p, tu->pos.z - oz_p);
     int tof = dist / SPEED_AUTOCANNON;
+    int anchor_off = (tu->kind == UNIT_BOSS_LEVIATHAN && tu->sub_hp[3] > 0)
+                         ? ((9 * FIX_ONE) >> 1)
+                         : FIX_ONE;
     g_lead_world.x = tu->pos.x + tu->vel.x * tof;
-    g_lead_world.y = tu->pos.y + FIX_ONE + tu->vel.y * tof;
+    g_lead_world.y = tu->pos.y + anchor_off + tu->vel.y * tof;
     g_lead_world.z = tu->pos.z + tu->vel.z * tof;
     g_lead_valid = 1;
   }
@@ -1018,8 +1087,8 @@ void world_trigger_action(int action_id) {
 static void player_fire_primary(struct Unit* pl) {
   if (g_player.overheated || pl->cooldown1 > 0) return;
 
-  pl->cooldown1 = 5;
-  int heat_add = 42 - g_player.upg_cooling * 7;
+  pl->cooldown1 = 7;
+  int heat_add = 40 - g_player.upg_cooling * 6;
   g_player.heat += heat_add;
   if (g_player.heat >= 1000) {
     g_player.heat = 1000;
@@ -1046,16 +1115,22 @@ static void player_fire_primary(struct Unit* pl) {
 
   struct Vec3 dir;
   dir.x = g_player.aim_world.x - muz.x;
-  dir.y = (g_player.aim_world.y + (FIX_ONE >> 2)) - muz.y;
+  dir.y = g_player.aim_world.y - muz.y;
   dir.z = g_player.aim_world.z - muz.z;
   vec3_normalize(&dir);
+  if (fixmul(dir.x, fx) + fixmul(dir.z, fz) < (FIX_ONE >> 2)) {
+    dir.x = fx;
+    dir.y = isin(pl->turret_pitch);
+    dir.z = fz;
+    vec3_normalize(&dir);
+  }
 
   struct Vec3 vel;
   vel.x = fixmul(dir.x, SPEED_AUTOCANNON);
   vel.y = fixmul(dir.y, SPEED_AUTOCANNON);
   vel.z = fixmul(dir.z, SPEED_AUTOCANNON);
 
-  int dmg = 14 + g_player.upg_cannon * 4;
+  int dmg = 19 + g_player.upg_cannon * 5;
   spawn_proj(PROJ_AUTOCANNON, TEAM_ALLY, 0, muz, vel, -1, dmg, 0, 52);
 }
 
@@ -1081,12 +1156,12 @@ static void player_fire_heavy(struct Unit* pl) {
     struct Vec3 vel;
     vel.x = dx / tof;
     vel.z = dz / tof;
-    vel.y = (dy / tof) + ((GRAVITY_MORTAR * tof) >> 1);
-    spawn_proj(PROJ_PLASMA_MORTAR, TEAM_ALLY, 0, muz, vel, -1, 68 + g_player.upg_cannon * 10,
+    vel.y = (dy / tof) + ((GRAVITY_MORTAR * (tof + 1)) >> 1);
+    spawn_proj(PROJ_PLASMA_MORTAR, TEAM_ALLY, 0, muz, vel, -1, 72 + g_player.upg_cannon * 12,
                7 * FIX_ONE, tof + 20);
   } else if (g_player.heavy_weap == HWEAP_RAILGUN) {
     g_heavy_cd = 62;
-    g_sky_flash = 6;
+    g_sky_flash = 2;
     audio_play_sfx(SFX_RAILGUN);
 
     struct Vec3 dir;
@@ -1095,39 +1170,64 @@ static void player_fire_heavy(struct Unit* pl) {
     dir.z = g_player.aim_world.z - muz.z;
     vec3_normalize(&dir);
 
-    g_rail_beam_a = muz;
-    g_rail_beam_b.x = muz.x + dir.x * 84;
-    g_rail_beam_b.y = muz.y + dir.y * 84;
-    g_rail_beam_b.z = muz.z + dir.z * 84;
-    g_rail_beam_ttl = 12;
+    int max_len = 84;
+    for (int s = 4; s <= 84; s += 2) {
+      int px = muz.x + dir.x * s;
+      int py = muz.y + dir.y * s;
+      int pz = muz.z + dir.z * s;
+      if (py <= terrain_height_at(px, pz)) {
+        max_len = s;
+        break;
+      }
+    }
 
-    /* Instant hitscan piercing ray across all enemy hulls along the line! */
-    int dmg = 85 + g_player.upg_cannon * 15;
+    g_rail_beam_a = muz;
+    g_rail_beam_b.x = muz.x + dir.x * max_len;
+    g_rail_beam_b.y = muz.y + dir.y * max_len;
+    g_rail_beam_b.z = muz.z + dir.z * max_len;
+    g_rail_beam_ttl = 20;
+
+    /* Instant hitscan piercing ray across enemy hulls before terrain impact */
+    int dmg = 88 + g_player.upg_cannon * 16;
+    int max_t = max_len * FIX_ONE;
     for (int i = 1; i < MAX_UNITS; ++i) {
       struct Unit* u = &g_units[i];
       if (u->kind == UNIT_NONE || u->team != TEAM_ENEMY) continue;
+      int anchor_y = u->pos.y +
+          ((u->kind == UNIT_BOSS_LEVIATHAN && u->sub_hp[3] > 0)
+               ? ((9 * FIX_ONE) >> 1)
+               : FIX_ONE);
       struct Vec3 rel;
       rel.x = u->pos.x - muz.x;
-      rel.y = (u->pos.y + FIX_ONE) - muz.y;
+      rel.y = anchor_y - muz.y;
       rel.z = u->pos.z - muz.z;
       int t = fixmul(rel.x, dir.x) + fixmul(rel.y, dir.y) + fixmul(rel.z, dir.z);
-      if (t <= 0 || t > 84 * FIX_ONE) continue;
+      if (t <= 0 || t > max_t) continue;
       struct Vec3 closest;
       closest.x = muz.x + fixmul(dir.x, t);
       closest.y = muz.y + fixmul(dir.y, t);
       closest.z = muz.z + fixmul(dir.z, t);
-      int perp = vec3_len(u->pos.x - closest.x, (u->pos.y + FIX_ONE) - closest.y, u->pos.z - closest.z);
+      int perp = vec3_len(u->pos.x - closest.x, anchor_y - closest.y, u->pos.z - closest.z);
       if (perp <= u->radius + FIX_ONE) {
         damage_unit(i, dmg, closest, 0);
       }
     }
   } else {
-    /* HWEAP_SWARM: Launch up to 4 homing missiles at locked or nearest targets */
+    /* HWEAP_SWARM: Launch up to 4 homing missiles at generation-verified targets */
     g_heavy_cd = 56;
     audio_play_sfx(SFX_MISSILE_LAUNCH);
     int count = g_player.lock_count > 0 ? g_player.lock_count : 3;
     for (int m = 0; m < count; ++m) {
-      int tgt = (m < g_player.lock_count) ? g_player.lock_targets[m] : g_player.hovered_unit;
+      int tgt = -1;
+      if (m < g_player.lock_count) {
+        int cand = g_player.lock_targets[m];
+        if (cand >= 0 && g_units[cand].kind != UNIT_NONE &&
+            g_units[cand].spawn_gen == g_player.lock_gens[m]) {
+          tgt = cand;
+        }
+      } else {
+        tgt = g_player.hovered_unit;
+      }
       int spread = (m - 1) * 140;
       int ang = (pl->turret_yaw + spread) & ANGLE_MASK;
       struct Vec3 vel;
@@ -1135,7 +1235,7 @@ static void player_fire_heavy(struct Unit* pl) {
       vel.y = 0x6000;
       vel.z = fixmul(icos(ang), SPEED_MISSILE);
       spawn_proj(PROJ_HOMING_MISSILE, TEAM_ALLY, 0, muz, vel, tgt,
-                 34 + g_player.upg_cannon * 6, 4 * FIX_ONE, 110);
+                 36 + g_player.upg_cannon * 6, 4 * FIX_ONE, 110);
     }
     g_player.lock_count = 0;
   }
@@ -1174,19 +1274,24 @@ static void clamp_arena_pos(struct Vec3* pos) {
 
 /* Step one tick (1/60s) of physics, AI, projectiles, particles, and mission rules. */
 static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_turn,
-                                bool boost_held, bool jump_pressed, bool attract_ai) {
+                                int mouse_turn, bool boost_held, bool jump_pressed,
+                                bool attract_ai) {
   g_mission_timer++;
   if (g_sky_flash > 0) g_sky_flash--;
   if (g_heavy_cd > 0) g_heavy_cd--;
   if (g_comms_timer > 0) g_comms_timer--;
   if (g_rail_beam_ttl > 0) g_rail_beam_ttl--;
   if (g_player.hurt_flash > 0) g_player.hurt_flash--;
+  if (g_player.hit_confirm > 0) g_player.hit_confirm--;
+  else if (g_player.hit_confirm < 0) g_player.hit_confirm++;
   if (g_player.recoil_l > 0) g_player.recoil_l--;
   if (g_player.recoil_r > 0) g_player.recoil_r--;
   if (g_player.jump_cd > 0) g_player.jump_cd--;
 
+  bool enemy_fire_grace = (!attract_ai && g_mission_timer < 120);
+
   /* Weapon cooling */
-  int cool_rate = (g_player.overheated ? 8 : 5) + g_player.upg_cooling * 2;
+  int cool_rate = (g_player.overheated ? 9 : 6) + g_player.upg_cooling * 2;
   g_player.heat -= cool_rate;
   if (g_player.heat <= 0) {
     g_player.heat = 0;
@@ -1198,7 +1303,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     g_ion_timer--;
     if (g_ion_timer <= 0) {
       g_ion_active = 0;
-      g_sky_flash = 15;
+      g_sky_flash = 6;
       audio_play_sfx(SFX_ION_BLAST);
       spawn_explosion(g_ion_target, 9 * FIX_ONE, MAT_RAIL_CYAN, true);
       apply_splash_damage(g_ion_target, 16 * FIX_ONE, 220, TEAM_ALLY, 0);
@@ -1219,14 +1324,14 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
       int dz = g_units[tgt].pos.z - pl->pos.z;
       int want_yaw = iatan2(dx, dz);
       int diff = angle_diff(want_yaw, pl->yaw);
-      move_turn = diff > 40 ? 1 : (diff < -40 ? -1 : 0);
+      move_turn = diff > 48 ? 1 : (diff < -48 ? -1 : 0);
       int d = vec3_len(dx, 0, dz);
-      move_fwd = d > 24 * FIX_ONE ? 1 : (d < 14 * FIX_ONE ? -1 : 0);
-      pl->turret_yaw = turn_toward(pl->turret_yaw, want_yaw, 36);
+      move_fwd = d > 26 * FIX_ONE ? 1 : (d < 15 * FIX_ONE ? -1 : 0);
+      pl->turret_yaw = turn_toward(pl->turret_yaw, want_yaw, 28);
       g_player.aim_world = g_units[tgt].pos;
       g_player.aim_world.y += FIX_ONE;
-      if ((g_mission_timer & 3) == 0) input_buttons |= BTN_FIRE_PRI;
-      if (g_heavy_cd == 0 && (g_mission_timer % 95) == 0) {
+      if ((g_mission_timer & 7) == 0) input_buttons |= BTN_FIRE_PRI;
+      if (g_heavy_cd == 0 && (g_mission_timer % 120) == 0) {
         g_player.heavy_weap = (g_player.heavy_weap + 1) % 3;
         input_buttons |= BTN_FIRE_HEAVY;
       }
@@ -1238,19 +1343,20 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
 
   /* 1. Step Player Hover-Tank Physics & Weapons */
   if (pl->kind == UNIT_PLAYER) {
-    int turn_speed = 24 + g_player.upg_thruster * 3;
-    pl->yaw = (pl->yaw + move_turn * turn_speed) & ANGLE_MASK;
-    pl->turret_yaw = (pl->turret_yaw + move_turn * turn_speed) & ANGLE_MASK;
+    int turn_speed = 13 + g_player.upg_thruster * 2;
+    int yaw_step = move_turn * turn_speed + mouse_turn;
+    pl->yaw = (pl->yaw + yaw_step) & ANGLE_MASK;
+    pl->turret_yaw = (pl->turret_yaw + yaw_step) & ANGLE_MASK;
 
     bool boosting = boost_held && g_player.boost_fuel > 15;
     if (boosting) {
-      g_player.boost_fuel -= 9;
+      g_player.boost_fuel -= 8;
       if (g_player.boost_fuel < 0) g_player.boost_fuel = 0;
     } else if (g_player.boost_fuel < 1000) {
       g_player.boost_fuel += 4;
     }
 
-    int max_spd = (0x5400 + g_player.upg_thruster * 0x0C00) * (boosting ? 3 : 2) >> 1;
+    int max_spd = (0x4000 + g_player.upg_thruster * 0x0900) * (boosting ? 3 : 2) >> 1;
     int fx = isin(pl->yaw);
     int fz = icos(pl->yaw);
     int rx = icos(pl->yaw);
@@ -1260,8 +1366,8 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (input_buttons & BTN_STRAFE_L) strafe -= 1;
     if (input_buttons & BTN_STRAFE_R) strafe += 1;
 
-    int accel_x = fixmul(fx, move_fwd * 0x0D00) + fixmul(rx, strafe * 0x0900);
-    int accel_z = fixmul(fz, move_fwd * 0x0D00) + fixmul(rz, strafe * 0x0900);
+    int accel_x = fixmul(fx, move_fwd * 0x0980) + fixmul(rx, strafe * 0x0780);
+    int accel_z = fixmul(fz, move_fwd * 0x0980) + fixmul(rz, strafe * 0x0780);
     pl->vel.x = ((pl->vel.x * 15) >> 4) + accel_x;
     pl->vel.z = ((pl->vel.z * 15) >> 4) + accel_z;
 
@@ -1273,8 +1379,8 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
 
     /* Jump-jet vertical impulse */
     if (jump_pressed && g_player.jump_cd == 0) {
-      pl->vel.y = 0x11000;
-      g_player.jump_cd = 65;
+      pl->vel.y = 0x10800;
+      g_player.jump_cd = 60;
       audio_play_sfx(SFX_JUMP_JET);
     }
 
@@ -1302,36 +1408,49 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     int h_back  = terrain_height_at(pl->pos.x - fx * 2, pl->pos.z - fz * 2);
     int h_right = terrain_height_at(pl->pos.x + rx * 2, pl->pos.z + rz * 2);
     int h_left  = terrain_height_at(pl->pos.x - rx * 2, pl->pos.z - rz * 2);
-    int want_pitch = ((h_front - h_back) >> 9);
-    int want_roll  = ((h_left - h_right) >> 9) - move_turn * 16 - strafe * 22;
-    if (want_pitch > 240) want_pitch = 240;
-    if (want_pitch < -240) want_pitch = -240;
-    if (want_roll > 220) want_roll = 220;
-    if (want_roll < -220) want_roll = -220;
+    int want_pitch = ((h_front - h_back) >> 10);
+    int want_roll  = ((h_left - h_right) >> 10) - move_turn * 10 - strafe * 14;
+    if (want_pitch > 180) want_pitch = 180;
+    if (want_pitch < -180) want_pitch = -180;
+    if (want_roll > 160) want_roll = 160;
+    if (want_roll < -160) want_roll = -160;
     pl->pitch += ((want_pitch - pl->pitch) >> 2);
     pl->roll  += ((want_roll - pl->roll) >> 2);
 
-    /* Aim turret smoothly toward 3D reticle point */
+    /* Aim turret yaw & barrel pitch smoothly toward 3D reticle point */
     if (!attract_ai) {
       int aim_dx = g_player.aim_world.x - pl->pos.x;
       int aim_dz = g_player.aim_world.z - pl->pos.z;
+      int aim_dy = g_player.aim_world.y - (pl->pos.y + 0x9E00);
       if ((aim_dx | aim_dz) != 0) {
         pl->turret_yaw = turn_toward(pl->turret_yaw, iatan2(aim_dx, aim_dz), 64);
+        int hdist = vec3_len(aim_dx, 0, aim_dz);
+        int wpitch = iatan2(aim_dy, hdist);
+        if (wpitch > ANGLE_HALF) wpitch -= ANGLE_COUNT;
+        if (wpitch > 280) wpitch = 280;
+        if (wpitch < -220) wpitch = -220;
+        pl->turret_pitch = wpitch & ANGLE_MASK;
       }
     }
 
     /* Update 4-slot Swarm Missile lock-on when Swarm weapon is selected */
     if (g_player.heavy_weap == HWEAP_SWARM && g_player.hovered_unit >= 0) {
       int hu = g_player.hovered_unit;
+      int gen = g_units[hu].spawn_gen;
       bool already = false;
       for (int k = 0; k < g_player.lock_count; ++k) {
-        if (g_player.lock_targets[k] == hu) { already = true; break; }
+        if (g_player.lock_targets[k] == hu && g_player.lock_gens[k] == gen) {
+          already = true;
+          break;
+        }
       }
       if (!already && g_player.lock_count < 4) {
         g_player.lock_progress[0]++;
-        if (g_player.lock_progress[0] == 10) audio_play_sfx(SFX_LOCK_BEEP);
-        if (g_player.lock_progress[0] >= 18) {
-          g_player.lock_targets[g_player.lock_count++] = hu;
+        if (g_player.lock_progress[0] == 8) audio_play_sfx(SFX_LOCK_BEEP);
+        if (g_player.lock_progress[0] >= 15) {
+          int slot = g_player.lock_count++;
+          g_player.lock_targets[slot] = hu;
+          g_player.lock_gens[slot] = gen;
           g_player.lock_progress[0] = 0;
           audio_play_sfx(SFX_LOCK_TONE);
         }
@@ -1352,6 +1471,9 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (u->cooldown1 > 0) u->cooldown1--;
     if (u->cooldown2 > 0) u->cooldown2--;
     if (u->hit_flash > 0) u->hit_flash--;
+    for (int s = 0; s < 4; ++s) {
+      if (u->sub_flash[s] > 0) u->sub_flash[s]--;
+    }
     if (u->shield_delay > 0) {
       u->shield_delay--;
     } else if (u->shield < u->max_shield && (g_mission_timer & 3) == 0) {
@@ -1361,19 +1483,19 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (i == 0) continue;
 
     if (u->kind == UNIT_RADAR || u->kind == UNIT_SHIELD_PYLON || u->kind == UNIT_EXTRACTOR) {
-      u->anim_phase = (u->anim_phase + 22) & ANGLE_MASK;
+      u->anim_phase = (u->anim_phase + 16) & ANGLE_MASK;
       continue;
     }
 
     if (u->kind == UNIT_REPAIR_BEACON) {
-      u->anim_phase = (u->anim_phase + 36) & ANGLE_MASK;
+      u->anim_phase = (u->anim_phase + 28) & ANGLE_MASK;
       if ((g_mission_timer % 15) == 0) {
         for (int a = 0; a < MAX_UNITS; ++a) {
           if (g_units[a].kind != UNIT_NONE && g_units[a].team == TEAM_ALLY) {
             int d = vec3_len(g_units[a].pos.x - u->pos.x, 0, g_units[a].pos.z - u->pos.z);
             if (d < 14 * FIX_ONE) {
-              if (g_units[a].hp < g_units[a].max_hp) g_units[a].hp += 2;
-              if (a == 0 && g_player.heat > 40) g_player.heat -= 35;
+              if (g_units[a].hp < g_units[a].max_hp) g_units[a].hp += 3;
+              if (a == 0 && g_player.heat > 40) g_player.heat -= 40;
             }
           }
         }
@@ -1382,15 +1504,17 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     }
 
     if (u->kind == UNIT_TURRET || u->kind == UNIT_SENTINEL) {
-      int tgt = find_nearest_hostile(u, 48 * FIX_ONE);
+      int max_r = (u->kind == UNIT_SENTINEL) ? (50 * FIX_ONE) : (40 * FIX_ONE);
+      int tgt = find_nearest_hostile(u, max_r);
       if (tgt >= 0) {
         int dx = g_units[tgt].pos.x - u->pos.x;
         int dz = g_units[tgt].pos.z - u->pos.z;
         int want = iatan2(dx, dz);
-        u->turret_yaw = turn_toward(u->turret_yaw, want, 28);
-        if (u->cooldown1 == 0 && angle_diff(want, u->turret_yaw) < 120 &&
-            angle_diff(want, u->turret_yaw) > -120) {
-          u->cooldown1 = (u->kind == UNIT_SENTINEL) ? 18 : 34;
+        u->turret_yaw = turn_toward(u->turret_yaw, want, 20);
+        int ad = angle_diff(want, u->turret_yaw);
+        bool can_fire = (u->team == TEAM_ALLY) || !enemy_fire_grace;
+        if (can_fire && u->cooldown1 == 0 && ad > -96 && ad < 96) {
+          u->cooldown1 = (u->kind == UNIT_SENTINEL) ? 20 : 68;
           struct Vec3 muz = u->pos;
           muz.y += (3 * FIX_ONE) >> 1;
           struct Vec3 dir;
@@ -1404,7 +1528,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
           vel.y = fixmul(dir.y, spd);
           vel.z = fixmul(dir.z, spd);
           spawn_proj(u->kind == UNIT_SENTINEL ? PROJ_AUTOCANNON : PROJ_ENEMY_PULSE,
-                     u->team, i, muz, vel, -1, 10, 0, 65);
+                     u->team, i, muz, vel, -1, 8, 0, 75);
         }
       }
       continue;
@@ -1415,9 +1539,9 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
       int goal_x = 52 << CELL_SHIFT;
       int goal_z = (32 << CELL_SHIFT) + isin(u->pos.x >> 11) * 3;
       int want = iatan2(goal_x - u->pos.x, goal_z - u->pos.z);
-      u->yaw = turn_toward(u->yaw, want, 12);
-      u->vel.x = fixmul(isin(u->yaw), 0x2200);
-      u->vel.z = fixmul(icos(u->yaw), 0x2200);
+      u->yaw = turn_toward(u->yaw, want, 10);
+      u->vel.x = fixmul(isin(u->yaw), 0x1B00);
+      u->vel.z = fixmul(icos(u->yaw), 0x1B00);
       u->pos.x += u->vel.x;
       u->pos.z += u->vel.z;
       u->pos.y = terrain_height_at(u->pos.x, u->pos.z);
@@ -1425,29 +1549,30 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
         u->kind = UNIT_NONE;
         convoy_escaped++;
         g_mission_state = 2;
-        world_push_comms("COMMAND", "CONVOY HAULER ESCAPED THROUGH WARP GATE -- MISSION FAILED!", 240);
+        world_push_comms("COMMAND", "CONVOY ESCAPED THROUGH WARP GATE - MISSION FAILED!", 240);
       }
       continue;
     }
 
     if (u->kind == UNIT_BOSS_LEVIATHAN) {
-      u->anim_phase = (u->anim_phase + 14) & ANGLE_MASK;
-      int orbit_ang = (g_mission_timer * 4) & ANGLE_MASK;
-      int goal_x = (32 << CELL_SHIFT) + icos(orbit_ang) * 26;
-      int goal_z = (38 << CELL_SHIFT) + isin(orbit_ang) * 18;
+      u->anim_phase = (u->anim_phase + 10) & ANGLE_MASK;
+      int orbit_ang = (g_mission_timer * 2) & ANGLE_MASK;
+      int goal_x = (32 << CELL_SHIFT) + icos(orbit_ang) * 24;
+      int goal_z = (38 << CELL_SHIFT) + isin(orbit_ang) * 16;
       int want = iatan2(pl->pos.x - u->pos.x, pl->pos.z - u->pos.z);
-      u->yaw = turn_toward(u->yaw, want, 10);
-      u->vel.x = (goal_x - u->pos.x) >> 6;
-      u->vel.z = (goal_z - u->pos.z) >> 6;
+      u->yaw = turn_toward(u->yaw, want, 7);
+      u->vel.x = (goal_x - u->pos.x) >> 7;
+      u->vel.z = (goal_z - u->pos.z) >> 7;
       u->pos.x += u->vel.x;
       u->pos.z += u->vel.z;
       int gh = terrain_height_at(u->pos.x, u->pos.z);
       u->pos.y = gh + 9 * FIX_ONE + (isin(u->anim_phase) * 3 >> 1);
-      u->roll = isin(orbit_ang) >> 9;
+      u->roll = isin(orbit_ang) >> 10;
 
       /* Wing pulse cannons (sub_hp[0], sub_hp[1]) */
-      if (u->cooldown1 == 0 && (u->sub_hp[0] > 0 || u->sub_hp[1] > 0)) {
-        u->cooldown1 = 28;
+      if (!enemy_fire_grace && u->cooldown1 == 0 &&
+          (u->sub_hp[0] > 0 || u->sub_hp[1] > 0)) {
+        u->cooldown1 = 50;
         for (int s = 0; s < 2; ++s) {
           if (u->sub_hp[s] <= 0) continue;
           int side = (s == 0) ? -4 : 4;
@@ -1463,26 +1588,27 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
           vel.x = fixmul(dir.x, SPEED_STRIDER_BEAM);
           vel.y = fixmul(dir.y, SPEED_STRIDER_BEAM);
           vel.z = fixmul(dir.z, SPEED_STRIDER_BEAM);
-          spawn_proj(PROJ_STRIDER_LASER, TEAM_ENEMY, i, muz, vel, -1, 14, 0, 75);
+          spawn_proj(PROJ_STRIDER_LASER, TEAM_ENEMY, i, muz, vel, -1, 11, 0, 85);
         }
       }
       /* Belly siege mortar (sub_hp[2]) */
-      if (u->cooldown2 == 0 && u->sub_hp[2] > 0) {
-        u->cooldown2 = 85;
+      if (!enemy_fire_grace && u->cooldown2 == 0 && u->sub_hp[2] > 0) {
+        u->cooldown2 = 130;
         struct Vec3 muz = u->pos;
         muz.y -= FIX_ONE;
-        int tof = 48;
+        int tof = 52;
         struct Vec3 vel;
         vel.x = (pl->pos.x - muz.x) / tof;
         vel.z = (pl->pos.z - muz.z) / tof;
-        vel.y = ((pl->pos.y - muz.y) / tof) + ((GRAVITY_MORTAR * tof) >> 1);
-        spawn_proj(PROJ_PLASMA_MORTAR, TEAM_ENEMY, i, muz, vel, -1, 22, 5 * FIX_ONE, 70);
+        vel.y = ((pl->pos.y - muz.y) / tof) + ((GRAVITY_MORTAR * (tof + 1)) >> 1);
+        spawn_proj(PROJ_PLASMA_MORTAR, TEAM_ENEMY, i, muz, vel, -1, 18, 5 * FIX_ONE, 75);
       }
       continue;
     }
 
     /* Mobile vehicles, Striders, Gunships, and Allied Wingmen */
-    int tgt = find_nearest_hostile(u, 85 * FIX_ONE);
+    int aggro_r = (u->team == TEAM_ALLY || attract_ai) ? (85 * FIX_ONE) : (56 * FIX_ONE);
+    int tgt = find_nearest_hostile(u, aggro_r);
     int goal_x = u->pos.x;
     int goal_z = u->pos.z;
 
@@ -1504,23 +1630,23 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     int dz_g = goal_z - u->pos.z;
     int dist_g = vec3_len(dx_g, 0, dz_g);
 
-    int spd = 0x3600;
-    if (u->kind == UNIT_SCOUT)   spd = 0x4E00;
-    if (u->kind == UNIT_GOLIATH) spd = 0x2600;
-    if (u->kind == UNIT_STRIDER) spd = 0x3200;
-    if (u->kind == UNIT_GUNSHIP) spd = 0x5600;
-    if (u->kind == UNIT_WINGMAN) spd = 0x5200;
+    int spd = 0x2400;
+    if (u->kind == UNIT_SCOUT)   spd = 0x2D00;
+    if (u->kind == UNIT_GOLIATH) spd = 0x1B00;
+    if (u->kind == UNIT_STRIDER) spd = 0x2100;
+    if (u->kind == UNIT_GUNSHIP) spd = 0x3100;
+    if (u->kind == UNIT_WINGMAN) spd = 0x3C00;
 
     if (u->kind == UNIT_WINGMAN && g_player.wingman_order == ORDER_DEFEND) {
       spd = 0;
-    } else if (tgt >= 0 && u->kind != UNIT_WINGMAN && dist_g < 16 * FIX_ONE) {
-      /* Circle-strafe around target instead of clumping on top of player! */
+    } else if (tgt >= 0 && u->kind != UNIT_WINGMAN && dist_g < 26 * FIX_ONE) {
+      /* Wide, readable circle-strafe around player instead of rushing past camera */
       int orbit_dir = (i & 1) ? ANGLE_QUARTER : -ANGLE_QUARTER;
       int want = (iatan2(dx_g, dz_g) + orbit_dir) & ANGLE_MASK;
-      u->yaw = turn_toward(u->yaw, want, 22);
+      u->yaw = turn_toward(u->yaw, want, 10);
     } else if (dist_g > 3 * FIX_ONE) {
       int want = iatan2(dx_g, dz_g);
-      u->yaw = turn_toward(u->yaw, want, 20);
+      u->yaw = turn_toward(u->yaw, want, 12);
     } else {
       spd = 0;
     }
@@ -1533,40 +1659,44 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
 
     int gh = terrain_height_at(u->pos.x, u->pos.z);
     if (u->kind == UNIT_GUNSHIP) {
-      int alt = gh + 10 * FIX_ONE + (isin(u->anim_phase) << 1);
+      int alt = gh + 9 * FIX_ONE + (isin(u->anim_phase) << 1);
       u->pos.y += (alt - u->pos.y) >> 3;
-      u->roll = (i & 1) ? 160 : -160;
-      u->anim_phase = (u->anim_phase + 28) & ANGLE_MASK;
+      u->roll = (i & 1) ? 140 : -140;
+      u->anim_phase = (u->anim_phase + 18) & ANGLE_MASK;
     } else if (u->kind == UNIT_STRIDER) {
-      u->anim_phase = (u->anim_phase + (spd > 0 ? 54 : 12)) & ANGLE_MASK;
+      u->anim_phase = (u->anim_phase + (spd > 0 ? 36 : 10)) & ANGLE_MASK;
       int bob = isin(u->anim_phase * 2) >> 3;
       u->pos.y = gh + 0x1D000 + bob; /* pelvis 1.81 units above ground */
     } else {
       u->pos.y = gh + 0x7000;
     }
 
-    /* Aim turret / torso and fire at nearest hostile */
+    /* Aim turret / torso and fire at nearest hostile when barrel aligns */
     if (tgt >= 0) {
       int tx = g_units[tgt].pos.x - u->pos.x;
       int tz = g_units[tgt].pos.z - u->pos.z;
       int tdist = vec3_len(tx, 0, tz);
       int want_t = iatan2(tx, tz);
-      u->turret_yaw = turn_toward(u->turret_yaw, want_t, 32);
+      u->turret_yaw = turn_toward(u->turret_yaw, want_t, 20);
+      int ad = angle_diff(want_t, u->turret_yaw);
+      int fire_r = (u->team == TEAM_ALLY) ? (52 * FIX_ONE) : (40 * FIX_ONE);
+      bool can_fire = (u->team == TEAM_ALLY) || !enemy_fire_grace;
 
-      if (u->cooldown1 == 0 && tdist < 52 * FIX_ONE) {
+      if (can_fire && u->cooldown1 == 0 && tdist < fire_r && ad > -96 && ad < 96) {
         struct Vec3 muz = u->pos;
         muz.y += FIX_ONE;
         if (u->kind == UNIT_GOLIATH) {
-          u->cooldown1 = 78;
-          int tof = (tdist >> 15) + 30;
+          u->cooldown1 = 125 + (i & 7) * 4;
+          int tof = (tdist >> 15) + 34;
           struct Vec3 vel;
           vel.x = tx / tof;
           vel.z = tz / tof;
-          vel.y = ((g_units[tgt].pos.y - muz.y) / tof) + ((GRAVITY_MORTAR * tof) >> 1);
-          spawn_proj(PROJ_PLASMA_MORTAR, u->team, i, muz, vel, -1, 18, 4 * FIX_ONE, tof + 15);
+          vel.y = ((g_units[tgt].pos.y - muz.y) / tof) + ((GRAVITY_MORTAR * (tof + 1)) >> 1);
+          spawn_proj(PROJ_PLASMA_MORTAR, u->team, i, muz, vel, -1, 14, 4 * FIX_ONE, tof + 15);
         } else {
-          u->cooldown1 = (u->kind == UNIT_WINGMAN) ? 16 :
-                         (u->kind == UNIT_STRIDER) ? 36 : 32;
+          u->cooldown1 = (u->kind == UNIT_WINGMAN) ? 18 :
+                         (u->kind == UNIT_STRIDER) ? (78 + (i & 7) * 3) :
+                                                     (64 + (i & 7) * 3);
           int pspd = (u->kind == UNIT_WINGMAN) ? SPEED_AUTOCANNON :
                      (u->kind == UNIT_STRIDER) ? SPEED_STRIDER_BEAM : SPEED_ENEMY_PULSE;
           struct Vec3 dir;
@@ -1581,7 +1711,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
           int pkind = (u->kind == UNIT_WINGMAN) ? PROJ_AUTOCANNON :
                       (u->kind == UNIT_STRIDER) ? PROJ_STRIDER_LASER : PROJ_ENEMY_PULSE;
           spawn_proj(pkind, u->team, i, muz, vel, -1,
-                     (u->kind == UNIT_STRIDER) ? 14 : 9, 0, 65);
+                     (u->kind == UNIT_STRIDER) ? 11 : 7, 0, 75);
         }
       }
     }
@@ -1657,9 +1787,14 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     for (int u = 0; u < MAX_UNITS; ++u) {
       if (u == p->owner_idx || g_units[u].kind == UNIT_NONE) continue;
       if (g_units[u].team == p->team) continue;
-      int dy_c = (g_units[u].pos.y + FIX_ONE) - p->pos.y;
+      int anchor_y = g_units[u].pos.y +
+          ((g_units[u].kind == UNIT_BOSS_LEVIATHAN && g_units[u].sub_hp[3] > 0)
+               ? ((9 * FIX_ONE) >> 1)
+               : FIX_ONE);
+      int dy_c = anchor_y - p->pos.y;
+      int hit_pad = (p->team == TEAM_ALLY) ? ((3 * FIX_ONE) >> 2) : (FIX_ONE >> 1);
       int d = vec3_len(g_units[u].pos.x - p->pos.x, dy_c, g_units[u].pos.z - p->pos.z);
-      if (d <= g_units[u].radius + (FIX_ONE >> 1)) {
+      if (d <= g_units[u].radius + hit_pad) {
         if (p->splash_rad > 0) {
           spawn_explosion(p->pos, p->splash_rad >> 1, MAT_PLASMA_AMBER, false);
           audio_play_sfx(SFX_EXPLODE_SM);
@@ -1668,7 +1803,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
           damage_unit(u, p->damage, p->pos, p->owner_idx);
           struct Vec3 zero_v;
           zero_v.x = 0; zero_v.y = 0x2000; zero_v.z = 0;
-          spawn_particle(2, p->pos, zero_v, FIX_HALF, 7,
+          spawn_particle(2, p->pos, zero_v, (3 * FIX_ONE) >> 2, 12,
                          RGB12(15, 15, 15), RGB12(15, 10, 3), MAT_WHITE_HOT);
         }
         hit = true;
@@ -1688,7 +1823,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
         } else {
           struct Vec3 up_v;
           up_v.x = 0; up_v.y = 0x3000; up_v.z = 0;
-          spawn_particle(2, p->pos, up_v, FIX_HALF, 6,
+          spawn_particle(2, p->pos, up_v, FIX_HALF, 10,
                          RGB12(15, 14, 9), RGB12(12, 6, 2), MAT_PLASMA_AMBER);
         }
         hit = true;
@@ -1712,8 +1847,8 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (pt->kind == 3) {
       /* 3D armor shard bounces off terrain! */
       pt->vel.y -= GRAVITY_TANK;
-      pt->rot_yaw = (pt->rot_yaw + 76) & ANGLE_MASK;
-      pt->rot_pitch = (pt->rot_pitch + 54) & ANGLE_MASK;
+      pt->rot_yaw = (pt->rot_yaw + 54) & ANGLE_MASK;
+      pt->rot_pitch = (pt->rot_pitch + 38) & ANGLE_MASK;
       int th = terrain_height_at(pt->pos.x, pt->pos.z);
       if (pt->pos.y < th + (FIX_ONE >> 2)) {
         pt->pos.y = th + (FIX_ONE >> 2);
@@ -1732,7 +1867,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
       sc->active = 0;
       continue;
     }
-    sc->spin = (sc->spin + 64) & ANGLE_MASK;
+    sc->spin = (sc->spin + 44) & ANGLE_MASK;
     sc->vel.y -= (GRAVITY_TANK >> 1);
     sc->pos.x += sc->vel.x;
     sc->pos.y += sc->vel.y;
@@ -1748,7 +1883,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
       int dx = pl->pos.x - sc->pos.x;
       int dz = pl->pos.z - sc->pos.z;
       int d = vec3_len(dx, 0, dz);
-      if (d < 14 * FIX_ONE && d > 0) {
+      if (d < 16 * FIX_ONE && d > 0) {
         sc->pos.x += fixmul(fixdiv(dx, d), 0x8000);
         sc->pos.z += fixmul(fixdiv(dz, d), 0x8000);
       }
@@ -1757,7 +1892,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
         g_player.scrap += sc->value;
         g_player.score += sc->value * 5;
         if (pl->hp < pl->max_hp) {
-          pl->hp += 6;
+          pl->hp += 8;
           if (pl->hp > pl->max_hp) pl->hp = pl->max_hp;
         }
         audio_play_sfx(SFX_SCRAP_PICKUP);
@@ -1783,7 +1918,7 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (g_objectives_left <= 0) {
       g_skirmish_wave++;
       int count = 3 + g_skirmish_wave;
-      if (count > 10) count = 10;
+      if (count > 9) count = 9;
       g_objectives_left = count;
       g_objectives_total = count;
       for (int w = 0; w < count; ++w) {
@@ -1795,17 +1930,17 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
         int sz = (36 << CELL_SHIFT) + isin(ang) * 20;
         spawn_unit(k, TEAM_ENEMY, sx, sz, ANGLE_HALF, 1);
       }
-      world_push_comms("SKIRMISH", "HOSTILE REINFORCEMENT WAVE INBOUND!", 180);
+      world_push_comms("SKIRMISH", "HOSTILE REINFORCEMENT WAVE INBOUND!", 200);
     }
     return;
   }
 
   /* Sector 2 Convoy spawns remaining 2 haulers over time */
-  if (g_sector_idx == 1 && convoy_spawned < 4 && (g_mission_timer % 480) == 0) {
+  if (g_sector_idx == 1 && convoy_spawned < 4 && (g_mission_timer % 520) == 0) {
     spawn_unit(UNIT_HAULER, TEAM_ENEMY, 10 << CELL_SHIFT, 32 << CELL_SHIFT, ANGLE_QUARTER, 1);
     spawn_unit(UNIT_SCOUT, TEAM_ENEMY, 12 << CELL_SHIFT, 30 << CELL_SHIFT, ANGLE_QUARTER, 0);
     convoy_spawned++;
-    world_push_comms("RECON", "ANOTHER ARMORED HAULER ENTERED ASHFALL CANYON!", 150);
+    world_push_comms("RECON", "ARMORED HAULER ENTERED ASHFALL CANYON!", 200);
   }
 
   /* Sector 3 Extractor Defense timer & wave spawns */
@@ -1814,25 +1949,25 @@ static void world_step_one_tick(unsigned input_buttons, int move_fwd, int move_t
     if (secs_left < 0) secs_left = 0;
     g_objectives_left = secs_left;
     if (--reinforcement_timer <= 0 && secs_left > 8) {
-      reinforcement_timer = 390;
+      reinforcement_timer = 420;
       int ang = rng_range(&world_rng, 0, 4095);
       int sx = (32 << CELL_SHIFT) + icos(ang) * 20;
       int sz = (32 << CELL_SHIFT) + isin(ang) * 20;
       spawn_unit(UNIT_SCOUT, TEAM_ENEMY, sx, sz, ANGLE_HALF, 0);
       spawn_unit((secs_left < 40) ? UNIT_STRIDER : UNIT_GOLIATH,
                  TEAM_ENEMY, sx + (4 << CELL_SHIFT), sz, ANGLE_HALF, 0);
-      world_push_comms("EXTRACTOR", "HOSTILE ASSAULT SQUAD CLOSING ON RIG!", 140);
+      world_push_comms("EXTRACTOR", "HOSTILE SQUAD CLOSING ON EXTRACTOR!", 200);
     }
     if (secs_left == 0) {
       g_mission_state = 1;
-      world_push_comms("COMMAND", "EXTRACTION COMPLETE -- FROSTBITE RIDGE SECURED!", 240);
+      world_push_comms("COMMAND", "EXTRACTION COMPLETE - FROSTBITE SECURED!", 240);
     }
     return;
   }
 
   if (g_objectives_left <= 0) {
     g_mission_state = 1;
-    world_push_comms("COMMAND", "ALL PRIMARY OBJECTIVES COMPLETE -- SECTOR SECURED!", 240);
+    world_push_comms("COMMAND", "PRIMARY OBJECTIVES COMPLETE - SECTOR SECURED!", 240);
   }
 }
 
@@ -1841,8 +1976,12 @@ void world_step(int dt_frames, unsigned input_buttons, int move_fwd, int move_tu
                 bool boost_held, bool jump_pressed, bool attract_ai) {
   if (dt_frames < 1) dt_frames = 1;
   if (dt_frames > 4) dt_frames = 4;
+  int m_base = g_mouse_turn_step / dt_frames;
+  int m_rem  = g_mouse_turn_step - m_base * dt_frames;
+  g_mouse_turn_step = 0;
   for (int t = 0; t < dt_frames; ++t) {
-    world_step_one_tick(input_buttons, move_fwd, move_turn,
+    int m_step = m_base + (t == 0 ? m_rem : 0);
+    world_step_one_tick(input_buttons, move_fwd, move_turn, m_step,
                         boost_held, t == 0 ? jump_pressed : false, attract_ai);
   }
 }
@@ -1890,9 +2029,10 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
                            FIX_ONE, tint, flash, RMODE_GOURAUD);
         struct Vec3 tpos = u->pos;
         tpos.y += 0x9E00; /* +0.62 units */
+        int bpitch = (i == 0) ? u->turret_pitch : u->pitch;
         render3d_emit_mesh(cam, MESH_TANK_TURRET, tpos, u->turret_yaw, u->pitch, 0,
                            FIX_ONE, tint, flash, RMODE_GOURAUD);
-        render3d_emit_mesh(cam, MESH_TANK_BARRELS, tpos, u->turret_yaw, u->pitch, 0,
+        render3d_emit_mesh(cam, MESH_TANK_BARRELS, tpos, u->turret_yaw, bpitch, 0,
                            FIX_ONE, -1, flash, RMODE_GOURAUD);
         break;
       }
@@ -1981,6 +2121,10 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
           render3d_emit_mesh(cam, MESH_SHIELD_DOME, u->pos, frame_tick * 12, 0, 0,
                              (7 * FIX_ONE) >> 1, -1, 0, RMODE_TRANSLUCENT);
         }
+        struct Vec3 btop = dpos;
+        btop.y += 10 * FIX_ONE;
+        render3d_emit_beam(cam, dpos, btop, FIX_ONE >> 2,
+                           RGB12(15, 14, 4), RGB12(15, 4, 3), 5);
         break;
       }
 
@@ -1991,13 +2135,24 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
         cpos.y += 0x12000 + (isin(u->anim_phase * 2) >> 2);
         render3d_emit_mesh(cam, MESH_CRYSTAL_OCTA, cpos, u->anim_phase, 0, 0,
                            FIX_ONE, -1, flash, RMODE_GOURAUD);
+        struct Vec3 btop = cpos;
+        btop.y += 9 * FIX_ONE;
+        render3d_emit_beam(cam, cpos, btop, FIX_ONE >> 2,
+                           RGB12(6, 15, 15), RGB12(2, 10, 15), 4);
         break;
       }
 
-      case UNIT_HAULER:
+      case UNIT_HAULER: {
         render3d_emit_mesh(cam, MESH_HAULER, u->pos, u->yaw, 0, 0,
                            FIX_ONE, -1, flash, RMODE_GOURAUD);
+        struct Vec3 bbase = u->pos;
+        bbase.y += 2 * FIX_ONE;
+        struct Vec3 btop = bbase;
+        btop.y += 8 * FIX_ONE;
+        render3d_emit_beam(cam, bbase, btop, FIX_ONE >> 2,
+                           RGB12(15, 14, 4), RGB12(15, 5, 2), 4);
         break;
+      }
 
       case UNIT_EXTRACTOR:
         render3d_emit_mesh(cam, MESH_EXTRACTOR, u->pos, u->anim_phase >> 1, 0, 0,
@@ -2018,22 +2173,22 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
                            sc, -1, flash, RMODE_GOURAUD);
         if (u->sub_hp[0] > 0) {
           render3d_emit_mesh(cam, MESH_BOSS_WING_L, u->pos, u->yaw, u->pitch, u->roll,
-                             sc, -1, flash, RMODE_GOURAUD);
+                             sc, -1, u->sub_flash[0] > 0 ? 1 : 0, RMODE_GOURAUD);
         }
         if (u->sub_hp[1] > 0) {
           render3d_emit_mesh(cam, MESH_BOSS_WING_R, u->pos, u->yaw, u->pitch, u->roll,
-                             sc, -1, flash, RMODE_GOURAUD);
+                             sc, -1, u->sub_flash[1] > 0 ? 1 : 0, RMODE_GOURAUD);
         }
         if (u->sub_hp[2] > 0) {
           render3d_emit_mesh(cam, MESH_BOSS_BELLY, u->pos, u->yaw, u->pitch, u->roll,
-                             sc, -1, flash, RMODE_GOURAUD);
+                             sc, -1, u->sub_flash[2] > 0 ? 1 : 0, RMODE_GOURAUD);
         }
         if (u->sub_hp[3] > 0) {
           render3d_emit_mesh(cam, MESH_BOSS_DORSAL, u->pos, u->yaw, u->pitch, u->roll,
-                             sc, -1, flash, RMODE_GOURAUD);
+                             sc, -1, u->sub_flash[3] > 0 ? 1 : 0, RMODE_GOURAUD);
           struct Vec3 dpos = u->pos;
           dpos.y -= 2 * FIX_ONE;
-          render3d_emit_mesh(cam, MESH_SHIELD_DOME, dpos, frame_tick * 10, 0, 0,
+          render3d_emit_mesh(cam, MESH_SHIELD_DOME, dpos, frame_tick * 8, 0, 0,
                              7 * FIX_ONE, -1, 0, RMODE_TRANSLUCENT);
         }
         break;
@@ -2051,7 +2206,7 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
     }
   }
 
-  /* 4. First-person 3D Cockpit Gun Barrels with alternating recoil kick! */
+  /* 4. First-person 3D Cockpit Gun Barrels with compact framing & muzzle flash */
   if (first_person && g_units[0].kind == UNIT_PLAYER) {
     struct Vec3 rx_v;
     rx_v.x = cam->inv_view.m[0][0];
@@ -2066,22 +2221,39 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
     fw_v.y = cam->inv_view.m[1][2];
     fw_v.z = cam->inv_view.m[2][2];
 
-    int kl = (14 - g_player.recoil_l) << 12;
-    int kr = (14 - g_player.recoil_r) << 12;
+    int kl = (18 - g_player.recoil_l) << 12;
+    int kr = (18 - g_player.recoil_r) << 12;
+    int gsc = (3 * FIX_ONE) >> 2;
 
     struct Vec3 gl;
-    gl.x = cam->pos.x - (rx_v.x >> 1) - (up_v.x * 3 >> 3) + fixmul(fw_v.x, kl);
-    gl.y = cam->pos.y - (rx_v.y >> 1) - (up_v.y * 3 >> 3) + fixmul(fw_v.y, kl);
-    gl.z = cam->pos.z - (rx_v.z >> 1) - (up_v.z * 3 >> 3) + fixmul(fw_v.z, kl);
+    gl.x = cam->pos.x - ((rx_v.x * 11) >> 4) - ((up_v.x * 17) >> 5) + fixmul(fw_v.x, kl);
+    gl.y = cam->pos.y - ((rx_v.y * 11) >> 4) - ((up_v.y * 17) >> 5) + fixmul(fw_v.y, kl);
+    gl.z = cam->pos.z - ((rx_v.z * 11) >> 4) - ((up_v.z * 17) >> 5) + fixmul(fw_v.z, kl);
     render3d_emit_mesh(cam, MESH_COCKPIT_GUN_L, gl, cam->yaw, cam->pitch, cam->roll,
-                       FIX_ONE, g_hull_paint_mat, g_player.recoil_l >= 5 ? 1 : 0, RMODE_GOURAUD);
+                       gsc, g_hull_paint_mat, 0, RMODE_GOURAUD);
+    if (g_player.recoil_l >= 5) {
+      struct Vec3 tip;
+      tip.x = gl.x + (fw_v.x >> 1);
+      tip.y = gl.y + (fw_v.y >> 1);
+      tip.z = gl.z + (fw_v.z >> 1);
+      render3d_emit_fx_orb(cam, tip, FIX_ONE >> 2,
+                           RGB12(14, 15, 15), RGB12(3, 14, 10), FX_ORB_GLOW);
+    }
 
     struct Vec3 gr;
-    gr.x = cam->pos.x + (rx_v.x >> 1) - (up_v.x * 3 >> 3) + fixmul(fw_v.x, kr);
-    gr.y = cam->pos.y + (rx_v.y >> 1) - (up_v.y * 3 >> 3) + fixmul(fw_v.y, kr);
-    gr.z = cam->pos.z + (rx_v.z >> 1) - (up_v.z * 3 >> 3) + fixmul(fw_v.z, kr);
+    gr.x = cam->pos.x + ((rx_v.x * 11) >> 4) - ((up_v.x * 17) >> 5) + fixmul(fw_v.x, kr);
+    gr.y = cam->pos.y + ((rx_v.y * 11) >> 4) - ((up_v.y * 17) >> 5) + fixmul(fw_v.y, kr);
+    gr.z = cam->pos.z + ((rx_v.z * 11) >> 4) - ((up_v.z * 17) >> 5) + fixmul(fw_v.z, kr);
     render3d_emit_mesh(cam, MESH_COCKPIT_GUN_R, gr, cam->yaw, cam->pitch, cam->roll,
-                       FIX_ONE, g_hull_paint_mat, g_player.recoil_r >= 5 ? 1 : 0, RMODE_GOURAUD);
+                       gsc, g_hull_paint_mat, 0, RMODE_GOURAUD);
+    if (g_player.recoil_r >= 5) {
+      struct Vec3 tip;
+      tip.x = gr.x + (fw_v.x >> 1);
+      tip.y = gr.y + (fw_v.y >> 1);
+      tip.z = gr.z + (fw_v.z >> 1);
+      render3d_emit_fx_orb(cam, tip, FIX_ONE >> 2,
+                           RGB12(14, 15, 15), RGB12(3, 14, 10), FX_ORB_GLOW);
+    }
   }
 
   /* 5. Emit Salvage Scrap Crystals */
@@ -2091,7 +2263,7 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
                        (3 * FIX_ONE) >> 2, -1, 0, RMODE_GOURAUD);
   }
 
-  /* 6. Emit Projectiles */
+  /* 6. Emit Projectiles (Cyan-Emerald Allied Tracers vs Dark-Rimmed Crimson Bolts) */
   for (int i = 0; i < MAX_PROJS; ++i) {
     struct Projectile* p = &g_projs[i];
     if (p->kind == PROJ_NONE) continue;
@@ -2100,14 +2272,29 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
       render3d_emit_mesh(cam, MESH_MISSILE, p->pos, yaw, 0, 0,
                          FIX_ONE, -1, 0, RMODE_GOURAUD);
     } else if (p->kind == PROJ_PLASMA_MORTAR) {
-      render3d_emit_fx_orb(cam, p->pos, (3 * FIX_ONE) >> 2,
-                           RGB12(15, 15, 13), RGB12(15, 9, 2), FX_ORB_GLOW);
+      if (p->team == TEAM_ALLY) {
+        render3d_emit_fx_orb(cam, p->pos, (3 * FIX_ONE) >> 2,
+                             RGB12(15, 15, 12), RGB12(15, 9, 2), FX_ORB_GLOW);
+      } else {
+        render3d_emit_fx_orb(cam, p->pos, (7 * FIX_ONE) >> 3,
+                             RGB12(15, 6, 2), RGB12(3, 0, 1), FX_ENEMY_BOLT);
+      }
     } else if (p->kind == PROJ_AUTOCANNON) {
-      render3d_emit_fx_orb(cam, p->pos, FIX_HALF,
-                           RGB12(14, 15, 15), RGB12(2, 14, 10), FX_ORB_GLOW);
+      struct Vec3 tail;
+      tail.x = p->pos.x - (p->vel.x >> 1);
+      tail.y = p->pos.y - (p->vel.y >> 1);
+      tail.z = p->pos.z - (p->vel.z >> 1);
+      render3d_emit_beam(cam, tail, p->pos, (3 * FIX_ONE) >> 3,
+                         RGB12(13, 15, 15), RGB12(2, 14, 10), 2);
     } else {
-      render3d_emit_fx_orb(cam, p->pos, (5 * FIX_ONE) >> 3,
-                           RGB12(15, 13, 14), RGB12(15, 3, 5), FX_ORB_GLOW);
+      struct Vec3 tail;
+      tail.x = p->pos.x - p->vel.x;
+      tail.y = p->pos.y - p->vel.y;
+      tail.z = p->pos.z - p->vel.z;
+      render3d_emit_fx_orb(cam, p->pos, (3 * FIX_ONE) >> 2,
+                           RGB12(15, 3, 7), RGB12(3, 0, 1), FX_ENEMY_BOLT);
+      render3d_emit_fx_orb(cam, tail, FIX_HALF,
+                           RGB12(13, 2, 4), RGB12(2, 0, 1), FX_ENEMY_BOLT);
     }
   }
 
@@ -2138,11 +2325,12 @@ void world_emit_scene(const struct Camera* cam, bool first_person, int frame_tic
                        RGB12(15, 15, 15), RGB12(4, 14, 15), 18);
   }
 
-  /* 3D Mortar Blast Predictor Ring or Orbital Ion Target Ring on Terrain! */
+  /* 3D Mortar Blast Predictor Ring or Orbital Ion Target Ring on Terrain */
   if (g_ion_active) {
     render3d_emit_ground_ring(cam, g_ion_target, (g_ion_timer >> 2) * FIX_ONE + 3 * FIX_ONE,
                               RGB12(5, 15, 15));
-  } else if (first_person && g_player.heavy_weap == HWEAP_MORTAR) {
-    render3d_emit_ground_ring(cam, g_player.aim_world, 5 * FIX_ONE, RGB12(15, 10, 2));
+  } else if (g_player.ret_x > 0 && g_units[0].kind == UNIT_PLAYER &&
+             g_player.heavy_weap == HWEAP_MORTAR) {
+    render3d_emit_ground_ring(cam, g_player.aim_world, 7 * FIX_ONE, RGB12(15, 11, 2));
   }
 }

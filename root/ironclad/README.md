@@ -16,6 +16,7 @@ From the Dioptase shell (`sh`):
 ironclad            # Launch Title Screen (with live 3D autonomous tank battle)
 ironclad hangar     # Jump directly into the 3D Holographic Armory & Model Viewer
 ironclad sector=1   # Jump directly into Campaign Sector 1..6 (e.g. sector=6 for Boss)
+ironclad cockpit    # Start in 1st-person cockpit view (default is 3rd-person chase)
 ironclad silent     # Run with the 25 kHz audio synthesizer disabled
 ironclad bench      # Run deterministic 120-frame 4-core 3D combat benchmark
 ```
@@ -24,19 +25,19 @@ ironclad bench      # Run deterministic 120-frame 4-core 3D combat benchmark
 
 ## Controls
 
-### Piloting & Combat (`ST_PLAY`)
+### Piloting & Combat (`ST_PLAY` — 3rd-Person Chase Camera Default)
 
 | Input | Action |
 | :--- | :--- |
-| **`W` / `S`** or **`Up` / `Down`** | Forward / reverse hover-thruster drive |
-| **`A` / `D`** or **`Left` / `Right`** | Rotate hover-tank hull |
+| **`W` / `S`** | Forward / reverse hover-thruster drive (always aligned with camera heading) |
+| **Mouse Move**, **`A` / `D`**, or **`Left` / `Right`** | Steer hover-tank & center aiming crosshair (`Up` / `Down`: adjust vertical pitch) |
 | **`Q` / `E`** | Lateral hover-strafe left / right |
-| **Mouse Move** | Aim turret & 640x480 ballistic reticle independently of hull |
 | **`Shift`** | Overboost afterburners (consumes Boost gauge) |
-| **`Space`** | Fire vertical **Jump-Jets** (vault ridges & incoming mortars) |
-| **Left Mouse** or **`Enter`** | Fire **Twin Plasma Vulcan** (watch barrel recoil & heat gauge) |
-| **Right Mouse** or **`R`** | Fire selected **Heavy Ordnance** |
-| **`1` / `2` / `3`** | Select Heavy Weapon: `1` **Seismic Mortar** (deforms 3D craters!), `2` **Hyper-Velocity Railgun** (instant piercing 3D beam), `3` **4-Target Homing Swarm** |
+| **`Space`**, **Left Mouse**, or **`Enter`** | Fire **Twin Plasma Vulcan** (aim at cyan lead pip; watch heat gauge) |
+| **`R`** or **Right Mouse** | Fire selected **Heavy Ordnance** |
+| **`1` / `2` / `3`** or **Mouse Wheel** | Select Heavy Weapon: `1` **Seismic Mortar** (7-unit 3D predictor ring + craters), `2` **Hyper-Velocity Railgun** (instant piercing 3D beam), `3` **4-Target Homing Swarm** |
+| **`J`** or **`Left Alt` / `Right Alt`** | Fire vertical **Jump-Jets** (vault ridges & dodge incoming mortars) |
+| **`G`** | Toggle **3rd-Person Chase Camera** (default) vs **1st-Person Cockpit View** (`Shift+G`: God mode) |
 
 ### Tactical Scrap Fabricator & Avionics
 
@@ -49,8 +50,7 @@ Destroy hostile armor and collect glowing emerald **Dioptase Scrap Orbs** to fab
 | **`C`** | Call in **Allied Lancer Wingman Hover-Tank** | `50` Scrap |
 | **`V`** | Cycle Wingman Tactical Order (`ESCORT` / `ATTACK` / `DEFEND`) | Free |
 | **`B`** | Trigger **Orbital Ion Cannon Strike** at aimed 3D world coordinates | `75` Scrap |
-| **`Tab` / `M`** | Toggle full-screen **SAT-UPLINK Topographic Tactical Map** | — |
-| **`G`** | Toggle **First-Person Cockpit** vs **3rd-Person Chase Camera** (`Shift+G`: God mode) | — |
+| **`Tab` / `M`** | Toggle paused **SAT-UPLINK Topographic Tactical Map** | — |
 | **`F` / `` ` ``** | Toggle live **FPS / Triangles / Active Render Cores** telemetry | — |
 | **`[`** | Toggle **Multi-Core SMP Band Workers** on/off live to feel the 3-core speedup | — |
 | **`\`** | Toggle autonomous **AI Autopilot** | — |
@@ -60,12 +60,12 @@ Destroy hostile armor and collect glowing emerald **Dioptase Scrap Orbs** to fab
 
 ## Campaign Sectors, Biomes, & Boss Fight
 
-1. **Sector 1 — Emerald Basin (`RECON`)**: Daylight emerald hills; destroy 3 shielded Bastion Radar Relays (shatter their translucent geodesic shield pylons first!).
-2. **Sector 2 — Ashfall Rift (`CONVOY`)**: Volcanic twilight canyon; intercept and destroy escaping armored Hauler convoys before they reach the warp gate.
-3. **Sector 3 — Frostbite Ridge (`DEFEND`)**: Glacial ice peaks; defend allied Dioptase Crystal Extractors against waves of Mantis Striders and Wasp Gunships.
-4. **Sector 4 — Obsidian Night (`SIEGE`)**: Starlit obsidian fortress; breach interlocking turret batteries and Goliath Siege Tanks under dynamic tracer lighting.
-5. **Sector 5 — Sunken Caldera (`AMBUSH`)**: Acid-mist crater; survive a multi-directional encirclement of elite crimson armor.
-6. **Sector 6 — Iron Citadel (`AEGIS LEVIATHAN`)**: Confront the 5-mesh airborne **Aegis Leviathan Dreadnought** — destroy its Left/Right Weapon Wings, Belly Mortar, and Dorsal Shield Generator before piercing its central reactor core!
+1. **Sector 1 — Emerald Basin (`RECON`)**: Daylight emerald hills; destroy all 3 high-visibility Bastion Radar Relays marked with vertical beacon pillars.
+2. **Sector 2 — Ashfall Rift (`CONVOY`)**: Volcanic twilight canyon; intercept and destroy 4 armored Supply Haulers before they reach the eastern Warp Gate.
+3. **Sector 3 — Frostbite Ridge (`DEFEND`)**: Glacial ice peaks; defend the allied Dioptase Crystal Extractor for 75 seconds using Scrap Fabricator turrets, beacons, and wingmen.
+4. **Sector 4 — Obsidian Night (`SIEGE`)**: Starlit obsidian fortress; shatter all 3 geodesic Shield Pylons to drop the Citadel Radar Core's invulnerable barrier.
+5. **Sector 5 — Sunken Caldera (`AMBUSH`)**: Acid-mist crater; eliminate the elite articulated Mantis Strider & Goliath Siege battalion.
+6. **Sector 6 — Iron Citadel (`AEGIS LEVIATHAN`)**: Confront the 5-mesh airborne **Aegis Leviathan Dreadnought** — destroy its Dorsal Shield Generator first (or strip its Left/Right Weapon Wings and Belly Mortar), then pierce its central reactor core!
 
 Between sectors, spend Scrap in the **Engineering Bay** to permanently upgrade Hull Plating, Shield Capacitance, Plasma Cooling, Cannon Velocity, and Thruster Output. High scores and hull paint unlocks persist to `/ironclad/ironclad.dat`.
 
@@ -91,8 +91,8 @@ Between sectors, spend Scrap in the **Engineering Bay** to permanently upgrade H
 
 ### Hybrid 3-Layer VGA Composition
 1. **`pixel_fb` (`320x200` 3D Viewport + `320x32` Cockpit Console)**: Tilted horizon sky gradients, celestial bodies, panoramic mountain silhouettes, Z-buffered solid & translucent 3D meshes, additive plasma/ion/thruster orbs, and a live rotating topographic radar.
-2. **`tile_fb` (`80x60` Native `640x480` Hi-Res Overlay)**: Drop-shadowed 8x8 typography, beveled metallic `IRONCLAD` emblem with travelling specular glint, boss subsystem bars, and full-screen `SAT-UPLINK` legend.
-3. **`spritemap` (`16` Hardware `32x32` Sprites)**: Zero-overdraw weapon-specific aiming reticles, ballistic lead-prediction pip, 4 animated missile lock-on brackets, and 3D objective waypoint diamonds.
+2. **`tile_fb` (`80x60` Native `640x480` Hi-Res Overlay)**: Dual-bank 8-neighbor outlined 8x8 typography (transparent HUD bank + solid dark-slate panel bank), beveled metallic `IRONCLAD` emblem with travelling specular glint, directional incoming-fire chevrons, hovered target HP bars, and tear-free RAM-buffered `SAT-UPLINK` map.
+3. **`spritemap` (`16` Hardware `32x32` Sprites)**: Zero-overdraw weapon-specific aiming reticles with hitmarker & shield-deflect feedback, 6 3D hostile target brackets, ballistic lead-prediction pip, 4 animated missile lock-on brackets, and 3D objective waypoint diamonds.
 
 ---
 

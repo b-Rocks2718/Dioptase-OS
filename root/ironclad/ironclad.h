@@ -15,11 +15,9 @@
  *   - docs/mem_map.md & Dioptase-OS/docs/syscalls.md:
  *     * Pixel framebuffer (get_pixel_fb): 320x240 0x0BGR 12-bit pixels,
  *       only pixels 0..75775 (rows 0..235 + 256 px of 236) mapped in user mode.
- *     * Tile framebuffer (get_tile_fb) & tilemap (get_tilemap): 80x60 grid,
- *       scale 1 gives 40x30 16x16-screen-pixel tiles; scale 0 gives 80x60 8x8
- *       tiles! Wait: at scale 0 (8x8 screen pixels per tile), 80x60 crisp
- *       640x480 text & tactical vector overlays sit directly over the 2x-scaled
- *       320x240 pixel framebuffer!
+ *     * Tile framebuffer (get_tile_fb) & tilemap (get_tilemap): 80x60 grid
+ *       at scale 0 (8x8 screen pixels per tile), giving crisp 640x480 HUD
+ *       text and tactical panels over the 2x-scaled 320x240 pixel framebuffer.
  *     * Spritemap (get_spritemap): 16 hardware 32x32 sprites in 640x480 coords,
  *       0xF000 transparent, sprite 15 on top of sprite 0.
  *     * Audio ring (audio_open/write/buffered/close): 25,000 Hz mono s16le PCM.
@@ -81,11 +79,14 @@
 #define TILE_IDX_PANEL_BOT 5
 #define TILE_IDX_PANEL_L 6
 #define TILE_IDX_PANEL_R 7
-#define TILE_IDX_BAR_BASE 8     /* 8..15: 1..8 px horizontal bar fill */
-#define TILE_IDX_LOGO_BASE 16   /* 16..31: custom emblem & icon tiles */
-#define TILE_IDX_ASCII_BASE 32  /* 32..126: shadowed 8x8 font glyphs */
+#define TILE_IDX_BAR_BASE 8       /* 8..16: 0..8 px horizontal bar fill */
+#define TILE_IDX_LOGO_BASE 17     /* 17..19: beveled 3D metallic emblem tiles */
+#define TILE_IDX_ASCII_BASE 32    /* 32..126: outlined glyphs (transparent bg) */
+#define TILE_IDX_OPAQUE_ASCII 128 /* 128..222: outlined glyphs (opaque panel bg) */
 
 /* Hardware sprite assignments (0..15, higher index draws on top). */
+#define SPR_ENEMY_BASE 0          /* 0..5: 3D hostile HUD target brackets */
+#define SPR_ENEMY_COUNT 6
 #define SPR_WAYPOINT 8
 #define SPR_WARN 9
 #define SPR_LOCK0 10
@@ -98,9 +99,6 @@
 
 /* 12-bit 0x0BGR color pack macro (docs/mem_map.md: R in [3:0], G [7:4], B [11:8]). */
 #define RGB12(r, g, b) (((((b) & 0xF) << 8) | (((g) & 0xF) << 4) | ((r) & 0xF)))
-
-/* RGB332 tile-entry color pack macro (docs/mem_map.md: R[7:5], G[4:2], B[1:0] or
- * check kernel vga.c!). Verified in math3d/hud before use. */
 
 /* ---- 3D Projection & Depth Constants ----
  * Camera space: +X right, +Y up, +Z forward.
@@ -335,6 +333,7 @@ struct ScreenTri {
 #define FX_SMOKE 1              /* darkened / grey dithered puff */
 #define FX_SPARK 2              /* crisp hot pixel / diamond */
 #define FX_RING_H 3             /* horizontal perspective ellipse ring */
+#define FX_ENEMY_BOLT 4         /* opaque crimson-magenta core + dark rim */
 
 /* Z-tested glowing 3D particle / plasma orb / explosion / beam node.
  * Drawn after solid geometry in each band without overwriting inv_z. */
@@ -371,7 +370,7 @@ struct RenderShare {
   int next_band;                /* atomically incremented (0..NUM_BANDS-1) */
   int done_seq[RENDER_WORKERS]; /* set to frame_seq when worker sees all bands done */
   int quit;                     /* 1 when exiting cleanly */
-  unsigned heartbeat;           /* refreshed VGA frame counter */
+  int heartbeat;                /* refreshed VGA frame counter */
 
   /* Sky & horizon parameters for this frame */
   int horizon_y;                /* horizon scanline at center X */
@@ -467,6 +466,7 @@ enum WingmanOrder {
 struct Unit {
   int kind;
   int team;
+  int spawn_gen;
   struct Vec3 pos;
   struct Vec3 vel;
   int yaw;
@@ -489,8 +489,9 @@ struct Unit {
   int target_idx;
   int waypoint_idx;
   int objective_flag;           /* 1 = primary mission target */
-  /* Boss destructible subsystem HP (Left Wing, Right Wing, Belly, Dorsal) */
+  /* Boss destructible subsystem HP & hit flash (Left Wing, Right Wing, Belly, Dorsal) */
   int sub_hp[4];
+  int sub_flash[4];
   int sub_max_hp;
 };
 
@@ -566,7 +567,7 @@ struct SaveData {
   int unlocked_sector;          /* 0..5 */
   int sector_medal[6];          /* 0=none, 1=C, 2=B, 3=A, 4=S */
   int mouse_sens;               /* 1..9, default 5 */
-  int hull_paint;               /* 0=Emerald, 1=Cobalt, 2=Crimson, 3=Gold */
+  int hull_paint;               /* 0=Emerald, 1=Cobalt, 2=Silver, 3=Gold */
   int high_scores[HIGH_SCORE_SLOTS];
   int high_sectors[HIGH_SCORE_SLOTS];
 };
@@ -587,9 +588,10 @@ struct PlayerState {
   int recoil_r;
   int hurt_flash;
   int hurt_dir_yaw;
+  int hit_confirm;              /* >0 hitmarker flash, <0 shield deflect */
   int wingman_order;
 
-  /* Mouse reticle in 640x480 screen coordinates */
+  /* Aiming reticle in 640x480 screen coordinates */
   int ret_x;
   int ret_y;
   int hovered_unit;
@@ -597,6 +599,7 @@ struct PlayerState {
 
   /* 4-slot homing missile lock-on tracker */
   int lock_targets[4];
+  int lock_gens[4];
   int lock_progress[4];         /* 0..30 frames to lock */
   int lock_count;
 
@@ -716,6 +719,7 @@ extern short g_terrain_nz[TERRAIN_CELLS];
 
 int parallel_init(volatile short* pixel_fb);
 void parallel_shutdown(void);
+void parallel_touch_heartbeat(void);
 void parallel_render_bands(volatile short* pixel_fb, bool use_workers);
 void parallel_set_enabled(bool en);
 bool parallel_is_enabled(void);
@@ -788,6 +792,7 @@ extern int g_hull_paint_mat;
 extern int g_rail_beam_ttl;
 extern struct Vec3 g_rail_beam_a;
 extern struct Vec3 g_rail_beam_b;
+extern int g_mouse_turn_step;
 
 int terrain_height_at(int wx, int wz);
 void terrain_normal_at(int wx, int wz, struct Vec3* out_n);
@@ -806,6 +811,7 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
               volatile short* tilemap, volatile short* spritemap);
 void hud_hide_all_sprites(void);
 void hud_clear_tiles(void);
+void hud_clear_dashboard_strip(volatile short* pixel_fb);
 void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int tick);
 void hud_update_combat_overlay(const struct Camera* cam, int tick,
                                bool show_fps, int fps, int tris, int cores);

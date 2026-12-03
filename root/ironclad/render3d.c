@@ -626,10 +626,9 @@ void render3d_emit_mesh(const struct Camera* cam, int mesh_id,
     const struct MeshTri* t = &m->tris[i];
     int mat = (int)t->mat;
     if ((t->flags & TRI_FLAG_HULL_TINT) && tint_mat >= 0) mat = tint_mat;
-    if (flash_white) mat = MAT_WHITE_HOT;
 
     int shade;
-    if ((t->flags & TRI_FLAG_EMISSIVE) || flash_white) {
+    if (t->flags & TRI_FLAG_EMISSIVE) {
       shade = 60;
     } else {
       struct Vec3 ln;
@@ -641,8 +640,9 @@ void render3d_emit_mesh(const struct Camera* cam, int mesh_id,
       /* Map [-1..+1] to ambient..specular [12..58] */
       shade = 28 + ((ndotl * 24) >> 16) + pl_boost;
       if (wn.y < 0) shade -= 4;
+      if (flash_white) shade += 18;
       if (shade < 8) shade = 8;
-      if (shade > 62) shade = 62;
+      if (shade > 63) shade = 63;
     }
 
     /* Cast vertex indices to int so bcc scales offsets in full 32-bit registers */
@@ -683,7 +683,8 @@ void render3d_emit_fx_orb(const struct Camera* cam, struct Vec3 pos,
 
   int rad_px = ((radius_fix >> 4) * cam->fov_focal) / vz_s;
   if (rad_px < 1) rad_px = 1;
-  if (rad_px > 56) rad_px = 56;
+  int max_rad = (kind == FX_ORB_GLOW) ? 26 : 44;
+  if (rad_px > max_rad) rad_px = max_rad;
   int ry_px = (kind == FX_RING_H) ? ((rad_px * 5) >> 4) + 1 : rad_px;
 
   if (sx + rad_px < 0 || sx - rad_px >= VIEW_W) return;
@@ -729,13 +730,13 @@ void render3d_emit_beam(const struct Camera* cam, struct Vec3 a, struct Vec3 b,
 /* Emit a 3D terrain-hugging tactical targeting / blast predictor ring. */
 void render3d_emit_ground_ring(const struct Camera* cam, struct Vec3 center,
                                int radius_fix, unsigned short col) {
-  for (int i = 0; i < 12; ++i) {
-    int ang = (i * ANGLE_COUNT) / 12;
+  for (int i = 0; i < 16; ++i) {
+    int ang = (i * ANGLE_COUNT) / 16;
     struct Vec3 p;
     p.x = center.x + fixmul(icos(ang), radius_fix);
     p.z = center.z + fixmul(isin(ang), radius_fix);
     p.y = terrain_height_at(p.x, p.z) + (FIX_ONE >> 2);
-    render3d_emit_fx_orb(cam, p, FIX_ONE >> 1, RGB12(15, 15, 15), col, FX_SPARK);
+    render3d_emit_fx_orb(cam, p, FIX_ONE >> 2, col, col, FX_SPARK);
   }
 }
 
@@ -763,8 +764,8 @@ bool render3d_project_point(const struct Camera* cam, struct Vec3 world,
 /* Unproject a 640x480 mouse reticle point into a unit world-space ray. */
 struct Vec3 render3d_unproject_ray(const struct Camera* cam, int sx640, int sy480) {
   struct Vec3 cam_ray;
-  cam_ray.x = ((sx640 / 2 - VIEW_CX) * FIX_ONE) / cam->fov_focal;
-  cam_ray.y = ((VIEW_CY - sy480 / 2) * FIX_ONE) / cam->fov_focal;
+  cam_ray.x = ((sx640 - SCREEN_W / 2) * FIX_ONE) / (cam->fov_focal * 2);
+  cam_ray.y = ((VIEW_H - sy480) * FIX_ONE) / (cam->fov_focal * 2);
   cam_ray.z = FIX_ONE;
   vec3_normalize(&cam_ray);
   return mat3_mul_vec(&cam->inv_view, cam_ray);
@@ -943,7 +944,7 @@ static void raster_tri_band(const struct RenderShare* sh,
   }
 }
 
-/* Draw one Z-tested glowing orb, smoke puff, spark, or shockwave ring in band. */
+/* Draw one Z-tested glowing orb, enemy bolt, smoke puff, spark, or shockwave ring. */
 static void raster_fx_band(const struct ScreenFx* fx, int band_y0, int band_y1,
                            unsigned short* cbuf, const unsigned short* zbuf) {
   int rx = fx->rx;
@@ -966,6 +967,7 @@ static void raster_fx_band(const struct ScreenFx* fx, int band_y0, int band_y1,
   if (r2 < 1) r2 = 1;
   int inner_r2 = (r2 * 5) >> 4;
   int ring_lo2 = (r2 * 9) >> 4;
+  int rim_lo2 = (r2 * 11) >> 4;
 
   for (int py = y0; py <= y1; ++py) {
     int dy = ((py - fx->cy) * rx) / ry;
@@ -980,6 +982,11 @@ static void raster_fx_band(const struct ScreenFx* fx, int band_y0, int band_y1,
       if (fx->kind == FX_ORB_GLOW) {
         unsigned short c = (d2 <= inner_r2) ? fx->inner_col : fx->outer_col;
         cbuf[row_off + px] = add_color12(cbuf[row_off + px], c);
+      } else if (fx->kind == FX_ENEMY_BOLT) {
+        /* Opaque crimson-magenta core + dark rim so enemy fire pops on snow/sky */
+        if (d2 <= inner_r2) cbuf[row_off + px] = fx->inner_col;
+        else if (d2 >= rim_lo2 && rx >= 2) cbuf[row_off + px] = RGB12(3, 0, 1);
+        else cbuf[row_off + px] = fx->outer_col;
       } else if (fx->kind == FX_RING_H) {
         if (d2 >= ring_lo2) {
           cbuf[row_off + px] = add_color12(cbuf[row_off + px], fx->inner_col);
@@ -989,7 +996,7 @@ static void raster_fx_band(const struct ScreenFx* fx, int band_y0, int band_y1,
           cbuf[row_off + px] = blend50_color12(cbuf[row_off + px], fx->outer_col);
         }
       } else {
-        cbuf[row_off + px] = fx->inner_col;
+        cbuf[row_off + px] = (d2 <= ring_lo2 || rx <= 1) ? fx->inner_col : fx->outer_col;
       }
     }
   }

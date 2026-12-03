@@ -266,13 +266,13 @@ void models_init(void) {
   m = &g_meshes[MESH_RADAR_BASE];
   mesh_begin(m);
   add_frustum(m, 0, 0, 0, 220, 220, 95, 95, 420, 0, 0,
-              MAT_STEEL_MID, MAT_STEEL_LIGHT, MAT_HAZARD_GOLD, MAT_STEEL_DARK, 0);
+              MAT_ENEMY_DARK, MAT_HAZARD_GOLD, MAT_ENEMY_CRIMSON, MAT_STEEL_DARK, 0);
 
   m = &g_meshes[MESH_RADAR_DISH];
   mesh_begin(m);
   add_frustum(m, 0, -40, 35, 230, 45, 180, 35, 210, 0, 55,
-              MAT_CHROME, MAT_WHITE_HOT, MAT_RADAR_GREEN, MAT_STEEL_MID, 0);
-  add_octahedron(m, 0, 65, 145, 42, 42, 42, MAT_PLASMA_GREEN, TRI_FLAG_EMISSIVE);
+              MAT_HAZARD_GOLD, MAT_WHITE_HOT, MAT_ENEMY_CRIMSON, MAT_STEEL_MID, 0);
+  add_octahedron(m, 0, 65, 145, 52, 52, 52, MAT_PLASMA_CRIMSON, TRI_FLAG_EMISSIVE);
 
   /* 15 & 16: Shield Pylon Strut Cage + Levitating Crystal Octahedron */
   m = &g_meshes[MESH_PYLON_CAGE];
@@ -514,9 +514,11 @@ void build_biome_palette(struct RenderShare* share, int biome_id) {
   for (int mat = 0; mat < NUM_MATERIALS; ++mat) {
     int mr, mg, mb;
     get_material_rgb(mat, biome_id, &mr, &mg, &mb);
+    bool unit_mat = (mat >= MAT_HAZARD_GOLD && mat <= MAT_WHITE_HOT);
 
     for (int ft = 0; ft < FOG_TIERS; ++ft) {
       int fw = fog_weights[ft];
+      if (unit_mat && ft <= 2) fw >>= 1;
       for (int sh = 0; sh < SHADE_LEVELS; ++sh) {
         /* Shade 0..12 scales ambient->diffuse (22%..105%), 13..15 adds specular highlight */
         int scale = 56 + sh * 17; /* 56..311 out of 256 */

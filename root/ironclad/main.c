@@ -53,7 +53,7 @@ static int g_banner_bonus;
 static bool g_running = true;
 static bool g_show_map;
 static bool g_show_fps;
-static bool g_chase_cam;
+static bool g_chase_cam = true;
 static bool g_god_mode;
 static bool g_autopilot;
 static bool g_silent_arg;
@@ -65,9 +65,11 @@ static bool g_start_hangar_arg;
 static bool key_held[256];
 static int raw_pending = -1;
 static int mouse_btn_mask;
+static bool mouse_pri_latch;
+static bool mouse_hvy_latch;
+static bool menu_fire_guard;
 static bool jump_edge;
-static int cam_yaw_look;        /* independent turret/camera look yaw in play */
-static int cam_pitch_look;      /* camera vertical pitch (-320..+320) */
+static int cam_pitch_look;      /* camera vertical pitch (-220..+220) */
 
 /* ---- Save File & High-Score Persistence ---- */
 
@@ -130,7 +132,7 @@ static void apply_hull_paint(void) {
   int p = g_save.hull_paint & 3;
   if (p == 0) g_hull_paint_mat = MAT_PLAYER_HULL;
   else if (p == 1) g_hull_paint_mat = MAT_ALLY_COBALT;
-  else if (p == 2) g_hull_paint_mat = MAT_ENEMY_CRIMSON;
+  else if (p == 2) g_hull_paint_mat = MAT_STEEL_LIGHT;
   else g_hull_paint_mat = MAT_BOSS_GOLD;
 }
 
@@ -165,9 +167,11 @@ static void start_mission(int sector_idx, bool skirmish, bool reset_campaign) {
   world_generate_sector(sector_idx, skirmish ? (sector_idx % 6) : -1,
                         get_vga_frame_counter() ^ 0x5A17C3u, false);
   g_player.ret_x = SCREEN_W / 2;
-  g_player.ret_y = VIEW_H;
-  cam_yaw_look = g_units[0].yaw;
-  cam_pitch_look = -32;
+  g_player.ret_y = 192;
+  cam_pitch_look = g_chase_cam ? -68 : -24;
+  mouse_pri_latch = false;
+  mouse_hvy_latch = false;
+  menu_fire_guard = true;
   g_show_map = false;
   g_state = ST_PLAY;
   audio_play_song(song_for_sector(sector_idx));
@@ -277,8 +281,10 @@ static void on_key_press(int key) {
       } else if (key == '3') {
         g_player.heavy_weap = HWEAP_SWARM;
         audio_play_sfx(SFX_UI_MOVE);
-      } else if (key == ' ') {
+      } else if (key == 'j' || key == KEY_LEFT_ALT || key == KEY_RIGHT_ALT) {
         jump_edge = true;
+      } else if (key == 'r') {
+        mouse_hvy_latch = true;
       } else if (key == 'z') {
         world_trigger_action(ACT_DEPLOY_BEACON);
       } else if (key == 'x') {
@@ -292,13 +298,15 @@ static void on_key_press(int key) {
       } else if (key == 'g') {
         if (key_held[KEY_LEFT_SHIFT] || key_held[KEY_RIGHT_SHIFT]) {
           g_god_mode = !g_god_mode;
-          world_push_comms("DEV", g_god_mode ? "INVULNERABILITY ACTIVE" : "INVULNERABILITY OFF", 90);
+          world_push_comms("DEV", g_god_mode ? "INVULNERABILITY ACTIVE" : "INVULNERABILITY OFF", 180);
         } else {
           g_chase_cam = !g_chase_cam;
+          cam_pitch_look = g_chase_cam ? -68 : -24;
+          audio_play_sfx(SFX_UI_SELECT);
         }
       } else if (key == '\\') {
         g_autopilot = !g_autopilot;
-        world_push_comms("AI", g_autopilot ? "AUTOPILOT ENGAGED" : "MANUAL CONTROL", 90);
+        world_push_comms("TAC-AI", g_autopilot ? "AUTOPILOT ENGAGED" : "MANUAL CONTROL", 180);
       } else if (key == '=' && (key_held[KEY_LEFT_SHIFT] || key_held[KEY_RIGHT_SHIFT])) {
         /* Quick sector-skip cheat for rapid testing */
         g_mission_state = 1;
@@ -308,6 +316,7 @@ static void on_key_press(int key) {
     case ST_PAUSE:
       if (key == 'p' || key == KEY_BACKSPACE) {
         g_state = ST_PLAY;
+        menu_fire_guard = true;
         audio_play_sfx(SFX_UI_SELECT);
       } else if (key == 'w' || key == KEY_UP) {
         g_pause_sel = (g_pause_sel + 3) & 3;
@@ -317,7 +326,10 @@ static void on_key_press(int key) {
         audio_play_sfx(SFX_UI_MOVE);
       } else if (key == KEY_ENTER || key == ' ') {
         audio_play_sfx(SFX_UI_SELECT);
-        if (g_pause_sel == 0) g_state = ST_PLAY;
+        if (g_pause_sel == 0) {
+          g_state = ST_PLAY;
+          menu_fire_guard = true;
+        }
         else if (g_pause_sel == 1) start_mission(g_sector_idx, g_skirmish_mode != 0, false);
         else if (g_pause_sel == 2) parallel_set_enabled(!parallel_is_enabled());
         else {
@@ -403,23 +415,37 @@ static void poll_inputs(void) {
     mdx += MOUSE_DX(ev);
     mdy += MOUSE_DY(ev);
     wheel += MOUSE_WHEEL(ev);
-    mouse_btn_mask = MOUSE_BUTTONS(ev);
+    int b = MOUSE_BUTTONS(ev);
+    if ((b & MOUSE_BUTTON_LEFT) && !(mouse_btn_mask & MOUSE_BUTTON_LEFT)) {
+      mouse_pri_latch = true;
+    }
+    if ((b & MOUSE_BUTTON_RIGHT) && !(mouse_btn_mask & MOUSE_BUTTON_RIGHT)) {
+      mouse_hvy_latch = true;
+    }
+    mouse_btn_mask = b;
+  }
+
+  if (menu_fire_guard && !key_held[' '] && !key_held[KEY_ENTER] &&
+      !(mouse_btn_mask & MOUSE_BUTTON_LEFT)) {
+    menu_fire_guard = false;
   }
 
   if (g_state == ST_PLAY && !g_show_map && !g_autopilot) {
     int sens = g_save.mouse_sens;
-    g_player.ret_x += (mdx * (2 + sens)) >> 2;
-    g_player.ret_y += (mdy * (2 + sens)) >> 2;
-    if (g_player.ret_x < 20) g_player.ret_x = 20;
-    if (g_player.ret_x > SCREEN_W - 20) g_player.ret_x = SCREEN_W - 20;
-    if (g_player.ret_y < 20) g_player.ret_y = 20;
-    if (g_player.ret_y > VIEW_H * 2 - 20) g_player.ret_y = VIEW_H * 2 - 20;
+    /* Unified steering: horizontal mouse turns hull & camera together (no edge spin) */
+    int turn_add = (mdx * (2 + sens)) >> 2;
+    if (turn_add > 64) turn_add = 64;
+    if (turn_add < -64) turn_add = -64;
+    g_mouse_turn_step += turn_add;
+    if (g_mouse_turn_step > 72) g_mouse_turn_step = 72;
+    if (g_mouse_turn_step < -72) g_mouse_turn_step = -72;
 
-    /* Direct mouse look yaw + outer reticle slew zone (handles non-grabbed cursor!) */
-    cam_yaw_look = (cam_yaw_look + ((mdx * sens) >> 1)) & ANGLE_MASK;
-    cam_pitch_look -= (mdy * sens) >> 2;
-    if (g_player.ret_x < 110) cam_yaw_look = (cam_yaw_look - 14) & ANGLE_MASK;
-    if (g_player.ret_x > SCREEN_W - 110) cam_yaw_look = (cam_yaw_look + 14) & ANGLE_MASK;
+    cam_pitch_look -= (mdy * (1 + sens)) >> 3;
+    if (cam_pitch_look > 200) cam_pitch_look = 200;
+    if (cam_pitch_look < -220) cam_pitch_look = -220;
+
+    g_player.ret_x = SCREEN_W / 2;
+    g_player.ret_y = 192;
 
     if (wheel > 0) g_player.heavy_weap = (g_player.heavy_weap + 1) % 3;
     if (wheel < 0) g_player.heavy_weap = (g_player.heavy_weap + 2) % 3;
@@ -428,7 +454,7 @@ static void poll_inputs(void) {
 
 /* ---- Camera Rig Builders ---- */
 
-/* Update `g_cam` for active gameplay (first-person cockpit or 3rd-person chase). */
+/* Update `g_cam` for active gameplay (3rd-person chase default or 1P cockpit). */
 static void update_play_camera(void) {
   struct Unit* pl = &g_units[0];
   if (g_god_mode && pl->kind == UNIT_PLAYER) {
@@ -436,22 +462,18 @@ static void update_play_camera(void) {
     pl->shield = pl->max_shield;
   }
 
-  /* Arrow keys also slew turret/camera look smoothly without needing mouse */
-  if (key_held[KEY_LEFT])  cam_yaw_look = (cam_yaw_look - 24) & ANGLE_MASK;
-  if (key_held[KEY_RIGHT]) cam_yaw_look = (cam_yaw_look + 24) & ANGLE_MASK;
-  if (key_held[KEY_UP])    cam_pitch_look += 10;
-  if (key_held[KEY_DOWN])  cam_pitch_look -= 10;
-  if (cam_pitch_look > 260) cam_pitch_look = 260;
-  if (cam_pitch_look < -260) cam_pitch_look = -260;
+  if (key_held[KEY_UP])   cam_pitch_look += 6;
+  if (key_held[KEY_DOWN]) cam_pitch_look -= 6;
+  if (cam_pitch_look > 200) cam_pitch_look = 200;
+  if (cam_pitch_look < -220) cam_pitch_look = -220;
 
   if (g_autopilot && pl->kind == UNIT_PLAYER) {
-    cam_yaw_look = pl->turret_yaw;
-    cam_pitch_look = -24;
+    cam_pitch_look = g_chase_cam ? -64 : -20;
   }
 
-  g_cam.yaw = cam_yaw_look;
-  g_cam.pitch = (cam_pitch_look + (pl->pitch >> 1)) & ANGLE_MASK;
-  g_cam.roll = (pl->roll >> 1) & ANGLE_MASK;
+  g_cam.yaw = g_autopilot ? pl->turret_yaw : pl->yaw;
+  g_cam.pitch = (cam_pitch_look + (g_chase_cam ? (pl->pitch >> 2) : (pl->pitch >> 1))) & ANGLE_MASK;
+  g_cam.roll = g_chase_cam ? 0 : ((pl->roll >> 3) & ANGLE_MASK);
   g_cam.fov_focal = FOCAL_PX;
   mat3_from_euler(&g_cam.inv_view, g_cam.yaw, g_cam.pitch, g_cam.roll);
   mat3_transpose(&g_cam.view, &g_cam.inv_view);
@@ -459,27 +481,29 @@ static void update_play_camera(void) {
   if (g_chase_cam) {
     int fx = isin(g_cam.yaw);
     int fz = icos(g_cam.yaw);
-    g_cam.pos.x = pl->pos.x - fx * 9;
-    g_cam.pos.z = pl->pos.z - fz * 9;
+    g_cam.pos.x = pl->pos.x - fx * 10;
+    g_cam.pos.z = pl->pos.z - fz * 10;
     int gh = terrain_height_at(g_cam.pos.x, g_cam.pos.z);
-    g_cam.pos.y = pl->pos.y + 4 * FIX_ONE;
-    if (g_cam.pos.y < gh + 2 * FIX_ONE) g_cam.pos.y = gh + 2 * FIX_ONE;
+    g_cam.pos.y = pl->pos.y + ((9 * FIX_ONE) >> 1);
+    if (g_cam.pos.y < gh + ((5 * FIX_ONE) >> 1)) {
+      g_cam.pos.y = gh + ((5 * FIX_ONE) >> 1);
+    }
   } else {
     g_cam.pos = pl->pos;
     g_cam.pos.y += (7 * FIX_ONE) >> 2;
   }
 }
 
-/* Update dramatic sweeping orbital camera over the live Title Screen battle. */
+/* Update calm, sweeping orbital camera over the live Title Screen battle. */
 static void update_attract_camera(int tick) {
   struct Unit* pl = &g_units[0];
-  int ang = (tick * 5) & ANGLE_MASK;
-  g_cam.pos.x = pl->pos.x - isin(ang) * 14;
-  g_cam.pos.z = pl->pos.z - icos(ang) * 14;
+  int ang = (tick * 2) & ANGLE_MASK;
+  g_cam.pos.x = pl->pos.x - isin(ang) * 15;
+  g_cam.pos.z = pl->pos.z - icos(ang) * 15;
   int gh = terrain_height_at(g_cam.pos.x, g_cam.pos.z);
-  g_cam.pos.y = gh + 6 * FIX_ONE;
+  g_cam.pos.y = gh + ((13 * FIX_ONE) >> 1);
   g_cam.yaw = iatan2(pl->pos.x - g_cam.pos.x, pl->pos.z - g_cam.pos.z);
-  g_cam.pitch = (-85) & ANGLE_MASK;
+  g_cam.pitch = (-88) & ANGLE_MASK;
   g_cam.roll = 0;
   g_cam.fov_focal = FOCAL_PX;
   mat3_from_euler(&g_cam.inv_view, g_cam.yaw, g_cam.pitch, g_cam.roll);
@@ -505,11 +529,11 @@ static void render_hangar_scene(int tick) {
 
   render3d_begin_frame(&g_cam, g_hangar_sector % 6, 0);
   render3d_add_light(ped.x + 4 * FIX_ONE, ped.y + 5 * FIX_ONE, ped.z - 4 * FIX_ONE,
-                     18 * FIX_ONE, 18);
+                     16 * FIX_ONE, 10);
   render3d_emit_terrain(&g_cam);
   render3d_emit_ground_ring(&g_cam, ped, 4 * FIX_ONE, RGB12(3, 15, 11));
 
-  int spin = (tick * 14) & ANGLE_MASK;
+  int spin = (tick * 9) & ANGLE_MASK;
   struct Vec3 mpos = ped;
   mpos.y += FIX_HALF;
 
@@ -590,7 +614,7 @@ static void render_hangar_scene(int tick) {
   }
 
   parallel_render_bands(g_pixel_fb, true);
-  hud_draw_dashboard(g_pixel_fb, &g_cam, tick);
+  hud_clear_dashboard_strip(g_pixel_fb);
 }
 
 /* ---- CLI Parsing & Benchmark Runner ---- */
@@ -605,13 +629,14 @@ static int parse_int(const char* s) {
   return v;
 }
 
-/* Parse optional command-line flags (`bench`, `silent`, `hangar`, `sector=N`). */
+/* Parse optional command-line flags (`bench`, `silent`, `hangar`, `cockpit`, `sector=N`). */
 static void parse_cli(int argc, char** argv) {
   for (int i = 1; i < argc; ++i) {
     char* a = argv[i];
     if (strcmp(a, "bench") == 0) g_bench_arg = true;
     else if (strcmp(a, "silent") == 0) g_silent_arg = true;
     else if (strcmp(a, "hangar") == 0) g_start_hangar_arg = true;
+    else if (strcmp(a, "cockpit") == 0) g_chase_cam = false;
     else if (strncmp(a, "sector=", 7) == 0) {
       int s = parse_int(a + 7);
       if (s >= 1 && s <= 6) g_start_sector_arg = s - 1;
@@ -732,6 +757,7 @@ int main(int argc, char** argv) {
   while (g_running) {
     poll_inputs();
     audio_tick_heartbeat();
+    parallel_touch_heartbeat();
 
     unsigned now_vga = get_vga_frame_counter();
     int dt = (int)(now_vga - last_vga);
@@ -745,7 +771,7 @@ int main(int argc, char** argv) {
       render3d_begin_frame(&g_cam, g_biome_id, g_sky_flash);
       world_emit_scene(&g_cam, false, render_tick);
       parallel_render_bands(g_pixel_fb, true);
-      hud_draw_dashboard(g_pixel_fb, &g_cam, render_tick);
+      hud_clear_dashboard_strip(g_pixel_fb);
 
       if (g_state == ST_TITLE) hud_draw_title_overlay(g_menu_sel, &g_save, render_tick);
       else if (g_state == ST_HELP) hud_draw_how_to_play();
@@ -754,41 +780,55 @@ int main(int argc, char** argv) {
       render_hangar_scene(render_tick);
       hud_draw_hangar_overlay(0, g_hangar_model, g_hangar_sector, &g_save, render_tick);
     } else if (g_state == ST_PLAY) {
-      int fwd = (key_held['w'] ? 1 : 0) - (key_held['s'] ? 1 : 0);
-      int turn = (key_held['d'] ? 1 : 0) - (key_held['a'] ? 1 : 0);
-      bool boost = key_held[KEY_LEFT_SHIFT] || key_held[KEY_RIGHT_SHIFT];
-      unsigned btns = 0;
-      if ((mouse_btn_mask & MOUSE_BUTTON_LEFT) || key_held[KEY_ENTER]) btns |= BTN_FIRE_PRI;
-      if ((mouse_btn_mask & MOUSE_BUTTON_RIGHT) || key_held['r']) btns |= BTN_FIRE_HEAVY;
-      if (key_held['q']) btns |= BTN_STRAFE_L;
-      if (key_held['e']) btns |= BTN_STRAFE_R;
-
-      update_play_camera();
-      world_update_reticle_aim(&g_cam);
-      world_step(dt, btns, fwd, turn, boost, jump_edge, g_autopilot);
-      jump_edge = false;
-      update_play_camera();
-
-      if (g_mission_state != 0) {
-        g_state = ST_BANNER;
-        if (g_mission_state == 1) {
-          int hp_pct = (g_units[0].hp * 100) / (g_units[0].max_hp > 0 ? g_units[0].max_hp : 1);
-          g_banner_medal = hp_pct >= 80 ? 4 : (hp_pct >= 55 ? 3 : (hp_pct >= 30 ? 2 : 1));
-          g_banner_bonus = 40 + g_banner_medal * 15;
-          g_player.scrap += g_banner_bonus;
-          g_player.score += 500 + g_banner_medal * 200;
-          audio_play_song(SONG_VICTORY);
-        } else {
-          g_banner_medal = 0;
-          g_banner_bonus = 0;
-          audio_play_song(SONG_SILENCE);
-        }
-      }
-
       if (g_show_map) {
-        hud_draw_tactical_map(g_pixel_fb, render_tick);
+        /* Pause simulation while tactical satellite map is open */
+        g_mouse_turn_step = 0;
+        jump_edge = false;
+        mouse_pri_latch = false;
+        mouse_hvy_latch = false;
         hud_draw_dashboard(g_pixel_fb, &g_cam, render_tick);
+        hud_draw_tactical_map(g_pixel_fb, render_tick);
       } else {
+        int fwd = (key_held['w'] ? 1 : 0) - (key_held['s'] ? 1 : 0);
+        int turn = ((key_held['d'] || key_held[KEY_RIGHT]) ? 1 : 0) -
+                   ((key_held['a'] || key_held[KEY_LEFT]) ? 1 : 0);
+        bool boost = key_held[KEY_LEFT_SHIFT] || key_held[KEY_RIGHT_SHIFT];
+        unsigned btns = 0;
+        if (!menu_fire_guard &&
+            ((mouse_btn_mask & MOUSE_BUTTON_LEFT) || mouse_pri_latch ||
+             key_held[' '] || key_held[KEY_ENTER])) {
+          btns |= BTN_FIRE_PRI;
+        }
+        if ((mouse_btn_mask & MOUSE_BUTTON_RIGHT) || mouse_hvy_latch || key_held['r']) {
+          btns |= BTN_FIRE_HEAVY;
+        }
+        mouse_pri_latch = false;
+        mouse_hvy_latch = false;
+        if (key_held['q']) btns |= BTN_STRAFE_L;
+        if (key_held['e']) btns |= BTN_STRAFE_R;
+
+        update_play_camera();
+        world_update_reticle_aim(&g_cam);
+        world_step(dt, btns, fwd, turn, boost, jump_edge, g_autopilot);
+        jump_edge = false;
+        update_play_camera();
+
+        if (g_mission_state != 0) {
+          g_state = ST_BANNER;
+          if (g_mission_state == 1) {
+            int hp_pct = (g_units[0].hp * 100) / (g_units[0].max_hp > 0 ? g_units[0].max_hp : 1);
+            g_banner_medal = hp_pct >= 80 ? 4 : (hp_pct >= 55 ? 3 : (hp_pct >= 30 ? 2 : 1));
+            g_banner_bonus = 40 + g_banner_medal * 15;
+            g_player.scrap += g_banner_bonus;
+            g_player.score += 500 + g_banner_medal * 200;
+            audio_play_song(SONG_VICTORY);
+          } else {
+            g_banner_medal = 0;
+            g_banner_bonus = 0;
+            audio_play_song(SONG_SILENCE);
+          }
+        }
+
         render3d_begin_frame(&g_cam, g_biome_id, g_sky_flash);
         world_emit_scene(&g_cam, !g_chase_cam, render_tick);
         parallel_render_bands(g_pixel_fb, true);
@@ -807,7 +847,7 @@ int main(int argc, char** argv) {
       render3d_begin_frame(&g_cam, g_biome_id, g_sky_flash);
       world_emit_scene(&g_cam, false, render_tick);
       parallel_render_bands(g_pixel_fb, true);
-      hud_draw_dashboard(g_pixel_fb, &g_cam, render_tick);
+      hud_clear_dashboard_strip(g_pixel_fb);
       hud_draw_sector_banner(g_sector_idx, g_mission_state == 1, g_mission_state == 2,
                              g_banner_medal, g_banner_bonus);
     } else if (g_state == ST_UPGRADE) {
@@ -815,7 +855,7 @@ int main(int argc, char** argv) {
       render3d_begin_frame(&g_cam, g_biome_id, 0);
       world_emit_scene(&g_cam, false, render_tick);
       parallel_render_bands(g_pixel_fb, true);
-      hud_draw_dashboard(g_pixel_fb, &g_cam, render_tick);
+      hud_clear_dashboard_strip(g_pixel_fb);
       hud_draw_upgrade_overlay(g_upg_sel, &g_save);
     }
 

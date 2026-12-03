@@ -83,7 +83,7 @@ static void worker_loop(int worker_id, volatile short* pixel_fb) {
     ++idle_spins;
     if ((idle_spins & (WORKER_POLL_CHECK - 1)) == 0) {
       unsigned now = get_vga_frame_counter();
-      unsigned hb = g_share->heartbeat;
+      unsigned hb = (unsigned)__atomic_load_n(&g_share->heartbeat);
       if ((int)(now - hb) > HEARTBEAT_STALE_FRAMES) {
         exit(0);
       }
@@ -140,7 +140,7 @@ int parallel_init(volatile short* pixel_fb) {
 
   memset(g_share, 0, sizeof(struct RenderShare));
   g_share->biome_id = -1;
-  g_share->heartbeat = get_vga_frame_counter();
+  __atomic_store_n(&g_share->heartbeat, (int)get_vga_frame_counter());
 
   request_priority(DIOPTASE_PRIORITY_HIGH);
 
@@ -158,7 +158,8 @@ int parallel_init(volatile short* pixel_fb) {
         worker_loop(w, pixel_fb);
         exit(0);
       } else if (child > 0) {
-        worker_descs[active_workers++] = child;
+        worker_descs[w] = child;
+        active_workers++;
       }
     }
   }
@@ -173,12 +174,19 @@ int parallel_init(volatile short* pixel_fb) {
   return 0;
 }
 
+/* Refresh worker watchdog heartbeat during paused or map overlay states. */
+void parallel_touch_heartbeat(void) {
+  if (g_share != NULL) {
+    __atomic_store_n(&g_share->heartbeat, (int)get_vga_frame_counter());
+  }
+}
+
 /* Stop and reap any live render worker child processes cleanly. */
 void parallel_shutdown(void) {
   if (g_share != NULL) {
     __atomic_store_n(&g_share->quit, 1);
   }
-  for (int i = 0; i < active_workers; ++i) {
+  for (int i = 0; i < RENDER_WORKERS; ++i) {
     if (worker_descs[i] >= 0) {
       signal_child(worker_descs[i], SIGNAL_TERMINATE);
       wait_child(worker_descs[i]);
@@ -191,7 +199,7 @@ void parallel_shutdown(void) {
 /* Dispatch all 10 viewport bands across active workers + main core and sync. */
 void parallel_render_bands(volatile short* pixel_fb, bool use_workers) {
   render3d_finalize_bins();
-  g_share->heartbeat = get_vga_frame_counter();
+  __atomic_store_n(&g_share->heartbeat, (int)get_vga_frame_counter());
 
   if (!use_workers || !workers_enabled || active_workers <= 0) {
     for (int b = 0; b < NUM_BANDS; ++b) {
@@ -212,14 +220,16 @@ void parallel_render_bands(volatile short* pixel_fb, bool use_workers) {
     rasterize_one_band(g_share, band, local_cbuf, local_zbuf, pixel_fb);
   }
 
-  /* Wait for workers to finish their final band, with watchdog safety. */
+  /* Wait for registered worker slots to finish their final band. */
   unsigned start_frame = get_vga_frame_counter();
-  for (int w = 0; w < active_workers; ++w) {
+  for (int w = 0; w < RENDER_WORKERS; ++w) {
+    if (worker_descs[w] < 0) continue;
     int spins = 0;
     while (__atomic_load_n(&g_share->done_seq[w]) != seq) {
       if ((++spins & 2047) == 0) {
         if ((int)(get_vga_frame_counter() - start_frame) > FRAME_WAIT_TIMEOUT) {
-          /* Worker died or stalled; fall back to solo rendering gracefully. */
+          /* Stop stalled workers cleanly before falling back to solo mode. */
+          parallel_shutdown();
           workers_enabled = false;
           return;
         }

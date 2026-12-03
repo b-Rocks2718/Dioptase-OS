@@ -11,6 +11,8 @@
 
 #define TILE_FB_CELLS 4800      /* 80 * 60 */
 #define DASH_WORDS 5120         /* (320 * 32) / 2 */
+#define MAP_PIXELS 64000        /* 320 * 200 */
+#define MAP_WORDS 32000         /* (320 * 200) / 2 */
 #define SPRITE_SHORTS 1024
 
 static volatile short* s_pixel_fb;
@@ -21,7 +23,8 @@ static volatile short* s_spritemap;
 static unsigned short tile_want[TILE_FB_CELLS];
 static unsigned short tile_shown[TILE_FB_CELLS];
 static unsigned dash_words[DASH_WORDS];
-static int last_reticle_weap = -1;
+static unsigned short map_buf[MAP_PIXELS];
+static int last_reticle_key = -1;
 
 /* Pack 3-bit R, 3-bit G, 2-bit B into an RGB332 tile color byte. */
 #define C332(r, g, b) ((((r) & 7) << 5) | (((g) & 7) << 2) | ((b) & 3))
@@ -65,12 +68,21 @@ static void tile_put(int col, int row, int idx, int color332) {
   tile_want[row * TILE_COLS + col] = (unsigned short)((idx & 255) | ((color332 & 255) << 8));
 }
 
-/* Draw string `s` at 80x60 tile coordinates `(col, row)` in `color332`. */
+/* Draw string `s` at 80x60 tile coordinates `(col, row)` in `color332`.
+ * Automatically selects opaque-backed glyphs when writing inside a panel. */
 static void tile_str(int col, int row, const char* s, int color332) {
   for (; *s != 0; ++s, ++col) {
+    if (col < 0 || col >= TILE_COLS || row < 0 || row >= 58) continue;
     int c = (unsigned char)*s;
     if (c < 32 || c > 126) c = '?';
-    if (c != ' ') tile_put(col, row, c, color332);
+    int cur_idx = tile_want[row * TILE_COLS + col] & 255;
+    bool on_panel = (cur_idx == TILE_IDX_PANEL_BG ||
+                     (cur_idx >= TILE_IDX_OPAQUE_ASCII && cur_idx <= TILE_IDX_OPAQUE_ASCII + 94));
+    if (on_panel) {
+      tile_put(col, row, TILE_IDX_OPAQUE_ASCII + (c - 32), color332);
+    } else if (c != ' ') {
+      tile_put(col, row, c, color332);
+    }
   }
 }
 
@@ -112,7 +124,7 @@ static void tile_bar(int col, int row, int width_tiles, int val, int max_val, in
     if (rem <= 0) {
       tile_put(col + i, row, TILE_IDX_BAR_BASE, COL_SLATE);
     } else if (rem >= 8) {
-      tile_put(col + i, row, TILE_IDX_BAR_BASE + 7, col332);
+      tile_put(col + i, row, TILE_IDX_BAR_BASE + 8, col332);
     } else {
       tile_put(col + i, row, TILE_IDX_BAR_BASE + rem, col332);
     }
@@ -121,42 +133,31 @@ static void tile_bar(int col, int row, int width_tiles, int val, int max_val, in
 
 /* Always paint rows 58..59 opaque so unmapped pixel rows 236..239 are covered. */
 void hud_draw_bottom_trim(void) {
-  for (int c = 0; c < TILE_COLS; ++c) {
-    tile_want[58 * TILE_COLS + c] = (unsigned short)(TILE_IDX_PANEL_TOP | (COL_SLATE << 8));
-    tile_want[59 * TILE_COLS + c] = (unsigned short)(TILE_IDX_BLACK | (COL_SLATE << 8));
-  }
   const char* strip =
-      "WASD:Drive  Mouse/QE:Aim  LMB:Vulcan  RMB/1-3:Heavy  Z/X/C/V/B:Scrap  Tab:Map  P:Pause";
+      "WASD:Drive  Mouse/AD:Turn  Space/LMB:Fire  R/RMB:Heavy  J:Jump  G:Cam  P:Pause";
   int len = 0;
   while (strip[len] != 0) ++len;
   int sc = (TILE_COLS - len) / 2;
   if (sc < 0) sc = 0;
-  for (int i = 0; strip[i] != 0 && sc + i < TILE_COLS; ++i) {
-    int ch = (unsigned char)strip[i];
-    if (ch == ' ') {
-      tile_want[59 * TILE_COLS + sc + i] = (unsigned short)TILE_IDX_BLACK;
-    } else {
-      int col = (ch == ':') ? COL_EMERALD : COL_SILVER;
-      /* Use opaque-backed glyph look on row 59? Wait: ASCII tiles have transparent bg!
-       * Row 58..59 cover pixel rows 232..239; pixel rows 232..235 ARE user-mapped!
-       * Wait: row 59 is screen y=472..479 = pixel rows 236..239! If ASCII tile has
-       * 0xF000 background, pixel rows 236..239 (which default to 0x0000 black in
-       * hardware VRAM) show black underneath! Even better: keep row 59 solid
-       * TILE_IDX_BLACK and put the hotkey legend on row 58 over pixel rows 232..235! */
-      (void)col;
-    }
-  }
-  /* Fill pixel rows 232..235 black once in hud_init, put hotkey strip on row 58,
-   * and keep row 59 100% opaque TILE_IDX_BLACK! */
+
   for (int c = 0; c < TILE_COLS; ++c) {
     tile_want[58 * TILE_COLS + c] = (unsigned short)TILE_IDX_BLACK;
     tile_want[59 * TILE_COLS + c] = (unsigned short)(TILE_IDX_PANEL_BOT | (COL_EMERALD << 8));
   }
+
+  bool in_action = false;
   for (int i = 0; strip[i] != 0 && sc + i < TILE_COLS; ++i) {
     int ch = (unsigned char)strip[i];
-    if (ch != ' ') {
-      int col = (ch >= 'A' && ch <= 'Z') ? COL_GOLD : COL_SILVER;
-      tile_want[58 * TILE_COLS + sc + i] = (unsigned short)(ch | (col << 8));
+    if (ch == ' ') {
+      in_action = false;
+    } else if (ch == ':') {
+      in_action = true;
+      tile_want[58 * TILE_COLS + sc + i] =
+          (unsigned short)((TILE_IDX_OPAQUE_ASCII + (':' - 32)) | (COL_EMERALD << 8));
+    } else {
+      int col = in_action ? COL_WHITE : COL_GOLD;
+      tile_want[58 * TILE_COLS + sc + i] =
+          (unsigned short)((TILE_IDX_OPAQUE_ASCII + (ch - 32)) | (col << 8));
     }
   }
 }
@@ -175,16 +176,19 @@ static void tiles_flush(void) {
 
 /* ---- Hardware Sprite Shapes (32x32 0x0BGR, 0xF000 Transparent) ---- */
 
-/* Paint weapon-specific 32x32 aiming reticle into hardware sprite `SPR_RETICLE`. */
-static void build_reticle_sprite(int weap_id) {
-  if (weap_id == last_reticle_weap) return;
-  last_reticle_weap = weap_id;
+/* Paint weapon-specific 32x32 aiming reticle + hitmarker into `SPR_RETICLE`. */
+static void build_reticle_sprite(int weap_id, int hit_mode, bool hovered) {
+  int key = (weap_id & 3) | ((hit_mode & 3) << 2) | (hovered ? 16 : 0);
+  if (key == last_reticle_key) return;
+  last_reticle_key = key;
 
   volatile short* dst = s_spritemap + SPR_RETICLE * SPRITE_SHORTS;
-  unsigned short main_c = RGB12(3, 15, 11);
+  unsigned short main_c = hovered ? RGB12(15, 14, 3) : RGB12(3, 15, 11);
   unsigned short hi_c = RGB12(15, 15, 15);
-  if (weap_id == HWEAP_MORTAR)  main_c = RGB12(15, 11, 2);
-  if (weap_id == HWEAP_RAILGUN) main_c = RGB12(4, 15, 15);
+  if (!hovered) {
+    if (weap_id == HWEAP_MORTAR)  main_c = RGB12(15, 11, 2);
+    if (weap_id == HWEAP_RAILGUN) main_c = RGB12(4, 15, 15);
+  }
 
   for (int y = 0; y < 32; ++y) {
     for (int x = 0; x < 32; ++x) {
@@ -197,16 +201,20 @@ static void build_reticle_sprite(int weap_id) {
 
       if (dx == 0 && dy == 0) {
         p = hi_c;
+      } else if (hit_mode == 1 && ax == ay && ax >= 3 && ax <= 7) {
+        /* Crisp diagonal white-gold hitmarker 'X' on confirmed hull hit */
+        p = (ax <= 5) ? RGB12(15, 15, 15) : RGB12(15, 13, 3);
+      } else if (hit_mode == 2 && r2 >= 26 && r2 <= 44) {
+        /* Cyan-blue deflection ring when hitting a shielded target */
+        p = RGB12(5, 13, 15);
       } else if (weap_id == HWEAP_MORTAR) {
-        /* Ballistic mortar ring + range ticks */
         if ((r2 >= 110 && r2 <= 148) || (dx == 0 && ay >= 5 && ay <= 13) ||
             (dy == 0 && ax >= 5 && ax <= 13)) {
           p = main_c;
-        } else if (r2 >= 96 && r2 <= 165) {
+        } else if (r2 >= 92 && r2 <= 168) {
           p = 0x0000;
         }
       } else if (weap_id == HWEAP_RAILGUN) {
-        /* Precision diamond railgun sight */
         int md = ax + ay;
         if (md == 12 || md == 13 || (dy == 0 && ax >= 4 && ax <= 10) ||
             (dx == 0 && ay >= 4 && ay <= 10)) {
@@ -215,20 +223,43 @@ static void build_reticle_sprite(int weap_id) {
           p = 0x0000;
         }
       } else {
-        /* Swarm / Vulcan corner brackets + crosshair */
         bool corner = (ax >= 8 && ax <= 13 && (ay == 8 || ay == 13)) ||
                       (ay >= 8 && ay <= 13 && (ax == 8 || ax == 13));
         bool cross = (dx == 0 && ay >= 3 && ay <= 6) || (dy == 0 && ax >= 3 && ax <= 6);
+        bool rim = (ax >= 7 && ax <= 14 && (ay == 7 || ay == 14)) ||
+                   (ay >= 7 && ay <= 14 && (ax == 7 || ax == 14));
         if (corner || cross) p = main_c;
+        else if (rim) p = 0x0000;
       }
       dst[y * 32 + x] = (short)p;
     }
   }
 }
 
-/* Build auxiliary HUD sprites (lead pip, 4 lock brackets, waypoint, warning). */
+/* Build auxiliary HUD sprites (6 hostile brackets, lead pip, locks, waypoint, warn). */
 static void build_hud_sprites(void) {
-  /* SPR_LEAD_PIP (14): glowing cyan-white ballistic intercept circle */
+  /* SPR_ENEMY_BASE + 0..5: outlined crimson hostile target brackets */
+  for (int e = 0; e < SPR_ENEMY_COUNT; ++e) {
+    volatile short* sp_e = s_spritemap + (SPR_ENEMY_BASE + e) * SPRITE_SHORTS;
+    for (int y = 0; y < 32; ++y) {
+      for (int x = 0; x < 32; ++x) {
+        int dx = x - 16, dy = y - 16;
+        int ax = dx < 0 ? -dx : dx;
+        int ay = dy < 0 ? -dy : dy;
+        unsigned short p = TILE_TRANSPARENT;
+        bool brk = (ax == 11 && ay >= 6 && ay <= 11) ||
+                   (ay == 11 && ax >= 6 && ax <= 11);
+        bool out = ((ax == 10 || ax == 12) && ay >= 5 && ay <= 12) ||
+                   ((ay == 10 || ay == 12) && ax >= 5 && ax <= 12);
+        bool chev = (dy >= -14 && dy <= -11 && ax == (-11 - dy));
+        if (brk || chev) p = RGB12(15, 3, 4);
+        else if (out) p = 0x0000;
+        sp_e[y * 32 + x] = (short)p;
+      }
+    }
+  }
+
+  /* SPR_LEAD_PIP (14): glowing cyan-white ballistic intercept circle + dark rim */
   volatile short* sp = s_spritemap + SPR_LEAD_PIP * SPRITE_SHORTS;
   for (int y = 0; y < 32; ++y) {
     for (int x = 0; x < 32; ++x) {
@@ -236,6 +267,7 @@ static void build_hud_sprites(void) {
       int r2 = dx * dx + dy * dy;
       unsigned short p = TILE_TRANSPARENT;
       if (r2 >= 24 && r2 <= 42) p = RGB12(5, 15, 15);
+      else if (r2 >= 18 && r2 <= 52) p = 0x0000;
       else if (r2 <= 2) p = RGB12(15, 15, 15);
       sp[y * 32 + x] = (short)p;
     }
@@ -297,7 +329,7 @@ static void place_sprite_centered(int spr, int cx, int cy) {
   if (x < 0) x = 0;
   if (x > SCREEN_W - 32) x = SCREEN_W - 32;
   if (y < 0) y = 0;
-  if (y > VIEW_H * 2 - 24) y = VIEW_H * 2 - 24;
+  if (y > VIEW_H * 2 - 32) y = VIEW_H * 2 - 32;
   set_sprite_coords((unsigned)spr, (unsigned)x, (unsigned)y);
 }
 
@@ -327,19 +359,34 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
     s_pixel_fb[i] = 0;
   }
 
-  /* Populate ASCII 32..126 in tilemap via kernel font helper, then add 1px shadow */
+  /* Populate ASCII 32..126, add 8-neighbor black outline, and build opaque panel bank 128..222 */
   load_text_tiles_colored(TILE_FG_COLORED, TILE_TRANSPARENT);
+  for (int i = 0; i < 64; ++i) {
+    s_tilemap[TILE_IDX_OPAQUE_ASCII * 64 + i] = (short)RGB12(0, 1, 2);
+  }
   for (int t = 33; t <= 126; ++t) {
     unsigned short glyph[64];
     volatile short* tm = s_tilemap + t * 64;
+    volatile short* om = s_tilemap + (TILE_IDX_OPAQUE_ASCII + (t - 32)) * 64;
     for (int i = 0; i < 64; ++i) glyph[i] = (unsigned short)tm[i];
     for (int y = 0; y < 8; ++y) {
       for (int x = 0; x < 8; ++x) {
-        if (glyph[y * 8 + x] == TILE_TRANSPARENT) {
-          bool sh = (x > 0 && glyph[y * 8 + (x - 1)] == TILE_FG_COLORED) ||
-                    (y > 0 && glyph[(y - 1) * 8 + x] == TILE_FG_COLORED) ||
-                    (x > 0 && y > 0 && glyph[(y - 1) * 8 + (x - 1)] == TILE_FG_COLORED);
-          if (sh) tm[y * 8 + x] = 0x0000;
+        if (glyph[y * 8 + x] == TILE_FG_COLORED) {
+          om[y * 8 + x] = (short)TILE_FG_COLORED;
+        } else {
+          bool near_fg = false;
+          for (int dy = -1; dy <= 1; ++dy) {
+            int ny = y + dy;
+            if (ny < 0 || ny >= 8) continue;
+            for (int dx = -1; dx <= 1; ++dx) {
+              int nx = x + dx;
+              if (nx >= 0 && nx < 8 && glyph[ny * 8 + nx] == TILE_FG_COLORED) {
+                near_fg = true;
+              }
+            }
+          }
+          tm[y * 8 + x] = near_fg ? 0x0000 : (short)TILE_TRANSPARENT;
+          om[y * 8 + x] = near_fg ? 0x0000 : (short)RGB12(0, 1, 2);
         }
       }
     }
@@ -352,15 +399,14 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
     s_tilemap[TILE_IDX_SOLID * 64 + i] = (short)TILE_FG_COLORED;
   }
 
-  /* TILE_IDX_PANEL_BG: sleek dark 50%-dithered tactical glass */
+  /* TILE_IDX_PANEL_BG: solid high-contrast dark slate so bright 3D terrain never bleeds */
   for (int y = 0; y < 8; ++y) {
     for (int x = 0; x < 8; ++x) {
-      s_tilemap[TILE_IDX_PANEL_BG * 64 + y * 8 + x] =
-          ((x + y) & 1) ? (short)RGB12(0, 1, 2) : (short)TILE_TRANSPARENT;
+      s_tilemap[TILE_IDX_PANEL_BG * 64 + y * 8 + x] = (short)RGB12(0, 1, 2);
       s_tilemap[TILE_IDX_PANEL_TOP * 64 + y * 8 + x] =
           (y <= 1) ? (short)TILE_FG_COLORED : (short)RGB12(0, 1, 2);
       s_tilemap[TILE_IDX_PANEL_BOT * 64 + y * 8 + x] =
-          (y >= 6) ? (short)TILE_FG_COLORED : 0x0000;
+          (y >= 6) ? (short)TILE_FG_COLORED : (short)RGB12(0, 1, 2);
       s_tilemap[TILE_IDX_PANEL_L * 64 + y * 8 + x] =
           (x <= 1) ? (short)TILE_FG_COLORED : (short)RGB12(0, 1, 2);
       s_tilemap[TILE_IDX_PANEL_R * 64 + y * 8 + x] =
@@ -368,8 +414,8 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
     }
   }
 
-  /* TILE_IDX_BAR_BASE + 0..7: beveled horizontal meter segments */
-  for (int b = 0; b < 8; ++b) {
+  /* TILE_IDX_BAR_BASE + 0..8: 0..8 px beveled horizontal meter segments */
+  for (int b = 0; b <= 8; ++b) {
     for (int y = 0; y < 8; ++y) {
       for (int x = 0; x < 8; ++x) {
         unsigned short c = 0x0000;
@@ -381,20 +427,20 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
     }
   }
 
-  /* Tiles 16..18: Beveled 3D Metallic Logo Block Tiles (Full, Slant-L, Slant-R) */
+  /* Tiles 17..19: Beveled 3D Metallic Logo Block Tiles (Full, Slant-L, Slant-R) */
   for (int y = 0; y < 8; ++y) {
     for (int x = 0; x < 8; ++x) {
       unsigned short full = (x == 0 || y == 0) ? RGB12(14, 15, 15) :
                             (x == 7 || y == 7) ? RGB12(1, 4, 4) : TILE_FG_COLORED;
       s_tilemap[(TILE_IDX_LOGO_BASE + 0) * 64 + y * 8 + x] = (short)full;
       s_tilemap[(TILE_IDX_LOGO_BASE + 1) * 64 + y * 8 + x] =
-          (x + y >= 7) ? (short)full : (short)TILE_TRANSPARENT;
+          (x + y >= 7) ? (short)full : (short)RGB12(0, 1, 2);
       s_tilemap[(TILE_IDX_LOGO_BASE + 2) * 64 + y * 8 + x] =
-          (x <= y) ? (short)full : (short)TILE_TRANSPARENT;
+          (x <= y) ? (short)full : (short)RGB12(0, 1, 2);
     }
   }
 
-  set_tile_scale(0); /* 80x60 native 640x480 crisp overlay! */
+  set_tile_scale(0); /* 80x60 native 640x480 crisp overlay */
   set_hscroll(0);
   set_vscroll(0);
 
@@ -408,7 +454,7 @@ void hud_init(volatile short* pixel_fb, volatile short* tile_fb,
     set_sprite_coords((unsigned)s, SPR_OFFSCREEN, SPR_OFFSCREEN);
   }
   build_hud_sprites();
-  build_reticle_sprite(HWEAP_MORTAR);
+  build_reticle_sprite(HWEAP_MORTAR, 0, false);
   hud_clear_tiles();
 }
 
@@ -449,6 +495,18 @@ static void dash_gauge(int x, int y, int w, int h, int val, int max_val,
   }
 }
 
+/* Paint a clean armored letterbox trim over dashboard rows during menus/hangar. */
+void hud_clear_dashboard_strip(volatile short* pixel_fb) {
+  unsigned short* buf = (unsigned short*)dash_words;
+  for (int y = 0; y < 32; ++y) {
+    unsigned short c = (y == 0) ? RGB12(3, 7, 6) :
+                       (y == 1) ? RGB12(1, 3, 3) : RGB12(0, 1, 2);
+    unsigned packed = (unsigned)c | ((unsigned)c << 16);
+    fill_words_fast(&buf[y * 320], packed, 160);
+  }
+  blit_band_words(pixel_fb + DASH_Y * FB_W, buf, DASH_WORDS);
+}
+
 /* Render the 320x32 armored cockpit dashboard + live rotating topographic radar. */
 void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int tick) {
   static unsigned dash_bg_words[DASH_WORDS];
@@ -459,13 +517,12 @@ void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int 
   if (!dash_bg_ready) {
     for (int y = 0; y < 32; ++y) {
       unsigned short base = (y == 0) ? RGB12(9, 11, 12) :
-                            (y == 1) ? RGB12(5, 6, 7) :
-                            (y >= 30) ? RGB12(1, 2, 2) : RGB12(2, 3, 4);
+                            (y == 1) ? RGB12(4, 5, 6) : RGB12(2, 3, 4);
       unsigned packed = (unsigned)base | ((unsigned)base << 16);
       fill_words_fast(&buf[y * 320], packed, 160);
     }
-    dash_rect(4, 4, 118, 25, RGB12(1, 1, 2));
-    dash_rect(198, 4, 118, 25, RGB12(1, 1, 2));
+    dash_rect(4, 2, 118, 30, RGB12(0, 1, 2));
+    dash_rect(198, 2, 118, 30, RGB12(0, 1, 2));
     copy_words_fast(dash_bg_words, dash_words, DASH_WORDS);
     dash_bg_ready = true;
   } else {
@@ -474,15 +531,14 @@ void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int 
   if (g_player.hurt_flash > 0) {
     unsigned red2 = (unsigned)RGB12(15, 3, 3) | ((unsigned)RGB12(15, 3, 3) << 16);
     fill_words_fast(&buf[0], red2, 320);
-    fill_words_fast(&buf[30 * 320], red2, 320);
   }
 
-  /* 2. Left Bay: HULL, SHIELD, BOOST, and HEAT segmented LED bars */
+  /* 2. Left Bay: HULL, SHIELD, BOOST, and HEAT bars aligned with tile rows 51,53,55,57 */
   const struct Unit* pl = &g_units[0];
-  dash_gauge(42, 6,  76, 4, pl->hp, pl->max_hp, RGB12(2, 12, 6), RGB12(6, 15, 10));
-  dash_gauge(42, 12, 76, 4, pl->shield, pl->max_shield, RGB12(2, 8, 15), RGB12(7, 14, 15));
-  dash_gauge(42, 18, 76, 4, g_player.boost_fuel, 1000, RGB12(12, 9, 2), RGB12(15, 14, 4));
-  dash_gauge(42, 24, 76, 4, g_player.heat, 1000,
+  dash_gauge(42, 4,  76, 3, pl->hp, pl->max_hp, RGB12(2, 12, 6), RGB12(6, 15, 10));
+  dash_gauge(42, 12, 76, 3, pl->shield, pl->max_shield, RGB12(2, 8, 15), RGB12(7, 14, 15));
+  dash_gauge(42, 20, 76, 3, g_player.boost_fuel, 1000, RGB12(12, 9, 2), RGB12(15, 14, 4));
+  dash_gauge(42, 28, 76, 3, g_player.heat, 1000,
              g_player.overheated ? RGB12(15, 2, 2) : RGB12(14, 6, 2), RGB12(15, 3, 3));
 
   /* 3. Center Bay: Rotating Topographic & Tactical Radar Scope (cx=160, cy=16, r=14) */
@@ -497,7 +553,7 @@ void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int 
         if (d2 <= (rad + 1) * (rad + 1)) dash_px(rcx + dx, rcy + dy, RGB12(6, 10, 9));
         continue;
       }
-      /* Rotate radar pixel (dx, -dy) into world space around camera! */
+      /* Dim topographic relief so 2x2 unit blips stand out cleanly */
       int fwd = -dy;
       int right = dx;
       int wx = cam->pos.x + (right * cy + fwd * sy) * 6;
@@ -505,35 +561,32 @@ void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int 
       int gx = (wx >> CELL_SHIFT) & TERRAIN_MASK;
       int gz = (wz >> CELL_SHIFT) & TERRAIN_MASK;
       int th = (int)g_terrain_h[gz * TERRAIN_DIM + gx];
-      int g = 2 + ((th + 400) >> 8);
+      int g = 1 + ((th + 400) >> 9);
       if (g < 1) g = 1;
-      if (g > 6) g = 6;
+      if (g > 3) g = 3;
       unsigned short rc = RGB12(0, g, g >> 1);
-      /* Subtle FOV wedge lines */
-      if (fwd > 0 && (dx == fwd || -dx == fwd)) rc = RGB12(2, g + 3, 4);
+      if (fwd > 0 && (dx == fwd || -dx == fwd)) rc = RGB12(1, g + 3, 3);
       dash_px(rcx + dx, rcy + dy, rc);
     }
   }
 
   /* Sweeping radar scanline */
-  int sweep_a = (tick * 36) & ANGLE_MASK;
+  int sweep_a = (tick * 24) & ANGLE_MASK;
   for (int r = 1; r < rad; ++r) {
     int sx = rcx + ((isin(sweep_a) * r) >> 16);
     int sy_p = rcy - ((icos(sweep_a) * r) >> 16);
-    dash_px(sx, sy_p, RGB12(3, 12, 7));
+    dash_px(sx, sy_p, RGB12(2, 9, 5));
   }
 
-  /* Plot live units onto rotating radar */
+  /* Plot live units as high-contrast 2x2 blips onto rotating radar */
   for (int i = 1; i < MAX_UNITS; ++i) {
     const struct Unit* u = &g_units[i];
     if (u->kind == UNIT_NONE || u->kind == UNIT_ROCK_SPIRE) continue;
     int rx_w = (u->pos.x - cam->pos.x) >> 16;
     int rz_w = (u->pos.z - cam->pos.z) >> 16;
-    /* Transform into camera-aligned radar coords (1 px = 6 world units) */
     int px = ((rx_w * cy - rz_w * sy) / 6) >> 16;
     int py = -(((rx_w * sy + rz_w * cy) / 6) >> 16);
-    if (px * px + py * py >= (rad - 1) * (rad - 1)) {
-      /* Clamp primary objectives to rim of radar so you never lose them! */
+    if (px * px + py * py >= (rad - 2) * (rad - 2)) {
       if (!u->objective_flag) continue;
       int len = isqrt32((unsigned)(px * px + py * py));
       if (len > 0) {
@@ -541,27 +594,51 @@ void hud_draw_dashboard(volatile short* pixel_fb, const struct Camera* cam, int 
         py = (py * (rad - 2)) / len;
       }
     }
-    unsigned short bc = (u->team == TEAM_ALLY) ? RGB12(4, 12, 15) :
-                        u->objective_flag ? ((tick & 8) ? RGB12(15, 15, 4) : RGB12(15, 6, 2)) :
-                        RGB12(15, 3, 3);
+    unsigned short bc = (u->team == TEAM_ALLY) ? RGB12(4, 13, 15) :
+                        u->objective_flag ? ((tick & 8) ? RGB12(15, 15, 4) : RGB12(15, 8, 1)) :
+                        RGB12(15, 3, 4);
     dash_px(rcx + px, rcy + py, bc);
+    dash_px(rcx + px + 1, rcy + py, bc);
+    dash_px(rcx + px, rcy + py + 1, bc);
     if (u->objective_flag) {
-      dash_px(rcx + px + 1, rcy + py, bc);
-      dash_px(rcx + px, rcy + py + 1, bc);
+      dash_px(rcx + px - 1, rcy + py, bc);
+      dash_px(rcx + px, rcy + py - 1, bc);
     }
   }
   dash_px(rcx, rcy, RGB12(15, 15, 15));
 
-  /* 4. Right Bay: Heavy Weapon Readiness & Scrap Crystal Meter */
+  /* 4. Right Bay: Weapon Tabs (row 51) + Heavy Cooldown Gauge (row 53, cols 55..67) */
   for (int w = 0; w < 3; ++w) {
-    int bx = 203 + w * 36;
+    int bx = 202 + w * 38;
     bool sel = (g_player.heavy_weap == w);
-    dash_rect(bx, 6, 33, 10, sel ? RGB12(2, 7, 6) : RGB12(2, 2, 3));
-    if (sel) dash_rect(bx, 6, 33, 1, RGB12(6, 15, 12));
+    dash_rect(bx, 3, 35, 6, sel ? RGB12(1, 6, 5) : RGB12(1, 2, 3));
+    if (sel) dash_rect(bx, 3, 35, 1, RGB12(6, 15, 12));
   }
-  dash_gauge(244, 21, 66, 5, 62 - g_heavy_cd, 62, RGB12(3, 12, 14), RGB12(8, 15, 15));
+  dash_gauge(220, 12, 52, 3, 62 - g_heavy_cd, 62, RGB12(3, 12, 14), RGB12(8, 15, 15));
 
   blit_band_words(pixel_fb + DASH_Y * FB_W, buf, DASH_WORDS);
+}
+
+/* Paint the shared dashboard tile labels (used in both combat and tactical map). */
+static void hud_emit_dashboard_labels(int tick) {
+  tile_str(2, 51, "HULL", COL_EMERALD);
+  tile_str(2, 53, "SHLD", COL_CYAN);
+  tile_str(2, 55, "BST", COL_GOLD);
+  tile_str(2, 57, g_player.overheated ? "OVHT" : "HEAT",
+           (g_player.overheated && (tick & 4)) ? COL_CRIMSON : COL_AMBER);
+
+  tile_str(51, 51, "1:MORT", g_player.heavy_weap == 0 ? COL_GOLD : COL_SILVER);
+  tile_str(60, 51, "2:RAIL", g_player.heavy_weap == 1 ? COL_CYAN : COL_SILVER);
+  tile_str(70, 51, "3:SWRM", g_player.heavy_weap == 2 ? COL_EMERALD : COL_SILVER);
+
+  static const char* ord_str[3] = { "V:ESCORT", "V:ATTACK", "V:DEFEND" };
+  tile_str(51, 53, "HVY", g_heavy_cd == 0 ? COL_CYAN : COL_SILVER);
+  tile_str(69, 53, ord_str[g_player.wingman_order % 3], COL_GOLD);
+
+  tile_str(51, 55, "Z:25 Rep", g_player.scrap >= COST_BEACON ? COL_EMERALD : COL_SILVER);
+  tile_str(64, 55, "X:35 Tur", g_player.scrap >= COST_SENTINEL ? COL_CYAN : COL_SILVER);
+  tile_str(51, 57, "C:50 Wng", g_player.scrap >= COST_WINGMAN ? COL_GOLD : COL_SILVER);
+  tile_str(64, 57, "B:75 Ion", g_player.scrap >= COST_ION ? COL_AMBER : COL_SILVER);
 }
 
 /* ---- Live Combat Tile Overlay & Hardware Sprite Tracker ---- */
@@ -585,27 +662,29 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
   if (g_skirmish_mode) {
     tile_str(2, 1, "SKIRMISH WAVE", COL_CYAN);
     tile_str(16, 1, fmt_int(num, g_skirmish_wave), COL_GOLD);
+    tile_str(28, 1, "HOSTILES:", COL_GOLD);
+    tile_str(38, 1, fmt_int(num, g_objectives_left), COL_WHITE);
   } else {
     tile_str(2, 1, sec_names[g_sector_idx % 6], COL_EMERALD);
+    static const char* obj_lbls[6] = {
+      "RELAYS:", "CONVOY:", "DEFEND:", "PYLONS:", "STRIDERS:", "BOSS:"
+    };
+    tile_str(28, 1, obj_lbls[g_sector_idx % 6], COL_GOLD);
+    int val_col = 38;
+    tile_str(val_col, 1, fmt_int(num, g_objectives_left), COL_WHITE);
+    if (g_sector_idx == 2) tile_str(val_col + 3, 1, "SEC", COL_SILVER);
   }
 
-  if (g_sector_idx == 2 && !g_skirmish_mode) {
-    tile_str(30, 1, "HOLD:", COL_GOLD);
-    tile_str(36, 1, fmt_int(num, g_objectives_left), COL_WHITE);
-    tile_str(39, 1, "SEC", COL_SILVER);
-  } else {
-    tile_str(30, 1, "TARGETS:", COL_GOLD);
-    tile_str(39, 1, fmt_int(num, g_objectives_left), COL_WHITE);
-  }
-
-  tile_str(50, 1, "SCRAP:", COL_EMERALD);
-  tile_str(57, 1, fmt_int(num, g_player.scrap), COL_WHITE);
-  tile_str(64, 1, "SCORE:", COL_GOLD);
-  tile_str(71, 1, fmt_int(num, g_player.score), COL_WHITE);
+  tile_str(49, 1, "SCRAP:", COL_EMERALD);
+  tile_str(56, 1, fmt_int(num, g_player.scrap), COL_WHITE);
+  tile_str(63, 1, "SCORE:", COL_GOLD);
+  tile_str(70, 1, fmt_int(num, g_player.score), COL_WHITE);
 
   /* 2. Boss Aegis Leviathan Health & Subsystem Bar (Sector 6) */
+  bool boss_present = false;
   for (int i = 1; i < MAX_UNITS; ++i) {
     if (g_units[i].kind == UNIT_BOSS_LEVIATHAN) {
+      boss_present = true;
       tile_panel(14, 3, 52, 4, COL_CRIMSON);
       tile_str(16, 4, "AEGIS LEVIATHAN", COL_GOLD);
       tile_bar(33, 4, 30, g_units[i].hp, g_units[i].max_hp, COL_CRIMSON);
@@ -615,55 +694,125 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
                g_units[i].sub_hp[1] > 0 ? COL_AMBER : COL_SLATE);
       tile_str(36, 5, g_units[i].sub_hp[2] > 0 ? "[MORTAR]" : "[XXXXXX]",
                g_units[i].sub_hp[2] > 0 ? COL_AMBER : COL_SLATE);
-      tile_str(46, 5, g_units[i].sub_hp[3] > 0 ? "[SHIELD-GEN]" : "[EXPOSED!]",
+      tile_str(46, 5, g_units[i].sub_hp[3] > 0 ? "[TOP-SHIELD]" : "[CORE OPEN!]",
                g_units[i].sub_hp[3] > 0 ? COL_CYAN : COL_EMERALD);
       break;
     }
   }
 
-  /* 3. Radio Comms Transmission Banner */
+  /* 3. Wide Opaque Radio Comms Banner (never overflows right border) */
   if (g_comms_timer > 0) {
-    int cy = (g_sector_idx == 5 && !g_skirmish_mode) ? 7 : 3;
-    tile_panel(8, cy, 64, 3, COL_EMERALD);
-    tile_str(10, cy + 1, g_comms_speaker, COL_GOLD);
-    tile_str(20, cy + 1, g_comms_text, COL_WHITE);
+    int cy = boss_present ? 7 : 3;
+    int mlen = 0;
+    while (g_comms_text[mlen] != 0) ++mlen;
+    bool two_lines = (mlen > 58);
+    tile_panel(2, cy, 76, two_lines ? 4 : 3, COL_EMERALD);
+    tile_str(4, cy + 1, g_comms_speaker, COL_GOLD);
+    if (!two_lines) {
+      tile_str(16, cy + 1, g_comms_text, COL_WHITE);
+    } else {
+      char line1[60];
+      int split = 56;
+      while (split > 30 && g_comms_text[split] != ' ') --split;
+      for (int c = 0; c < split; ++c) line1[c] = g_comms_text[c];
+      line1[split] = 0;
+      tile_str(16, cy + 1, line1, COL_WHITE);
+      const char* rest = g_comms_text + split + (g_comms_text[split] == ' ' ? 1 : 0);
+      tile_str(16, cy + 2, rest, COL_WHITE);
+    }
   }
 
-  /* 4. Optional Live Performance Telemetry ('F' key) */
+  /* 4. Directional Incoming-Fire Chevrons (uses hurt_dir_yaw relative to cam->yaw) */
+  if (g_player.hurt_flash > 0) {
+    int rel = (g_player.hurt_dir_yaw - cam->yaw) & ANGLE_MASK;
+    if (rel >= ANGLE_HALF) rel -= ANGLE_COUNT;
+    if (rel > -550 && rel < 550) {
+      tile_panel(31, 7, 18, 3, COL_CRIMSON);
+      tile_str(33, 8, "^^ HIT AHEAD ^^", COL_CRIMSON);
+    } else if (rel <= -550 && rel >= -1500) {
+      tile_panel(1, 23, 12, 3, COL_CRIMSON);
+      tile_str(2, 24, "<< FLANK!", COL_CRIMSON);
+    } else if (rel >= 550 && rel <= 1500) {
+      tile_panel(67, 23, 12, 3, COL_CRIMSON);
+      tile_str(68, 24, "FLANK! >>", COL_CRIMSON);
+    } else {
+      tile_panel(31, 41, 18, 3, COL_CRIMSON);
+      tile_str(33, 42, "vv REAR HIT! vv", COL_CRIMSON);
+    }
+  }
+
+  /* 5. Hovered Target Nameplate & Health/Shield Readout */
+  if (g_player.hovered_unit > 0 && g_units[g_player.hovered_unit].kind != UNIT_NONE) {
+    const struct Unit* hu = &g_units[g_player.hovered_unit];
+    static const char* uk_names[17] = {
+      "", "IRONCLAD", "CRIMSON SCOUT", "GOLIATH TANK", "MANTIS STRIDER",
+      "WASP GUNSHIP", "BASTION TURRET", "RADAR RELAY", "SHIELD PYLON",
+      "CONVOY HAULER", "EXTRACTOR", "WINGMAN", "SENTINEL", "BEACON",
+      "AEGIS LEVIATHAN", "SPIRE", "WARP GATE"
+    };
+    int k = hu->kind;
+    if (k < 0 || k > 16) k = 0;
+    tile_panel(25, 45, 30, 4, hu->objective_flag ? COL_GOLD : COL_CRIMSON);
+    tile_str(27, 46, uk_names[k], hu->objective_flag ? COL_GOLD : COL_WHITE);
+    tile_bar(27, 47, 26, hu->hp + hu->shield, hu->max_hp + hu->max_shield,
+             hu->shield > 0 ? COL_CYAN : COL_CRIMSON);
+  }
+
+  /* 6. Optional Live Performance Telemetry ('F' key) inside opaque panel */
   if (show_fps) {
-    tile_str(2, 47, "FPS:", COL_GOLD);
-    tile_str(6, 47, fmt_int(num, fps), COL_WHITE);
-    tile_str(10, 47, "TRIS:", COL_CYAN);
-    tile_str(15, 47, fmt_int(num, tris), COL_WHITE);
-    tile_str(21, 47, "CORES:", COL_EMERALD);
-    tile_str(27, 47, fmt_int(num, cores), COL_WHITE);
+    tile_panel(1, 45, 23, 4, COL_SLATE);
+    tile_str(2, 46, "FPS:", COL_GOLD);
+    tile_str(7, 46, fmt_int(num, fps), COL_WHITE);
+    tile_str(12, 46, "CORES:", COL_EMERALD);
+    tile_str(19, 46, fmt_int(num, cores), COL_WHITE);
+    tile_str(2, 47, "3D TRIS:", COL_CYAN);
+    tile_str(11, 47, fmt_int(num, tris), COL_WHITE);
   }
 
-  /* 5. Crisp Labels Aligned Over the 320x32 Dashboard (Screen Y=400..463 -> Tile Rows 50..57) */
-  tile_str(2, 51, "HULL", COL_EMERALD);
-  tile_str(2, 53, "SHLD", COL_CYAN);
-  tile_str(2, 54, "BST", COL_GOLD);
-  tile_str(2, 56, g_player.overheated ? "OVHT" : "HEAT",
-           (g_player.overheated && (tick & 4)) ? COL_CRIMSON : COL_AMBER);
-
-  tile_str(51, 52, "1:MRT", g_player.heavy_weap == 0 ? COL_GOLD : COL_SILVER);
-  tile_str(60, 52, "2:RAIL", g_player.heavy_weap == 1 ? COL_CYAN : COL_SILVER);
-  tile_str(69, 52, "3:SWM", g_player.heavy_weap == 2 ? COL_EMERALD : COL_SILVER);
-
-  static const char* ord_str[3] = { "V:ESCORT", "V:ATTACK", "V:DEFEND" };
-  tile_str(51, 55, "ORD", COL_GOLD);
-  tile_str(69, 55, ord_str[g_player.wingman_order % 3], COL_CYAN);
-  tile_str(51, 57, "Z:Rep25 X:Tur35 C:Wng50 B:Ion75", COL_SILVER);
+  /* 7. Dashboard Labels Aligned 1:1 Over the 320x32 Console */
+  hud_emit_dashboard_labels(tick);
 
   tiles_flush();
 
-  /* 6. Update Hardware 32x32 Sprites (Reticle, Lead Pip, Lock Brackets, Waypoint) */
-  build_reticle_sprite(g_player.heavy_weap);
+  /* 8. Update Hardware 32x32 Sprites (Reticle, 6 Enemy Brackets, Lead, Locks, Waypoint) */
+  int hit_mode = (g_player.hit_confirm > 0) ? 1 : ((g_player.hit_confirm < 0) ? 2 : 0);
+  build_reticle_sprite(g_player.heavy_weap, hit_mode, g_player.hovered_unit > 0);
   place_sprite_centered(SPR_RETICLE, g_player.ret_x, g_player.ret_y);
+
+  /* Project 3D target brackets onto up to 6 nearest on-screen hostiles */
+  int used_mask = 0;
+  for (int e = 0; e < SPR_ENEMY_COUNT; ++e) {
+    int best_i = -1;
+    int best_vz = 0x7FFFFFFF;
+    int best_sx = 0, best_sy = 0;
+    for (int i = 1; i < MAX_UNITS; ++i) {
+      if (i < 31 && (used_mask & (1 << i))) continue;
+      struct Unit* u = &g_units[i];
+      if (u->kind == UNIT_NONE || u->team != TEAM_ENEMY) continue;
+      struct Vec3 tp = u->pos;
+      tp.y += (u->kind == UNIT_BOSS_LEVIATHAN && u->sub_hp[3] > 0)
+                  ? ((9 * FIX_ONE) >> 1)
+                  : FIX_ONE;
+      int sx, sy, vz;
+      if (render3d_project_point(cam, tp, &sx, &sy, &vz) &&
+          sx >= 16 && sx <= SCREEN_W - 16 && sy >= 28 && sy <= 376 && vz < best_vz) {
+        best_vz = vz;
+        best_i = i;
+        best_sx = sx;
+        best_sy = sy;
+      }
+    }
+    if (best_i >= 0) {
+      if (best_i < 31) used_mask |= (1 << best_i);
+      place_sprite_centered(SPR_ENEMY_BASE + e, best_sx, best_sy);
+    } else {
+      set_sprite_coords((unsigned)(SPR_ENEMY_BASE + e), SPR_OFFSCREEN, SPR_OFFSCREEN);
+    }
+  }
 
   if (g_lead_valid) {
     int lsx, lsy, lvz;
-    if (render3d_project_point(cam, g_lead_world, &lsx, &lsy, &lvz) && lsy < 392) {
+    if (render3d_project_point(cam, g_lead_world, &lsx, &lsy, &lvz) && lsy < 376) {
       place_sprite_centered(SPR_LEAD_PIP, lsx, lsy);
     } else {
       set_sprite_coords(SPR_LEAD_PIP, SPR_OFFSCREEN, SPR_OFFSCREEN);
@@ -675,11 +824,12 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
   for (int k = 0; k < 4; ++k) {
     int spr = SPR_LOCK0 + k;
     int tid = (k < g_player.lock_count) ? g_player.lock_targets[k] : -1;
-    if (tid >= 0 && g_units[tid].kind != UNIT_NONE) {
+    if (tid >= 0 && g_units[tid].kind != UNIT_NONE &&
+        g_units[tid].spawn_gen == g_player.lock_gens[k]) {
       struct Vec3 tp = g_units[tid].pos;
       tp.y += FIX_ONE;
       int sx, sy, vz;
-      if (render3d_project_point(cam, tp, &sx, &sy, &vz) && sy < 392) {
+      if (render3d_project_point(cam, tp, &sx, &sy, &vz) && sy < 376) {
         place_sprite_centered(spr, sx, sy);
         continue;
       }
@@ -705,9 +855,8 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
     wp.y += 4 * FIX_ONE;
     int sx, sy, vz;
     if (render3d_project_point(cam, wp, &sx, &sy, &vz)) {
-      place_sprite_centered(SPR_WAYPOINT, sx, sy < 42 ? 42 : (sy > 380 ? 380 : sy));
+      place_sprite_centered(SPR_WAYPOINT, sx, sy < 42 ? 42 : (sy > 368 ? 368 : sy));
     } else {
-      /* Behind camera: pin waypoint indicator to left or right edge! */
       struct Vec3 rel;
       rel.x = wp.x - cam->pos.x;
       rel.y = 0;
@@ -719,8 +868,8 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
     set_sprite_coords(SPR_WAYPOINT, SPR_OFFSCREEN, SPR_OFFSCREEN);
   }
 
-  if ((g_player.overheated || g_player.hurt_flash > 0 || g_ion_active) && (tick & 4)) {
-    place_sprite_centered(SPR_WARN, 320, 92);
+  if ((g_player.overheated || g_ion_active) && (tick & 4)) {
+    place_sprite_centered(SPR_WARN, 320, 96);
   } else {
     set_sprite_coords(SPR_WARN, SPR_OFFSCREEN, SPR_OFFSCREEN);
   }
@@ -728,26 +877,23 @@ void hud_update_combat_overlay(const struct Camera* cam, int tick,
 
 /* ---- Full-Screen Satellite Tactical Map ('Tab' / 'M') ---- */
 
-/* Render full-screen shaded topographic satellite map and tactical legend. */
+/* Render full-screen shaded topographic satellite map in RAM before burst-blitting. */
 void hud_draw_tactical_map(volatile short* pixel_fb, int tick) {
   hud_hide_all_sprites();
 
-  /* Clear viewport rows 0..199 to dark tactical grid */
-  for (int y = 0; y < VIEW_H; ++y) {
-    for (int x = 0; x < VIEW_W; ++x) {
-      pixel_fb[y * FB_W + x] = (short)RGB12(0, 1, 2);
-    }
-  }
+  /* Fill RAM map buffer to dark tactical slate (no tear on VGA scanout) */
+  unsigned bg_pair = (unsigned)RGB12(0, 1, 2) | ((unsigned)RGB12(0, 1, 2) << 16);
+  fill_words_fast(map_buf, bg_pair, MAP_WORDS);
 
-  /* Draw 64x64 terrain grid at 3x3 pixels per cell (192x192 centered at x=64, y=4) */
-  int ox = 64, oy = 4;
+  /* Draw 64x64 terrain grid at 3x3 pixels per cell (192x192 at x=96, y=4) */
+  int ox = 96, oy = 4;
   for (int gz = 0; gz < TERRAIN_DIM; ++gz) {
     int py = oy + (TERRAIN_DIM - 1 - gz) * 3;
     for (int gx = 0; gx < TERRAIN_DIM; ++gx) {
       int px = ox + gx * 3;
       int idx = gz * TERRAIN_DIM + gx;
-      int sh = g_terrain_light[idx] >> 2;
-      int tex = g_terrain_tex[idx];
+      int sh = (int)g_terrain_light[idx] >> 2;
+      int tex = (int)g_terrain_tex[idx];
       unsigned short col = RGB12(sh >> 2, (sh >> 1) + 1, sh >> 2);
       if (tex == TTEX_STEEL_DECK) col = RGB12(7, 8, 9);
       else if (tex == TTEX_ASH_LAVA) col = RGB12(13, 5, 1);
@@ -758,13 +904,13 @@ void hud_draw_tactical_map(volatile short* pixel_fb, int tick) {
 
       for (int dy = 0; dy < 3; ++dy) {
         for (int dx = 0; dx < 3; ++dx) {
-          pixel_fb[(py + dy) * FB_W + (px + dx)] = (short)col;
+          map_buf[(py + dy) * FB_W + (px + dx)] = col;
         }
       }
     }
   }
 
-  /* Plot units on satellite map */
+  /* Plot units and player heading tick on satellite map */
   for (int i = 0; i < MAX_UNITS; ++i) {
     const struct Unit* u = &g_units[i];
     if (u->kind == UNIT_NONE || u->kind == UNIT_ROCK_SPIRE) continue;
@@ -773,28 +919,41 @@ void hud_draw_tactical_map(volatile short* pixel_fb, int tick) {
     int px = ox + gx * 3;
     int py = oy + (TERRAIN_DIM - 1 - gz) * 3;
     unsigned short c = (i == 0) ? RGB12(15, 15, 15) :
-                       (u->team == TEAM_ALLY) ? RGB12(4, 12, 15) :
-                       u->objective_flag ? ((tick & 4) ? RGB12(15, 15, 3) : RGB12(15, 7, 1)) :
-                       RGB12(15, 3, 3);
+                       (u->team == TEAM_ALLY) ? RGB12(4, 13, 15) :
+                       u->objective_flag ? ((tick & 8) ? RGB12(15, 15, 3) : RGB12(15, 8, 1)) :
+                       RGB12(15, 3, 4);
     for (int dy = -1; dy <= 2; ++dy) {
       for (int dx = -1; dx <= 2; ++dx) {
         int xx = px + dx, yy = py + dy;
         if (xx >= ox && xx < ox + 192 && yy >= oy && yy < oy + 192) {
-          pixel_fb[yy * FB_W + xx] = (short)c;
+          map_buf[yy * FB_W + xx] = c;
+        }
+      }
+    }
+    if (i == 0) {
+      for (int r = 2; r <= 7; ++r) {
+        int hx = px + ((isin(u->yaw) * r) >> 16);
+        int hy = py - ((icos(u->yaw) * r) >> 16);
+        if (hx >= ox && hx < ox + 192 && hy >= oy && hy < oy + 192) {
+          map_buf[hy * FB_W + hx] = RGB12(4, 15, 11);
         }
       }
     }
   }
 
+  blit_band_words(pixel_fb, map_buf, MAP_WORDS);
+
   tiles_begin();
-  tile_panel(1, 1, 13, 24, COL_EMERALD);
-  tile_str(2, 3, "SAT-UPLINK", COL_GOLD);
-  tile_str(2, 6, "WHITE: YOU", COL_WHITE);
-  tile_str(2, 8, "BLUE:  ALLY", COL_CYAN);
-  tile_str(2, 10, "GOLD:  OBJ", COL_GOLD);
-  tile_str(2, 12, "RED:   HOST", COL_CRIMSON);
-  tile_str(2, 16, "TAB / M:", COL_EMERALD);
-  tile_str(2, 18, "CLOSE MAP", COL_SILVER);
+  tile_panel(2, 2, 19, 24, COL_EMERALD);
+  tile_str(4, 4, "SAT-UPLINK MAP", COL_GOLD);
+  tile_str(4, 7, "WHITE: YOUR RIG", COL_WHITE);
+  tile_str(4, 9, "CYAN:  ALLIES", COL_CYAN);
+  tile_str(4, 11, "GOLD:  OBJECTIVE", COL_GOLD);
+  tile_str(4, 13, "RED:   HOSTILES", COL_CRIMSON);
+  tile_str(4, 16, "[SIM PAUSED]", COL_EMERALD);
+  tile_str(4, 19, "TAB / M:", COL_GOLD);
+  tile_str(4, 21, "RETURN TO PLAY", COL_WHITE);
+  hud_emit_dashboard_labels(tick);
   tiles_flush();
 }
 
@@ -891,7 +1050,9 @@ void hud_draw_hangar_overlay(int tab, int sel_model, int sel_sector,
     "Heavy allied mining rig defended in Sector 3 Frostbite Ridge",
     "5-part flying fortress: shatter Dorsal Shield, then hit Core!"
   };
-  static const char* paint_names[4] = { "EMERALD SHARD", "COBALT VANGUARD", "CRIMSON ACE", "SOLAR GOLD" };
+  static const char* paint_names[4] = {
+    "EMERALD SHARD", "COBALT VANGUARD", "TITAN SILVER", "SOLAR GOLD"
+  };
 
   tile_panel(6, 2, 68, 7, COL_CYAN);
   tile_str_center(3, "3D HOLOGRAPHIC ARMORY & TACTICAL BRIEFING", COL_GOLD);
@@ -972,20 +1133,30 @@ void hud_draw_upgrade_overlay(int sel_upg, const struct SaveData* save) {
 void hud_draw_pause_overlay(int sel) {
   hud_hide_all_sprites();
   tiles_begin();
-  tile_panel(24, 18, 32, 16, COL_GOLD);
+  tile_panel(22, 18, 36, 16, COL_GOLD);
   tile_str_center(20, "== TACTICAL PAUSE ==", COL_GOLD);
 
   static const char* opts[4] = {
     "RESUME MISSION",
     "RESTART SECTOR",
-    "TOGGLE MULTI-CORE [ ]",
+    "MULTI-CORE SMP:",
     "ABORT TO TITLE"
   };
+  char num[16];
   for (int i = 0; i < 4; ++i) {
     int ry = 23 + i * 2;
-    if (i == sel) tile_str(27, ry, ">>", COL_GOLD);
-    tile_str(30, ry, opts[i], i == sel ? COL_WHITE : COL_SILVER);
+    if (i == sel) tile_str(25, ry, ">>", COL_GOLD);
+    tile_str(28, ry, opts[i], i == sel ? COL_WHITE : COL_SILVER);
+    if (i == 2) {
+      int cores = parallel_worker_count();
+      tile_str(44, ry, parallel_is_enabled() ? "ON (" : "SOLO (",
+               parallel_is_enabled() ? COL_EMERALD : COL_AMBER);
+      tile_str(parallel_is_enabled() ? 48 : 50, ry, fmt_int(num, cores), COL_WHITE);
+      tile_str(parallel_is_enabled() ? 49 : 51, ry, "C)",
+               parallel_is_enabled() ? COL_EMERALD : COL_AMBER);
+    }
   }
+  hud_emit_dashboard_labels(0);
   tiles_flush();
 }
 
@@ -996,23 +1167,23 @@ void hud_draw_how_to_play(void) {
   tile_panel(6, 4, 68, 46, COL_EMERALD);
   tile_str_center(6, "IRONCLAD TACTICAL FIELD MANUAL", COL_GOLD);
 
-  tile_str(10, 10, "PILOTING & AIMING:", COL_CYAN);
-  tile_str(12, 12, "W / S         Forward / Reverse Hover Thrust", COL_WHITE);
-  tile_str(12, 14, "A / D         Turn Chassis   (Q / E: Lateral Strafe)", COL_WHITE);
-  tile_str(12, 16, "SHIFT         Overboost Afterburners", COL_WHITE);
-  tile_str(12, 18, "SPACE         Vertical Jump-Jets (Vault Cliffs & Dodge!)", COL_WHITE);
-  tile_str(12, 20, "MOUSE / <- -> Aim 3D Reticle & Slew Turret", COL_WHITE);
+  tile_str(10, 10, "PILOTING & CAMERA (3RD-PERSON CHASE DEFAULT):", COL_CYAN);
+  tile_str(12, 12, "W / S             Forward / Reverse Hover Thrust", COL_WHITE);
+  tile_str(12, 14, "MOUSE / A-D / <>  Steer Tank & Aim Center Crosshair", COL_WHITE);
+  tile_str(12, 16, "Q / E             Lateral Hover Strafe   (SHIFT: Boost)", COL_WHITE);
+  tile_str(12, 18, "J / LEFT ALT      Vertical Jump-Jets (Vault Ridges!)", COL_WHITE);
+  tile_str(12, 20, "G                 Toggle Chase Cam vs 1P Cockpit View", COL_WHITE);
 
   tile_str(10, 24, "WEAPONS & LOCK-ON:", COL_GOLD);
-  tile_str(12, 26, "LMB / ENTER   Twin Vulcan Autocannon (Watch Cyan Lead Pip!)", COL_WHITE);
-  tile_str(12, 28, "1 / 2 / 3     Select Mortar / Piercing Railgun / Swarm", COL_WHITE);
-  tile_str(12, 30, "RMB / R       Fire Selected Heavy Weapon", COL_WHITE);
+  tile_str(12, 26, "SPACE / LMB / ENT Fire Twin Vulcan (Aim at Cyan Lead Pip)", COL_WHITE);
+  tile_str(12, 28, "1 / 2 / 3 / WHEEL Select Mortar / Railgun / 4-Lock Swarm", COL_WHITE);
+  tile_str(12, 30, "R / RMB           Fire Selected Heavy Ordnance", COL_WHITE);
 
   tile_str(10, 34, "BATTLEZONE SCRAP FABRICATOR:", COL_EMERALD);
   tile_str(12, 36, "Z (25) Repair Beacon   X (35) Sentinel Auto-Turret", COL_WHITE);
   tile_str(12, 38, "C (50) Lancer Wingman  V: Cycle Escort/Attack/Defend", COL_WHITE);
-  tile_str(12, 40, "B (75) Orbital Ion Cannon Strike at Reticle!", COL_WHITE);
-  tile_str(12, 42, "TAB / M: Satellite Map   F: FPS/Cores   P: Pause (No Esc!)", COL_SILVER);
+  tile_str(12, 40, "B (75) Orbital Ion Cannon Strike at Reticle", COL_WHITE);
+  tile_str(12, 42, "TAB / M: Frozen Sat-Map   F: FPS/Cores   P: Pause", COL_SILVER);
 
   tile_str_center(47, "PRESS ENTER OR BACKSPACE TO RETURN", COL_GOLD);
   tiles_flush();
