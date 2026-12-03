@@ -47,3 +47,6 @@ __pycache__/
 root/hadal/dives.log
 root/hadal/tools/__pycache__/
 tests/hadal_guest.dir/sbin/hadal
+
+# IRONCLAD campaign save and high scores
+root/ironclad/ironclad.dat
