@@ -54,3 +54,8 @@ root/ironclad/ironclad.dat
 # OVERDRIVE guest binary and runtime save files
 tests/overdrive_guest.dir/sbin/overdrive
 root/overdrive/records.dat
+
+# RED SILK records and runtime data staged by the disposable guest test
+root/redsilk/knots.sav
+tests/redsilk_guest.dir/sbin/redsilk
+tests/redsilk_guest.dir/redsilk/
