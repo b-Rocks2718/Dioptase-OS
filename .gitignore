@@ -50,3 +50,7 @@ tests/hadal_guest.dir/sbin/hadal
 
 # IRONCLAD campaign save and high scores
 root/ironclad/ironclad.dat
+
+# OVERDRIVE guest binary and runtime save files
+tests/overdrive_guest.dir/sbin/overdrive
+root/overdrive/records.dat
