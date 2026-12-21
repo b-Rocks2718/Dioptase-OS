@@ -1,0 +1,2 @@
+# The first scanlines can be NUL-free. Preserve the exact palette and PCM bytes.
+silk.dat binary
