@@ -42,3 +42,8 @@ tests/geode_guest.dir/sbin/geode
 geode.sav
 geode.cfg
 __pycache__/
+
+# HADAL runtime log and the executable staged into its guest test image
+root/hadal/dives.log
+root/hadal/tools/__pycache__/
+tests/hadal_guest.dir/sbin/hadal
