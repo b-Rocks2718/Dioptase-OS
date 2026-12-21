@@ -50,8 +50,9 @@ position or underlying file contents.
 `getmouse()` (declared in `sys.h`) returns one raw PS/2 mouse event word, or `0`
 if none is pending. `mouse.h` provides decoders: `MOUSE_BUTTONS()` and the
 `MOUSE_BUTTON_*` bits, plus the sign-extending `MOUSE_DX()`, `MOUSE_DY()`, and
-`MOUSE_WHEEL()`. Motion is relative with +DY pointing down. Button bits are
-state, so detect a press by comparing with the previous event's buttons.
+`MOUSE_WHEEL()`. Each delta decoder evaluates its event once and returns an
+`int` from -128 through 127. Motion is relative with +DY pointing down. Button
+bits are state, so detect a press by comparing with the previous event's buttons.
 
 ## Raw keyboard input
 
