@@ -28,6 +28,13 @@ this call the scheduler does some work, such as load balancing. To avoid reentra
 
 ### Freeing threads
 When a thread finishes running, it is placed in a reaper queue. Because freeing threads requires acquiring the heap's blocking lock, idle threads cannot free threads that have finished running. Instead a reaper thread is created on boot, which runs with low priority and frees any threads in the reaper queue.  
+The reaper sleeps while the queue is empty, so it is runnable only while there
+is something to free. It parks under the queue's own lock (`acquire_or_block()`
+with a check that the queue is still empty), and the context-switch callback
+that appends a TCB then detaches the parked reaper under the same lock and
+wakes it. Checking and parking are therefore one step to the core that
+appends, and a TCB is never left queued with the reaper asleep. At shutdown
+the reaper is left parked, in no scheduler queue.
 
 `stop()` is the only producer of terminal TCBs. Before its context-switch
 callback appends a TCB to the reaper queue, it disables preemption, revokes the
@@ -51,3 +58,4 @@ kernel continuation retained by a device waiter.
 - threads_yield.c
 - threads_preempt.c
 - threads_sleep.c
+- threads_reaper.c

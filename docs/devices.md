@@ -56,7 +56,7 @@ source remains masked unless a future refresh consumer enables it.
 
 The raw PS/2 device publishes one 16-bit word at a time from MMIO: `0` means no key is pending, bit 8 marks release events, and the low byte is the guest keycode described in `docs/mem_map.md`. Printable keys use their unshifted base-key ASCII identity, left/right modifiers remain distinct, and common navigation/function keys live in a reserved non-ASCII range. The kernel keeps that raw contract for `getkey_raw()` and `waitkey_raw()`, which are the polling helpers used during boot or shutdown before the threading stack is available.
 
-After `ps2_init()`, the normal path is interrupt-driven. Each core's PS/2 interrupt handler copies the MMIO word into a fixed per-core event buffer (`EventBuf`) and signals one dedicated high-priority PS/2 worker thread through an atomic waiter handoff. The ISR records the event before detaching the waiter; the worker's post-switch callback publishes itself and consumes any event that raced with publication. This closes the sleep/wakeup race without a PIT backup or a lock in interrupt context.
+After `ps2_init()`, the normal path is interrupt-driven. Each core's PS/2 interrupt handler copies the MMIO word into a fixed per-core event buffer (`EventBuf`) and signals one dedicated high-priority PS/2 worker thread through an atomic waiter handoff. The ISR records the event before detaching the waiter; the worker's post-switch callback publishes itself and, if an event has been signalled since the worker last cleared the notification, wakes it again at once. Only the worker clears the notification, before each pass over the buffers, so a callback that runs late cannot take away an event meant for a later wait. This closes the sleep/wakeup race without a PIT backup or a lock in interrupt context.
 
 Consecutive keyboard interrupts are routed to different cores, so consecutive
 events land in different per-core buffers. Before its `eoi`, the ISR stamps each
@@ -146,6 +146,13 @@ publication occurs only in the post-context-switch callback, after the outgoing
 TCB is no longer running or queued. The ISR and callback use the
 sequentially-consistent `InterruptWaiter` handoff, so an early interrupt becomes
 one pending event and cannot enqueue the TCB twice.
+
+A wake from that handoff means "look again", not "the command finished": the
+notification for the previous command can arrive late, after the next
+command's wait has begun. The waiting thread therefore reads the request state
+under the state lock after every wake and waits again while its generation is
+still active, clearing the notification first and checking once more before
+it sleeps.
 
 Each drive owns one permanent, aligned 4 KiB bounce page. The command lock
 splits larger API requests into at most eight-sector commands. Writes are

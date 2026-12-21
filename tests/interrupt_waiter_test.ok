@@ -3,4 +3,7 @@
 ***interrupt waiter publish-before-signal ok
 ***interrupt waiter prepare ok
 ***interrupt waiter coalescing ok
+***interrupt waiter held-up publisher keeps the next signal ok
+***interrupt waiter held-up publisher wakes once ok
+***interrupt waiter only prepare clears ok
 ***interrupt waiter test complete
