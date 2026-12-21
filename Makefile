@@ -121,8 +121,8 @@ BUILD_DIR := build
 BIOS_ASM_DIR := $(BUILD_DIR)/bios
 KERNEL_ASM_DIR := $(BUILD_DIR)/kernel
 
-# Assembly routines linked into both the BIOS and the kernel image (software
-# arithmetic helpers and the text-mode tile set).
+# Assembly routines linked into both the BIOS and the kernel image (the
+# text-mode tile set).
 COMMON_ASM_SRCS := $(wildcard common/*.s)
 
 # BIOS sources to link into the BIOS image.

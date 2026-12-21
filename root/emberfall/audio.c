@@ -159,25 +159,21 @@ void audio_tick(int sound_bits, int muted, int phase_playing) {
   if (bass > 0) {
     bass_period = SAMPLE_RATE / bass;
     bass_half = bass_period >> 1;
-    bass_h3 = bass_half + (bass_half << 1);
+    bass_h3 = bass_half * 3;
   }
   /* Accent the downbeats. */
   if (music_step == 0 || music_step == 8 || music_step == 16 ||
       music_step == 24) {
     lead_gain = 1150;
   }
-  /* Per-tick effect gains via shifts; the sample loop must not multiply:
-   * bcc lowers every * to a software routine call. All exact rewrites. */
-  if (fx_shoot > 0) g_shoot = (fx_shoot << 6) - (fx_shoot << 2);
-  if (fx_hit > 0) g_hit = (fx_hit << 7) - (fx_hit << 3);
-  if (fx_explode > 0) g_explode = (fx_explode << 7) + (fx_explode << 5);
-  if (fx_pickup > 0) {
-    g_pickup = (fx_pickup << 6) + (fx_pickup << 4) + (fx_pickup << 3) +
-      (fx_pickup << 1);
-  }
-  if (fx_hurt > 0) g_hurt = (fx_hurt << 7) + (fx_hurt << 1);
-  if (fx_ui > 0) g_ui = (fx_ui << 7) - (fx_ui << 3);
-  if (drum_hat > 0) g_hat = (drum_hat << 8) + (drum_hat << 2);
+  /* Per-tick effect gains, computed here so the sample loop only adds. */
+  if (fx_shoot > 0) g_shoot = fx_shoot * 60;
+  if (fx_hit > 0) g_hit = fx_hit * 120;
+  if (fx_explode > 0) g_explode = fx_explode * 160;
+  if (fx_pickup > 0) g_pickup = fx_pickup * 90;
+  if (fx_hurt > 0) g_hurt = fx_hurt * 130;
+  if (fx_ui > 0) g_ui = fx_ui * 120;
+  if (drum_hat > 0) g_hat = drum_hat * 260;
   if (lead_pos >= lead_period) lead_pos = 0;
   if (bass_pos >= bass_period) bass_pos = 0;
   /* Per-tick effect periods; the sample loop only wraps positions. */
@@ -237,15 +233,15 @@ void audio_tick(int sound_bits, int muted, int phase_playing) {
         int v = 0;
         if (p < bass_half) v = (p << 1) - bass_half;
         else v = bass_h3 - (p << 1);
-        s += (v << 3) - v;
+        s += v * 7;
         step_pos(&bass_pos, bass_period);
       }
       if (drum_kick > 0) {
         int p = pos_kick;
         int v = 0;
         if (p < kick_half) v = (p << 1) - kick_half;
-        else v = kick_half + (kick_half << 1) - (p << 1);
-        if (drum_kick == 3) s += (v << 3) + (v << 2);
+        else v = kick_half * 3 - (p << 1);
+        if (drum_kick == 3) s += v * 12;
         else if (drum_kick == 2) s += v << 3;
         else s += v << 2;
         step_pos(&pos_kick, kick_period);

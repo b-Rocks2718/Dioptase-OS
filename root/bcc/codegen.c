@@ -213,12 +213,6 @@ static enum Reg pick_scratch_reg(struct Slice* func_name,
 }
 
 // Builtin helper names referenced by codegen-generated call sequences.
-static struct Slice kBuiltinSmul = {"smul", 4};
-static struct Slice kBuiltinSdiv = {"sdiv", 4};
-static struct Slice kBuiltinSmod = {"smod", 4};
-static struct Slice kBuiltinUmul = {"umul", 4};
-static struct Slice kBuiltinUdiv = {"udiv", 4};
-static struct Slice kBuiltinUmod = {"umod", 4};
 static struct Slice kBuiltinSLeftShift = {"sleft_shift", 11};
 static struct Slice kBuiltinSRightShift = {"sright_shift", 12};
 static struct Slice kBuiltinULeftShift = {"uleft_shift", 11};
@@ -844,33 +838,57 @@ struct MachineProg* instr_to_machine(struct Slice* func_name, struct AsmInstr* i
               break;
             }
             case ALU_SMUL: {
-              // Machine: Move args into R1/R2, call smul, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinSmul);
+              // Machine: Mul rScratchA, rScratchA, rScratchB
+              struct MachineInstr* mul_instr = alloc_machine_instr(MACHINE_MUL);
+              mul_instr->ra = kScratchRegA;
+              mul_instr->rb = kScratchRegA;
+              mul_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, mul_instr);
               break;
             }
             case ALU_SDIV: {
-              // Machine: Move args into R1/R2, call sdiv, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinSdiv);
+              // Machine: Div rScratchA, rScratchA, rScratchB
+              struct MachineInstr* div_instr = alloc_machine_instr(MACHINE_DIV);
+              div_instr->ra = kScratchRegA;
+              div_instr->rb = kScratchRegA;
+              div_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, div_instr);
               break;
             }
             case ALU_SMOD: {
-              // Machine: Move args into R1/R2, call smod, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinSmod);
+              // Machine: Mod rScratchA, rScratchA, rScratchB
+              struct MachineInstr* mod_instr = alloc_machine_instr(MACHINE_MOD);
+              mod_instr->ra = kScratchRegA;
+              mod_instr->rb = kScratchRegA;
+              mod_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, mod_instr);
               break;
             }
             case ALU_UMUL: {
-              // Machine: Move args into R1/R2, call umul, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinUmul);
+              // Machine: Mul rScratchA, rScratchA, rScratchB
+              struct MachineInstr* mul_instr = alloc_machine_instr(MACHINE_MUL);
+              mul_instr->ra = kScratchRegA;
+              mul_instr->rb = kScratchRegA;
+              mul_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, mul_instr);
               break;
             }
             case ALU_UDIV: {
-              // Machine: Move args into R1/R2, call udiv, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinUdiv);
+              // Machine: Divu rScratchA, rScratchA, rScratchB
+              struct MachineInstr* divu_instr = alloc_machine_instr(MACHINE_DIVU);
+              divu_instr->ra = kScratchRegA;
+              divu_instr->rb = kScratchRegA;
+              divu_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, divu_instr);
               break;
             }
             case ALU_UMOD: {
-              // Machine: Move args into R1/R2, call umod, move result into scratch A.
-              append_builtin_call(&head, &tail, &kBuiltinUmod);
+              // Machine: Modu rScratchA, rScratchA, rScratchB
+              struct MachineInstr* modu_instr = alloc_machine_instr(MACHINE_MODU);
+              modu_instr->ra = kScratchRegA;
+              modu_instr->rb = kScratchRegA;
+              modu_instr->rc = kScratchRegB;
+              append_instr(&head, &tail, modu_instr);
               break;
             }
             case ALU_LSL: {

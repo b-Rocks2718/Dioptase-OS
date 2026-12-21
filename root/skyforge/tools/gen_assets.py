@@ -576,11 +576,6 @@ def main():
     out.append("sin_lut:")
     emit_words(out, sines)
 
-    # Quarter-square multiplier table for umul16 in gfx.s
-    q = [(n * n) // 4 for n in range(-510, 511)]
-    emit_halfs(out, "qsq_table", q[:510])
-    emit_halfs(out, "qsq_center", q[510:])
-
     # Page-aligned 64x64 column-major terrain textures
     out.append("  .align 4096")
     out.append("  .global terrain_textures")
