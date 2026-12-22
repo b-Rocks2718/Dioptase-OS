@@ -3,10 +3,11 @@
 #include "physmem.h"
 #include "print.h"
 #include "debug.h"
+#include "string.h"
 
 // initialize the page cache
 void page_cache_init(struct PageCache* cache){
-  static unsigned hash_map_size = 4096; // 16384 bytes
+  static unsigned hash_map_size = 4096; // 16384 bytes; a power of two, see page_cache_bucket()
   cache->hash_map = physmem_leak_order(2); // 4096 entries * 4 bytes each = 16384 bytes = 2^2 pages
   cache->hash_map_size = hash_map_size;
   blocking_lock_init(&cache->lock);
@@ -21,10 +22,15 @@ void page_cache_destroy(struct PageCache* cache){
   blocking_lock_destroy(&cache->lock);
 }
 
+// See page_cache.h.
+unsigned page_cache_bucket(struct PageCache* cache, struct CachedInode* inode, unsigned offset){
+  return ((unsigned)inode ^ (offset / FRAME_SIZE)) % cache->hash_map_size;
+}
+
 // lookup a page in the page cache by inode and page index, incrementing its reference count if found
 // does not lock the cache, 
 static struct PageCacheEntry* page_cache_lookup(struct PageCache* cache, struct Node* node, unsigned offset){
-  unsigned hash = ((unsigned)(node->cached) ^ offset) % cache->hash_map_size;
+  unsigned hash = page_cache_bucket(cache, node->cached, offset);
   struct PageCacheEntry* entry = cache->hash_map[hash];
   // iterate linked list until we find a match
   while (entry){
@@ -41,7 +47,7 @@ static struct PageCacheEntry* page_cache_lookup(struct PageCache* cache, struct 
 // already established that no matching entry exists.
 static struct PageCacheEntry* page_cache_insert(struct PageCache* cache, struct Node* node, 
     unsigned offset, void* page_data){
-  unsigned hash = ((unsigned)(node->cached) ^ offset) % cache->hash_map_size;
+  unsigned hash = page_cache_bucket(cache, node->cached, offset);
   struct PageCacheEntry* new_entry = malloc(sizeof(struct PageCacheEntry));
   new_entry->key.inode = node->cached;
   new_entry->key.offset = offset;
@@ -81,9 +87,7 @@ struct PageCacheEntry* page_cache_acquire(struct PageCache* cache,
   unsigned bytes_read = node_read_all(node, offset, FRAME_SIZE, page_data);
 
   // zero remaining bytes
-  for (int i = bytes_read; i < FRAME_SIZE; i++){
-    ((char*)page_data)[i] = 0;
-  }
+  memset((char*)page_data + bytes_read, 0, FRAME_SIZE - bytes_read);
 
   entry = page_cache_insert(cache, node, offset, page_data);
 
@@ -106,7 +110,7 @@ void page_cache_mark_dirty(struct PageCache* cache, struct Node* node,
     panic("page_cache_mark_dirty: writable mapping exposed an invalid page extent.\n");
   }
 
-  unsigned hash = ((unsigned)(node->cached) ^ offset) % cache->hash_map_size;
+  unsigned hash = page_cache_bucket(cache, node->cached, offset);
 
   blocking_lock_acquire(&cache->lock);
   struct PageCacheEntry* entry = cache->hash_map[hash];
@@ -195,7 +199,7 @@ bool page_cache_shrink_file(struct PageCache* cache, struct Node* node,
 // release a page from the page cache
 // decrementing its reference count and freeing it if the count reaches zero
 void page_cache_release(struct PageCache* cache, struct Node* node, unsigned offset){
-  unsigned hash = ((unsigned)(node->cached) ^ offset) % cache->hash_map_size;
+  unsigned hash = page_cache_bucket(cache, node->cached, offset);
   blocking_lock_acquire(&cache->lock);
   struct PageCacheEntry* entry = cache->hash_map[hash];
   struct PageCacheEntry* prev = NULL;
