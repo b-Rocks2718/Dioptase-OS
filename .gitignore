@@ -54,3 +54,7 @@ root/ironclad/ironclad.dat
 # OVERDRIVE guest binary and runtime save files
 tests/overdrive_guest.dir/sbin/overdrive
 root/overdrive/records.dat
+
+# CLEAVE save file, and what its guest test takes from root/cleave
+root/cleave/save.dat
+tests/cleave_guest.dir/cleave/

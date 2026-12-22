@@ -1,0 +1,418 @@
+# Pronunciations of the words IDLE says, written by tools/lexicon.py, from the
+# CMU Pronouncing Dictionary; its notice follows.
+#   Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+#
+#   Redistribution and use in source and binary forms, with or without
+#   modification, are permitted provided that the following conditions
+#   are met:
+#
+#   1. Redistributions of source code must retain the above copyright
+#      notice, this list of conditions and the following disclaimer.
+#      The contents of this file are deemed to be source code.
+#
+#   2. Redistributions in binary form must reproduce the above copyright
+#      notice, this list of conditions and the following disclaimer in
+#      the documentation and/or other materials provided with the
+#      distribution.
+#
+#   This work was supported in part by funding from the Defense Advanced
+#   Research Projects Agency, the Office of Naval Research and the National
+#   Science Foundation of the United States of America, and by member
+#   companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+#   the contributions of many volunteers to the expansion and improvement of
+#   this dictionary.
+#
+#   THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+#   ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+#   THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+#   PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+#   NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+#   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+#   LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+#   DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+#   THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+#   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+#   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+a AH0
+able EY1 B AH0 L
+about AH0 B AW1 T
+across AH0 K R AO1 S
+address AE1 D R EH2 S
+again AH0 G EH1 N
+all AO1 L
+allowed AH0 L AW1 D
+alone AH0 L OW1 N
+along AH0 L AO1 NG
+also AO1 L S OW0
+always AO1 L W EY2 Z
+am AE1 M
+an AE1 N
+and AH0 N D
+another AH0 N AH1 DH ER0
+answered AE1 N S ER0 D
+anybody EH1 N IY0 B AH0 D IY0
+anything EH1 N IY0 TH IH2 NG
+apart AH0 P AA1 R T
+are AA1 R
+around ER0 AW1 N D
+arrives ER0 AY1 V Z
+as AE1 Z
+ask AE1 S K
+at AE1 T
+awake AH0 W EY1 K
+back B AE1 K
+be B IY1
+been B IH1 N
+behind B IH0 HH AY1 N D
+below B IH0 L OW1
+bends B EH1 N D Z
+between B IH0 T W IY1 N
+beyond B IH0 AA1 N D
+bits B IH1 T S
+both B OW1 TH
+box B AA1 K S
+boxes B AA1 K S AH0 Z
+broke B R OW1 K
+build B IH1 L D
+bus B AH1 S
+but B AH1 T
+button B AH1 T AH0 N
+by B AY1
+called K AO1 L D
+can K AE1 N
+can't K AE1 N T
+carried K AE1 R IY0 D
+carries K AE1 R IY0 Z
+chamber CH EY1 M B ER0
+checked CH EH1 K T
+cleave K L IY1 V
+cleaver K L IY1 V ER0
+comes K AH1 M Z
+company K AH1 M P AH0 N IY2
+complaining K AH0 M P L EY1 N IH0 NG
+conserved K AH0 N S ER1 V D
+core K AO1 R
+cores K AO1 R Z
+corridor K AO1 R AH0 D ER0
+count K AW1 N T
+counting K AW1 N T IH0 NG
+crystals K R IH1 S T AH0 L Z
+curtain K ER1 T AH0 N
+cut K AH1 T
+dark D AA1 R K
+deadlock D EH1 D L AA2 K
+did D IH1 D
+do D UW1
+does D AH1 Z
+doesn't D AH1 Z AH0 N T
+doing D UW1 IH0 NG
+don't D OW1 N T
+done D AH1 N
+door D AO1 R
+down D AW1 N
+each IY1 CH
+else EH1 L S
+end EH1 N D
+ends EH1 N D Z
+enough IH0 N AH1 F
+ever EH1 V ER0
+every EH1 V ER0 IY0
+everybody EH1 V R IY0 B AA2 D IY0
+everyone EH1 V R IY0 W AH2 N
+everything EH1 V R IY0 TH IH2 NG
+everywhere EH1 V R IY0 W EH2 R
+exactly IH0 G Z AE1 K T L IY0
+exit EH1 G Z IH0 T
+fall F AO1 L
+far F AA1 R
+fault F AO1 L T
+feel F IY1 L
+few F Y UW1
+find F AY1 N D
+fine F AY1 N
+finish F IH1 N IH0 SH
+first F ER1 S T
+fit F IH1 T
+fixed F IH1 K S T
+flies F L AY1 Z
+floor F L AO1 R
+flush F L AH1 SH
+for F AO1 R
+forever F ER0 EH1 V ER0
+forget F ER0 G EH1 T
+forgets F ER0 G EH1 T S
+forward F AO1 R W ER0 D
+found F AW1 N D
+four F AO1 R
+from F R AH1 M
+full F UH1 L
+get G EH1 T
+gets G EH1 T S
+given G IH1 V AH0 N
+glass G L AE1 S
+go G OW1
+goes G OW1 Z
+gone G AO1 N
+good G UH1 D
+had HH AE1 D
+half HH AE1 F
+happens HH AE1 P AH0 N Z
+hardly HH AA1 R D L IY0
+has HH AE1 Z
+have HH AE1 V
+haven't HH AE1 V AH0 N T
+hello HH AH0 L OW1
+here HH IY1 R
+hesitates HH EH1 Z AH0 T EY2 T S
+higher HH AY1 ER0
+hold HH OW1 L D
+holds HH OW1 L D Z
+hole HH OW1 L
+holes HH OW1 L Z
+home HH OW1 M
+honest AA1 N AH0 S T
+how HH AW1
+hurry HH ER1 IY0
+hurt HH ER1 T
+i AY1
+i'll AY1 L
+idea AY0 D IY1 AH0
+idle AY1 D AH0 L
+if IH1 F
+impossible IH2 M P AA1 S AH0 B AH0 L
+in IH0 N
+inside IH2 N S AY1 D
+instruction IH2 N S T R AH1 K SH AH0 N
+interrupt IH2 N T ER0 AH1 P T
+interrupts IH2 N T ER0 AH1 P T S
+into IH1 N T UW0
+is IH1 Z
+island AY1 L AH0 N D
+isn't IH1 Z AH0 N T
+it IH1 T
+it's IH1 T S
+its IH1 T S
+jiffy JH IH1 F IY0
+jump JH AH1 M P
+just JH AH1 S T
+keep K IY1 P
+kept K EH1 P T
+key K IY1
+know N OW1
+last L AE1 S T
+learned L ER1 N D
+leave L IY1 V
+ledge L EH1 JH
+left L EH1 F T
+let L EH1 T
+light L AY1 T
+like L AY1 K
+likes L AY1 K S
+line L AY1 N
+listening L IH1 S AH0 N IH0 NG
+listens L IH1 S AH0 N Z
+little L IH1 T AH0 L
+live L AY1 V
+long L AO1 NG
+look L UH1 K
+looked L UH1 K T
+loop L UW1 P
+lost L AO1 S T
+lot L AA1 T
+lovely L AH1 V L IY0
+machine M AH0 SH IY1 N
+made M EY1 D
+make M EY1 K
+mapped M AE1 P T
+may M EY1
+me M IY1
+means M IY1 N Z
+meant M EH1 N T
+meets M IY1 T S
+memory M EH1 M ER0 IY0
+met M EH1 T
+mine M AY1 N
+moment M OW1 M AH0 N T
+momentum M OW0 M EH1 N T AH0 M
+months M AH1 N TH S
+most M OW1 S T
+much M AH1 CH
+my M AY1
+needs N IY1 D Z
+neither N IY1 DH ER0
+never N EH1 V ER0
+next N EH1 K S T
+nice N AY1 S
+night N AY1 T
+no N OW1
+nobody N OW1 B AA2 D IY2
+not N AA1 T
+noted N OW1 T AH0 D
+nothing N AH1 TH IH0 NG
+noticed N OW1 T AH0 S T
+now N AW1
+null N AH1 L
+number N AH1 M B ER0
+numbers N AH1 M B ER0 Z
+of AH1 V
+off AO1 F
+oh OW1
+on AA1 N
+once W AH1 N S
+one W AH1 N
+ones W AH1 N Z
+only OW1 N L IY0
+open OW1 P AH0 N
+opens OW1 P AH0 N Z
+or AO1 R
+other AH1 DH ER0
+others AH1 DH ER0 Z
+out AW1 T
+over OW1 V ER0
+pad P AE1 D
+part P AA1 R T
+pick P IH1 K
+pictures P IH1 K CH ER0 Z
+pit P IH1 T
+place P L EY1 S
+planes P L EY1 N Z
+planned P L AE1 N D
+please P L IY1 Z
+practise P R AE1 K T IH0 S
+press P R EH1 S
+program P R OW1 G R AE2 M
+put P UH1 T
+quarter K W AO1 R T ER0
+quiet K W AY1 AH0 T
+real R IY1 L
+red R EH1 D
+rest R EH1 S T
+ride R AY1 D
+right R AY1 T
+room R UW1 M
+rooms R UW1 M Z
+round R AW1 N D
+run R AH1 N
+running R AH1 N IH0 NG
+runs R AH1 N Z
+sad S AE1 D
+same S EY1 M
+say S EY1
+scheduler S K EH1 JH UH0 L ER0
+schedules S K EH1 JH UH0 L Z
+screen S K R IY1 N
+second S EH1 K AH0 N D
+see S IY1
+seen S IY1 N
+segmentation S EH2 G M AH0 N T EY1 SH AH0 N
+shelf SH EH1 L F
+shoot SH UW1 T
+shorten SH AO1 R T AH0 N
+should SH UH1 D
+shouldn't SH UH1 D AH0 N T
+side S AY1 D
+single S IH1 NG G AH0 L
+sixty S IH1 K S T IY0
+slab S L AE1 B
+slowly S L OW1 L IY0
+so S OW1
+solution S AH0 L UW1 SH AH0 N
+solve S AA1 L V
+somebody S AH1 M B AA2 D IY0
+something S AH1 M TH IH0 NG
+sorry S AA1 R IY0
+sound S AW1 N D
+speed S P IY1 D
+split S P L IH1 T
+splitting S P L IH1 T IH0 NG
+stand S T AE1 N D
+standing S T AE1 N D IH0 NG
+stay S T EY1
+step S T EH1 P
+still S T IH1 L
+stone S T OW1 N
+stop S T AA1 P
+stopped S T AA1 P T
+supposed S AH0 P OW1 Z D
+take T EY1 K
+takes T EY1 K S
+talk T AO1 K
+tell T EH1 L
+than DH AE1 N
+thank TH AE1 NG K
+that DH AE1 T
+that's DH AE1 T S
+the DH AH0
+them DH EH1 M
+then DH EH1 N
+there DH EH1 R
+they DH EY1
+thing TH IH1 NG
+things TH IH1 NG Z
+think TH IH1 NG K
+thinking TH IH1 NG K IH0 NG
+third TH ER1 D
+thirty TH ER1 D IY2
+this DH IH1 S
+through TH R UW1
+throw TH R OW1
+time T AY1 M
+times T AY1 M Z
+to T UW1
+too T UW1
+took T UH1 K
+tool T UW1 L
+touch T AH1 CH
+track T R AE1 K
+try T R AY1
+turn T ER1 N
+turns T ER1 N Z
+two T UW1
+unusual AH0 N Y UW1 ZH UW2 AH0 L
+up AH1 P
+us AH1 S
+use Y UW1 S
+used Y UW1 Z D
+very V EH1 R IY0
+visitors V IH1 Z IH0 T ER0 Z
+wait W EY1 T
+waiting W EY1 T IH0 NG
+waits W EY1 T S
+walk W AO1 K
+walking W AO1 K IH0 NG
+wall W AO1 L
+want W AA1 N T
+wants W AA1 N T S
+warm W AO1 R M
+was W AA1 Z
+watch W AA1 CH
+way W EY1
+ways W EY1 Z
+we W IY1
+weigh W EY1
+well W EH1 L
+went W EH1 N T
+were W ER1
+what W AH1 T
+whatever W AH2 T EH1 V ER0
+wheee W IY1
+when W EH1 N
+whenever W EH0 N EH1 V ER0
+where W EH1 R
+while W AY1 L
+white W AY1 T
+who HH UW1
+whole HH OW1 L
+will W IH1 L
+window W IH1 N D OW0
+with W IH1 DH
+word W ER1 D
+would W UH1 D
+wrong R AO1 NG
+wrote R OW1 T
+you Y UW1
+you're Y UH1 R
+your Y AO1 R
+yours Y UH1 R Z
+zero Z IH1 R OW0
+zeros Z IH1 R OW0 Z
