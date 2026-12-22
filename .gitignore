@@ -59,3 +59,7 @@ root/overdrive/records.dat
 root/redsilk/knots.sav
 tests/redsilk_guest.dir/sbin/redsilk
 tests/redsilk_guest.dir/redsilk/
+
+# CLEAVE save file, and what its guest test takes from root/cleave
+root/cleave/save.dat
+tests/cleave_guest.dir/cleave/

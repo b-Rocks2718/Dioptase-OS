@@ -1,0 +1,132 @@
+/* plat.h on the development machine, and a few helpers for test programs. */
+#include "host.h"
+#include "../../plat.h"
+
+char* host_root = ".";
+
+int main(int argc, char** argv);
+
+/* Program entry, normally supplied by the C library's crt1.o. */
+void host_start(int* sp){
+  exit(main(sp[0], (char**)(sp + 1)));
+}
+__attribute__((naked)) void _start(void){
+  __asm__("xorl %ebp,%ebp; movl %esp,%eax; andl $-16,%esp; subl $8,%esp; pushl %eax; pushl %eax; call host_start");
+}
+
+/* One block for all, as in plat.c. */
+#define SHARED_BYTES 14680064
+static char shared[SHARED_BYTES] __attribute__((aligned(4096)));
+static unsigned shared_used;
+
+void* plat_shared_alloc(unsigned bytes){
+  if (shared_used + bytes > SHARED_BYTES) return 0;
+  void* out = shared + shared_used;
+  shared_used = (shared_used + bytes + 3) & ~3u;
+  return out;
+}
+
+void* plat_shared_pages(unsigned bytes){
+  shared_used = (shared_used + 4095) & ~4095u;
+  return plat_shared_alloc(bytes);
+}
+
+void plat_shared_range(char** lo, char** hi){
+  *lo = shared;
+  *hi = shared + SHARED_BYTES;
+}
+
+void plat_shared_touch(void){
+}
+
+/* /cleave/x on the guest is host_root/x here. */
+static void host_path(char* out, char* name){
+  if (!strncmp(name, "/cleave/", 8)) sprintf(out, "%s/%s", host_root, name + 8);
+  else sprintf(out, "%s", name);
+}
+
+int plat_read_file(char* name, void* dst, int max){
+  char path[512];
+  host_path(path, name);
+  void* f = fopen(path, "rb");
+  if (!f) return -1;
+  int n = fread(dst, 1, max + 1, f);
+  fclose(f);
+  return n > max ? -1 : n;
+}
+
+void* plat_map_file(char* name, int* bytes){
+  char path[512];
+  host_path(path, name);
+  void* f = fopen(path, "rb");
+  if (!f) return 0;
+  fseek(f, 0, 2);
+  *bytes = ftell(f);
+  fseek(f, 0, 0);
+  void* at = malloc(*bytes + 64);
+  if (fread(at, 1, *bytes, f) != (unsigned)*bytes) *bytes = 0;
+  fclose(f);
+  return *bytes ? at : 0;
+}
+
+int plat_write_file(char* name, void* src, int bytes){
+  char path[512];
+  host_path(path, name);
+  void* f = fopen(path, "wb");
+  if (!f) return -1;
+  int n = fwrite(src, 1, bytes, f);
+  fclose(f);
+  return n == bytes ? 0 : -1;
+}
+
+void plat_log(char* fmt, int* args){
+  int none[6] = {0};
+  if (!args) args = none;
+  printf(fmt, args[0], args[1], args[2], args[3], args[4], args[5]);
+}
+
+static unsigned crc_table[256];
+static unsigned crc_run(unsigned c, unsigned char* p, int n){
+  if (!crc_table[1]) for (int i = 0; i < 256; i++){
+    unsigned v = i;
+    for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1;
+    crc_table[i] = v;
+  }
+  while (n-- > 0) c = crc_table[(c ^ *p++) & 255] ^ (c >> 8);
+  return c;
+}
+static void put32(unsigned char* p, unsigned v){ p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
+static void chunk(void* f, const char* type, unsigned char* data, int n){
+  unsigned char h[8], t[4];
+  put32(h, n); memcpy(h + 4, type, 4);
+  fwrite(h, 1, 8, f); fwrite(data, 1, n, f);
+  unsigned c = crc_run(0xFFFFFFFFu, h + 4, 4);
+  put32(t, crc_run(c, data, n) ^ 0xFFFFFFFFu);
+  fwrite(t, 1, 4, f);
+}
+
+void host_png(const char* path, unsigned short* pixels, int w, int h, int zoom){
+  void* f = fopen(path, "wb");
+  if (!f){ printf("cannot write %s\n", path); return; }
+  int W = w*zoom, H = h*zoom, line = W*3 + 1;
+  /* Stored deflate blocks, one per line. */
+  unsigned char* z = malloc(2 + H*(line + 5) + 4); int n = 0;
+  unsigned a = 1, b = 0;
+  z[n++] = 0x78; z[n++] = 1;
+  for (int y = 0; y < H; y++){
+    z[n++] = y == H-1; z[n++] = line; z[n++] = line >> 8; z[n++] = ~line; z[n++] = (~line) >> 8;
+    unsigned char* s = z + n;
+    z[n++] = 0;
+    for (int x = 0; x < W; x++){
+      int c = pixels[(y/zoom)*w + x/zoom];
+      z[n++] = (c & 15)*17; z[n++] = (c >> 4 & 15)*17; z[n++] = (c >> 8 & 15)*17;
+    }
+    for (int i = 0; i < line; i++){ a = (a + s[i]) % 65521; b = (b + a) % 65521; }
+  }
+  put32(z + n, b << 16 | a); n += 4;
+  unsigned char ihdr[13] = {0};
+  put32(ihdr, W); put32(ihdr + 4, H); ihdr[8] = 8; ihdr[9] = 2;
+  fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
+  chunk(f, "IHDR", ihdr, 13); chunk(f, "IDAT", z, n); chunk(f, "IEND", z, 0);
+  fclose(f); free(z);
+}
