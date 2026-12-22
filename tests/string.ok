@@ -6,4 +6,5 @@
 ***memcpy2: ok
 ***memcpy4: ok
 ***memset: ok
+***alignments: ok
 ***string helpers: ok

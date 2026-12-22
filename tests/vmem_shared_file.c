@@ -11,6 +11,7 @@
  * - truncate caps partial-page dirty writeback and discards dirty pages wholly
  *   beyond its new EOF, without preventing a later writable fault from
  *   deliberately extending the file again
+ * - the pages of a large file spread over the page cache's hash buckets
  *
  * How:
  * - initialize one ext2 filesystem fixture whose second page contains the test
@@ -26,9 +27,13 @@
  *   that the round's shared bytes were persisted
  * - after joining the workers, the main thread uses isolated empty files and
  *   deliberate fault order to make each extent/truncate outcome deterministic
+ * - the bucket check asks for the buckets of the first 16 MiB of a file, page by
+ *   page; it needs an open file only for its inode, and no page is read
  */
 
 #include "../kernel/vmem.h"
+#include "../kernel/page_cache.h"
+#include "../kernel/physmem.h"
 #include "../kernel/ext.h"
 #include "../kernel/threads.h"
 #include "../kernel/barrier.h"
@@ -54,6 +59,9 @@
 #define NARROW_EXTENT_BYTES 1
 #define WIDE_EXTENT_BYTES 4
 #define TRUNCATE_INITIAL_BYTES 8
+
+// The kernel's one page cache, defined in kernel/vmem.c.
+extern struct PageCache page_cache;
 
 static struct Barrier phase_barrier;
 static int finished = 0;
@@ -264,6 +272,32 @@ static void check_truncate_cache_serialization(void){
   node_free(file);
 }
 
+// The bucket used to come from the low bits of the page-aligned byte offset,
+// which are zero: all pages of a file were chained in one bucket and each
+// fault searched every page already cached. No two of the first 4096 pages may
+// share a bucket.
+static void check_cache_buckets(void){
+  char* used = malloc(page_cache.hash_map_size);
+  assert(used != NULL,
+    "vmem shared file: failed to allocate the bucket table.\n");
+  memset(used, 0, page_cache.hash_map_size);
+
+  struct Node* file = node_find(&fs.root, TEST_FILE_NAME);
+  assert(file != NULL,
+    "vmem shared file: failed to reopen fixture file for the bucket check.\n");
+  for (unsigned page = 0; page < 4096; ++page) {
+    unsigned bucket = page_cache_bucket(&page_cache, file->cached, page * FRAME_SIZE);
+    assert(bucket < page_cache.hash_map_size,
+      "vmem shared file: page cache bucket lies outside the hash table.\n");
+    assert(!used[bucket],
+      "vmem shared file: two of a file's pages share a page cache bucket.\n");
+    used[bucket] = 1;
+  }
+  node_free(file);
+
+  free(used);
+}
+
 static void shared_file_worker(void* arg) { /* Update one byte through a shared mapping and verify cross-worker visibility each round. */
   struct WorkerArg* worker = (struct WorkerArg*)arg;
   int id = worker->id;
@@ -348,6 +382,10 @@ void kernel_main(void) { /* Verify shared file mappings observe cross-thread wri
   check_truncate_cache_serialization();
 
   say("***vmem shared file cache extent/truncate: ok\n", NULL);
+
+  check_cache_buckets();
+
+  say("***vmem shared file cache buckets: ok\n", NULL);
 
   int args[2] = {WORKER_COUNT, ROUNDS};
   say("***vmem shared file thread ok workers=%d rounds=%d\n", args);

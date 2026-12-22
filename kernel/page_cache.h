@@ -43,6 +43,15 @@ void page_cache_init(struct PageCache* cache);
 void page_cache_destroy(struct PageCache* cache);
 
 /*
+ * Hash bucket of the page at a page-aligned byte offset of a file. It is
+ * derived from the page's number, because the offset itself is a multiple of
+ * the table size and would send every page of the file to one bucket. The
+ * table size is a power of two, so that many consecutive pages of a file have
+ * a bucket each. Reads only that size: no lock is needed.
+ */
+unsigned page_cache_bucket(struct PageCache* cache, struct CachedInode* inode, unsigned offset);
+
+/*
  * Acquire one page-aligned file page, loading and zero-filling it on a miss.
  * This operation may block and must not run in interrupt context. It retains
  * page_cache.lock while entering the inode read path, establishing the global

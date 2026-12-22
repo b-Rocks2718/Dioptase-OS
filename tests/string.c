@@ -8,6 +8,8 @@
  *   trailing NUL handling
  * - memcpy(), memcpy2(), memcpy4(), and memset() operate on raw bytes without
  *   touching bytes outside the requested range
+ * - memcpy() and memset() give the same result at every alignment and length,
+ *   although they switch between a word loop and a byte loop
  *
  * How:
  * - build small fixed byte arrays that cover empty strings, embedded NUL bytes,
@@ -15,6 +17,9 @@
  * - compare whole byte regions after strncpy(), memcpy(), memcpy2(),
  *   memcpy4(), and memset() so the test checks untouched bytes as well as the
  *   written range
+ * - for the two that move words, try each combination of the pointers' low two
+ *   bits with every length up to 40 bytes: more than two rounds of the 16-byte
+ *   loop plus every possible tail
  * - run each helper in a dedicated function so failures identify the exact API
  */
 #include "../kernel/string.h"
@@ -309,6 +314,58 @@ static void check_memset(void) {
   say("***memset: ok\n", NULL);
 }
 
+// Check memcpy() and memset() across the switch between words and bytes.
+static void check_alignments(void) {
+  // Unsigned arrays, so that offset 0 is a word boundary.
+  unsigned source_words[12];
+  unsigned dest_words[12];
+  unsigned char* source = (unsigned char*)source_words;
+  unsigned char* dest = (unsigned char*)dest_words;
+
+  for (int i = 0; i < 48; ++i){
+    source[i] = i + 1;
+  }
+
+  for (int from = 0; from < 4; ++from){
+    for (int to = 0; to < 4; ++to){
+      for (int n = 0; n <= 40; ++n){
+        for (int i = 0; i < 48; ++i){
+          dest[i] = 0xEE;
+        }
+        memcpy(dest + to, source + from, n);
+        for (int i = 0; i < 48; ++i){
+          int inside = i >= to && i < to + n;
+          int args[4] = {to, from, n, i};
+          if (dest[i] != (inside ? source[from + i - to] : 0xEE)){
+            say("***string FAIL memcpy to=%d from=%d n=%d wrong at byte %d\n", args);
+            panic("string: memcpy result depends on alignment or length.\n");
+          }
+        }
+      }
+    }
+  }
+
+  for (int to = 0; to < 4; ++to){
+    for (int n = 0; n <= 40; ++n){
+      for (int i = 0; i < 48; ++i){
+        dest[i] = 0xEE;
+      }
+      // Only the low byte counts, also when it is spread over a word.
+      memset(dest + to, 0x7A5C, n);
+      for (int i = 0; i < 48; ++i){
+        int inside = i >= to && i < to + n;
+        int args[3] = {to, n, i};
+        if (dest[i] != (inside ? 0x5C : 0xEE)){
+          say("***string FAIL memset to=%d n=%d wrong at byte %d\n", args);
+          panic("string: memset result depends on alignment or length.\n");
+        }
+      }
+    }
+  }
+
+  say("***alignments: ok\n", NULL);
+}
+
 // Run the string helper checks one API at a time.
 int kernel_main(void) {
   check_strlen();
@@ -319,6 +376,7 @@ int kernel_main(void) {
   check_memcpy2();
   check_memcpy4();
   check_memset();
+  check_alignments();
 
   say("***string helpers: ok\n", NULL);
   return 0;

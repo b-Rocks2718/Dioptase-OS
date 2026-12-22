@@ -7,17 +7,38 @@ memcpy:
   # Inputs: r1 = dest, r2 = src, r3 = byte count.
   # Outputs: r1 = original dest pointer.
   # Preconditions: `src` and `dest` are valid for `n` bytes and do not overlap.
+  # If both pointers are 4-byte aligned, as they are for page and block copies,
+  # the range is copied four words at a time and only the last 0 to 15 bytes go
+  # one by one. Otherwise every byte does. Nothing outside the two ranges is
+  # read or written either way.
   # ABI notes: uses only caller-saved temporaries (docs/abi.md Registers).
   mov  r4, r1
-memcpy_loop:
+  or   r5, r1, r2
+  and  r5, r5, 3
+  bnz  memcpy_bytes
+  add  r3, r3, -16
+  bs   memcpy_words_done
+memcpy_words:
+  # r3 = bytes left after the 16 this round copies
+  lwa  r5, [r2], 4
+  lwa  r6, [r2], 4
+  lwa  r7, [r2], 4
+  lwa  r8, [r2], 4
+  swa  r5, [r1], 4
+  swa  r6, [r1], 4
+  swa  r7, [r1], 4
+  swa  r8, [r1], 4
+  add  r3, r3, -16
+  bns  memcpy_words
+memcpy_words_done:
+  add  r3, r3, 16
+memcpy_bytes:
   cmp  r3, 0
   bz   memcpy_done
-  lba  r5, [r2]
-  sba  r5, [r1]
-  add  r1, r1, 1
-  add  r2, r2, 1
+  lba  r5, [r2], 1
+  sba  r5, [r1], 1
   add  r3, r3, -1
-  jmp  memcpy_loop
+  jmp  memcpy_bytes
 memcpy_done:
   mov  r1, r4
   ret
@@ -85,15 +106,42 @@ memset:
   # Purpose: fill `n` bytes at `dest` with the low byte of `c`.
   # Inputs: r1 = dest, r2 = fill value, r3 = byte count.
   # Outputs: r1 = original dest pointer.
+  # Bytes are filled one by one up to a word boundary and at the end, four
+  # words at a time in between. Nothing outside the range is written.
   # ABI notes: uses only caller-saved temporaries (docs/abi.md Registers).
   mov  r4, r1
-memset_loop:
+  and  r2, r2, 0xFF
+  lsl  r5, r2, 8
+  or   r2, r2, r5
+  lsl  r5, r2, 16
+  or   r2, r2, r5       # the fill byte in all four bytes of a word
+memset_head:
+  and  r5, r1, 3
+  bz   memset_aligned
   cmp  r3, 0
   bz   memset_done
-  sba  r2, [r1]
-  add  r1, r1, 1
+  sba  r2, [r1], 1
   add  r3, r3, -1
-  jmp  memset_loop
+  jmp  memset_head
+memset_aligned:
+  add  r3, r3, -16
+  bs   memset_words_done
+memset_words:
+  # r3 = bytes left after the 16 this round fills
+  swa  r2, [r1], 4
+  swa  r2, [r1], 4
+  swa  r2, [r1], 4
+  swa  r2, [r1], 4
+  add  r3, r3, -16
+  bns  memset_words
+memset_words_done:
+  add  r3, r3, 16
+memset_bytes:
+  cmp  r3, 0
+  bz   memset_done
+  sba  r2, [r1], 1
+  add  r3, r3, -1
+  jmp  memset_bytes
 memset_done:
   mov  r1, r4
   ret
