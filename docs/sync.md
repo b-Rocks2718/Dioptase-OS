@@ -48,6 +48,24 @@ must never bypass that sequence.
 
 ### Supported Sync Primitives
 
+#### Atomic Word Operations
+`__atomic_exchange_n`, `__atomic_fetch_add`, `__atomic_load_n`, and
+`__atomic_store_n` are builtins of the compiler (README of
+Dioptase-C-Compiler, "Atomic builtins"), not functions. The compiler puts the
+instruction (`swpa`, `fada`, a word load, a word store) where the operation is
+written, so the lock operations built on them contain no call. `atomic.h`
+does not declare them, and must not: a declaration makes the compiler call a
+function of that name, and there is no such function any more.
+
+Each operation acts on one 32-bit object (an `int`, an `unsigned`, an enum, or
+a pointer; integers only for `__atomic_fetch_add`) and is sequentially
+consistent. There is no memory-order argument. To the optimizer an operation
+is a barrier like the call it replaced: nothing known about shared memory is
+carried across it, so the read in `spin_lock_acquire(&lock); x = shared;`
+still happens after the exchange that took the lock.
+
+Exercised by `atomic_test.c`
+
 #### Disable/Restore Interrupts
 Saves the current interrupt-mask register (IMR), clears it to disable interrupt
 delivery, and later restores the exact saved IMR. `interrupts_disable()`

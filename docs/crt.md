@@ -45,6 +45,21 @@ return zero without dereferencing the buffer or performing descriptor I/O when
 CRT's 32-bit `size_t`; a rejected request therefore does not change the stream
 position or underlying file contents.
 
+## Atomics
+
+`atomic.h` declares a spin lock and a spin barrier for programs that share
+memory between processes. They are built on `__atomic_exchange_n`,
+`__atomic_fetch_add`, `__atomic_load_n`, and `__atomic_store_n`, which the
+header does not declare: they are builtins of the host compiler (README of
+Dioptase-C-Compiler, "Atomic builtins"), each one instruction on a 32-bit
+`int`, `unsigned`, enum, or pointer object, sequentially consistent and
+without a memory-order argument.
+
+The on-device compiler (`/sbin/bcc`, built from `root/bcc`) does not have
+these builtins. A program compiled on the device can call the CRT's spin lock
+and barrier, whose code was compiled on the host, but it cannot use the four
+`__atomic_*` operations itself.
+
 ## Mouse input
 
 `getmouse()` (declared in `sys.h`) returns one raw PS/2 mouse event word, or `0`
