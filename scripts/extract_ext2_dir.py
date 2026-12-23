@@ -5,6 +5,10 @@ This recreates the emulator's SD1 image as ordinary files, directories, and
 symlinks so OS tests can inspect filesystem side effects without a loop mount.
 It relies on ``debugfs ls -p``, ``dump``, and ``stat``; paths passed to debugfs
 must not contain whitespace.
+
+`make run` extracts over ``root/``, which holds sources. The tree is therefore
+built beside the output directory and takes its place only when all of it could
+be read; an image the guest left damaged changes nothing.
 """
 
 from __future__ import annotations
@@ -171,16 +175,19 @@ def main() -> int:
                 f"paths with whitespace are not supported by debugfs extraction: {path}"
             )
 
-    if output_dir.exists():
-        shutil.rmtree(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    staging = output_dir.with_name(output_dir.name + ".new")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
 
     try:
-        extract_tree(image, "/", output_dir, output_dir)
+        extract_tree(image, "/", staging, staging)
     except Exception:
-        if output_dir.exists():
-            shutil.rmtree(output_dir)
+        shutil.rmtree(staging)
         raise
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    staging.rename(output_dir)
     return 0
 
 
