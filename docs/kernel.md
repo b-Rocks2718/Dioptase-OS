@@ -8,6 +8,30 @@ loop after the start barrier.
 
 See `kernel_init.md` for more details.
 
+## Machine Access
+
+`kernel/machine.h` and `kernel/interrupts.h` give C code the privileged
+instructions: the control registers (`get_core_id`, `get_cr0`, `get_pid`,
+`set_pid`, `get_isr`, `get_imr`, `get_epc`, `get_efg`, `get_tlb_addr`,
+`interrupts_disable`, `interrupts_restore`), r31 as the interrupted code left
+it (`get_user_sp`, `set_user_sp`), the TLB (`tlb_read`, `tlb_write`,
+`tlb_invalidate`, `tlb_flush`), and `mode_sleep` and `shutdown`. Each is a
+macro over a builtin of the compiler (README of Dioptase-C-Compiler,
+"Privileged builtins"), so the instruction is generated where the operation
+is written and there is no call.
+
+Two more are functions in `kernel/machine.c`. `wakeup_core` is one because
+`ipi n` encodes its core in the instruction and the core is only known at
+run time. `tlb_invalidate_other`, which drops a TLB entry of another address
+space, is one because it changes cr1 for one instruction and its arguments
+have to be evaluated before that (`tests/tlb_invalidate_other.c`).
+
+The compiler treats each of these as a barrier, like the call it replaced.
+Nothing it knows about shared memory is carried across one, none is moved,
+and two reads of a register stay two instructions. The only one it removes
+is a read whose value is not used. Code can therefore be written around
+`interrupts_disable()` the way it is written around a lock.
+
 ## Threading
 
 Structure:

@@ -72,6 +72,11 @@ delivery, and later restores the exact saved IMR. `interrupts_disable()`
 returns that prior register value; it does not inspect or change the TCB's
 separate `can_preempt` state.
 
+Both are macros in `interrupts.h` over the compiler's `__builtin_crmv_write`
+(see "Machine Access" in `kernel.md`): one `crmv` reads the register and the
+next writes it, without a call. An interrupt can arrive between the two, which
+is harmless because the mask is saved and restored with the thread.
+
 Exercised by `atomic_test.c`
 
 #### Disable/Restore Preemption
