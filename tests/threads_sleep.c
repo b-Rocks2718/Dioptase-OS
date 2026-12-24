@@ -9,7 +9,8 @@
  * How:
  * - start one measured sleeper and record the observed jiffy delta
  * - wait for it with a timeout so the test fails cleanly if it never resumes
- * - then launch three fixed-delay sleepers to exercise a few more wakeup times
+ * - then launch three fixed-delay sleepers on core 0, the longest first, to
+ *   exercise a few more wakeup times and their order
  */
 
 #include "../kernel/threads.h"
@@ -55,6 +56,34 @@ static void sleep_3(void* arg) {
   say("*** sleep_3 ok\n", NULL);
 }
 
+// Launch a few more sleepers to exercise staggered wakeup ordering, and outlast
+// them. The .ok file expects the order of their deadlines, which are only 25
+// jiffies apart. When cores run freely, one of them can stand still for longer
+// than that, so the order is certain only if this thread and its sleepers share
+// a core. They run on core 0, because it counts the jiffies.
+static void staggered_sleeps(void* arg) {
+  struct Fun* sleep_1_fun = malloc(sizeof(struct Fun));
+  struct Fun* sleep_2_fun = malloc(sizeof(struct Fun));
+  struct Fun* sleep_3_fun = malloc(sizeof(struct Fun));
+  assert(sleep_1_fun != NULL && sleep_2_fun != NULL && sleep_3_fun != NULL,
+    "sleep test: Fun allocation failed.\n");
+
+  sleep_1_fun->func = sleep_1;
+  sleep_1_fun->arg = NULL;
+  sleep_2_fun->func = sleep_2;
+  sleep_2_fun->arg = NULL;
+  sleep_3_fun->func = sleep_3;
+  sleep_3_fun->arg = NULL;
+
+  thread_(sleep_3_fun, NORMAL_PRIORITY, CORE_0);
+  thread_(sleep_1_fun, NORMAL_PRIORITY, CORE_0);
+  thread_(sleep_2_fun, NORMAL_PRIORITY, CORE_0);
+
+  sleep(100);
+
+  say("***sleep test complete\n", NULL);
+}
+
 // Run the measured sleeper first, then a few fixed-delay follow-up sleeps.
 void kernel_main(void) {
   say("***sleep test start\n", NULL);
@@ -84,23 +113,9 @@ void kernel_main(void) {
     panic("sleep test: resumed too early\n");
   }
 
-  // Launch a few more sleepers to exercise staggered wakeup ordering.
-  struct Fun* sleep_1_fun = malloc(sizeof(struct Fun));
-  struct Fun* sleep_2_fun = malloc(sizeof(struct Fun));
-  struct Fun* sleep_3_fun = malloc(sizeof(struct Fun));
-
-  sleep_1_fun->func = sleep_1;
-  sleep_1_fun->arg = NULL;
-  sleep_2_fun->func = sleep_2;
-  sleep_2_fun->arg = NULL;
-  sleep_3_fun->func = sleep_3;
-  sleep_3_fun->arg = NULL;
-
-  thread(sleep_3_fun);
-  thread(sleep_1_fun);
-  thread(sleep_2_fun);
-
-  sleep(100);
-
-  say("***sleep test complete\n", NULL);
+  struct Fun* staggered_fun = malloc(sizeof(struct Fun));
+  assert(staggered_fun != NULL, "sleep test: Fun allocation failed.\n");
+  staggered_fun->func = staggered_sleeps;
+  staggered_fun->arg = NULL;
+  thread_(staggered_fun, NORMAL_PRIORITY, CORE_0);
 }

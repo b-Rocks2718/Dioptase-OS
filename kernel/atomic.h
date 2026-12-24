@@ -90,16 +90,19 @@ void clh_lock_free(struct CLHLock* lock);
 // threads spin until all threads have reached the barrier
 void spin_barrier_sync(int* barrier);
 
-// Atomically set *ptr to val, and return the old value of *ptr
-extern int __atomic_exchange_n(int *ptr, int val);
-
-// Atomically add val to *ptr, and return the old value of *ptr
-extern int __atomic_fetch_add(int* ptr, int val);
-
-// Atomically load value stored in *ptr
-extern int __atomic_load_n(int* ptr);
-
-// Atomically store val into *ptr
-extern void __atomic_store_n(int* ptr, int val);
+// The atomic operations on one word are builtins of the compiler (README of
+// Dioptase-C-Compiler, "Atomic builtins"), each lowered to its instruction
+// where it is used. They are deliberately not declared here: a declaration
+// would make the compiler call a function of that name instead.
+//
+//   __atomic_exchange_n(ptr, val)  set *ptr to val, return the old value of *ptr
+//   __atomic_fetch_add(ptr, val)   add val to *ptr, return the old value of *ptr
+//   __atomic_load_n(ptr)           load the value stored in *ptr
+//   __atomic_store_n(ptr, val)     store val into *ptr
+//
+// *ptr is a 32-bit object: an int, an unsigned, an enum or a pointer
+// (integers only for __atomic_fetch_add). val is converted to its type, and
+// the result has that type. Every operation is sequentially consistent;
+// unlike GCC's builtins of these names they take no memory-order argument.
 
 #endif // ATOMIC_H

@@ -13,7 +13,7 @@ concurrency:
 
 env:
   # Override this repository variable only with a tested, full root commit SHA.
-  DIOPTASE_STACK_REF: ${{ vars.DIOPTASE_STACK_REF || '76fb8a7d24b42e93f8fc989247496e757b423686' }}
+  DIOPTASE_STACK_REF: ${{ vars.DIOPTASE_STACK_REF || '538e726abc30fd97cf992d2a3b77d3358e6d10fc' }}
 
 jobs:
   tests:
