@@ -49,9 +49,9 @@
 
 #define CELLS(n) ((n) << 8)          /* as places are counted */
 
-/* What a blow costs him: a little more when it fights with all it has (game_bites). When it does not it takes its time,
- * and leaves the water in the cupola alone. */
-#define TEETH_HARD 111               /* percent */
+/* What a blow costs him: nearly a third more when it fights with all it has (game_bites), as the water runs off the ledges and
+ * takes no flame from whoever stands there. When it does not it takes its time, and leaves the water in the cupola alone. */
+#define TEETH_HARD 130               /* percent */
 static int hard(int points){ return game_bites() ? (points * TEETH_HARD + 50) / 100 : points; }
 
 /* ---- The hall ---- */

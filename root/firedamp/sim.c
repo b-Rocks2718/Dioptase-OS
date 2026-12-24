@@ -30,6 +30,7 @@ static unsigned char spends[HUES];
 
 #define FALL_MAX 4                   /* cells a free fall covers in a step */
 #define REACH 8                      /* cells a liquid looks to the side for a way down */
+#define LEVEL_REACH 160              /* cells the edge of its topmost layer looks for a lower place in its surface */
 #define WAY (8 << COL_SHIFT)         /* the bit of whatever flows that says it goes left */
 
 /* Set the wake bits of a place and its neighbours in a map. */
@@ -183,6 +184,47 @@ int sim_fresh(int mat, unsigned random){
 /* Offsets of the eight neighbours, by number. */
 static int side_x[8] = {0, 1, 0, -1, 1, -1, 1, -1};
 static int side_y[8] = {-1, 0, 1, 0, -1, -1, 1, 1};
+
+/* The surface of a liquid is a stair of layers, one cell high each. Only the edge of a layer can move, and if it went no
+ * farther than REACH, a lake would come to rest as a hill. So it goes down the whole stair at once: along the surface
+ * for as long as that does not rise, on a liquid all the way, to the nearest of the lowest places. What falls deeper than
+ * two cells is no stair but a waterfall, and is left to fall. */
+static int level_drop;               /* how much lower the place is that find_level has found, cells */
+static int find_level(unsigned short* p, int s, int weight){
+  int far = 0;
+  int drop = 0;
+  for (int i = 1; i <= LEVEL_REACH; i++){
+    p += s;
+    if (sim_weight[CELL_MAT(*p)] >= weight) break;
+    int below = CELL_MAT(p[WORLD_W]);
+    if (sim_weight[below] < weight){
+      p += WORLD_W;
+      drop++;
+      below = CELL_MAT(p[WORLD_W]);
+      if (sim_weight[below] < weight){
+        p += WORLD_W;
+        drop++;
+        below = CELL_MAT(p[WORLD_W]);
+      }
+      if (below < WATER || below >= LIQUID_END) break;
+      far = i;
+      level_drop = drop;
+    } else if (below >= LIQUID_END) break;
+  }
+  return far;
+}
+
+/* The topmost cell of a liquid has left (x, y) for the other side than s. The layer above it may have its edge farther
+ * off than what WAKE reaches: that is asked again, as there may be a way down for it now. */
+static void wake_edge(unsigned* later, unsigned short* p, int x, int y, int s, int weight){
+  p -= WORLD_W;
+  for (int i = 2; i <= LEVEL_REACH; i++){
+    int mat = CELL_MAT(p[s * i]);
+    if (sim_weight[mat] < weight) continue;
+    if (mat < LIQUID_END) STAY(later, x + s * i, y - 1);
+    return;
+  }
+}
 
 /* Tell the game that something went off; it does the rest. */
 static void report_blast(int x, int y, int force, int hue){
@@ -517,19 +559,25 @@ void sim_step(int x0, int y0, int x1, int y1){
                * pressure from above it goes along even without one. */
               int i;
               int far = 0;
-              for (i = 1; i <= REACH; i++){
-                t = p[s * i];
-                if (t != 0 && sim_weight[CELL_MAT(t)] >= weight) break;
-                far = i;
-                if (sim_weight[CELL_MAT(p[WORLD_W + s * i])] < weight) break;
-              }
-              if (far && ((i <= REACH && far == i) || CELL_MAT(p[-WORLD_W]) == mat)){
+              int pressed = CELL_MAT(p[-WORLD_W]) == mat;
+              int levels = !pressed && mat >= WATER && does != DOES_LAVA && CELL_MAT(t) < LIQUID_END;
+              if (levels) far = find_level(p, s, weight);
+              if (far){
                 dx = s * far;
+                dy = level_drop;
               } else {
+                for (i = 1; i <= REACH; i++){
+                  t = p[s * i];
+                  if (t != 0 && sim_weight[CELL_MAT(t)] >= weight) break;
+                  far = i;
+                  if (sim_weight[CELL_MAT(p[WORLD_W + s * i])] < weight) break;
+                }
+                if (far && ((i <= REACH && far == i) || pressed)) dx = s * far;
+              }
+              if (!dx){
                 /* Try the other way once more before coming to rest. */
                 t = p[-s];
-                if ((t == 0 || sim_weight[CELL_MAT(t)] < weight)
-                    && (CELL_MAT(p[-WORLD_W]) == mat || (random & 0x70000) == 0)){
+                if ((t == 0 || sim_weight[CELL_MAT(t)] < weight) && (pressed || (levels && !far) || (random & 0x70000) == 0)){
                   *p = c ^ WAY;
                   STAY(later, x, y);
                 }
@@ -549,6 +597,7 @@ void sim_step(int x0, int y0, int x1, int y1){
               *p = c;
             }
             if (dx | dy) tally[TALLY_WATER]++;
+            if (dx && does != DOES_LAVA && CELL_MAT(p[-WORLD_W]) < GAS_END) wake_edge(later, p, x, y, dx < 0 ? 1 : -1, weight);
           }
         } else if (does == DOES_RISE){
           t = CELL_MAT(p[-WORLD_W]);
