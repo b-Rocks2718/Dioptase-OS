@@ -1,0 +1,42 @@
+# Things that are in every stratum. Each line: name, width, height, joint x, joint y (the pixel that
+# is put at the place asked for, and that the part turns around), and what it is. Everything looks to
+# the right. "pointing right" means: drawn along the x axis with the joint at its left end.
+lantern      17 24   8  1  a miner's brass lantern from the front, hanging by the ring at its top (joint); the flame behind its glass glows
+link          5  9   2  1  one link of an iron chain, seen half from the side
+keg          22 24  11 24  a keg of black powder: dark staves, iron hoops, a red mark, a stub of fuse on top; joint: middle of its foot
+barrel       22 24  11 24  a barrel of lamp oil: honey-coloured staves, black drips from the bung
+lever-base   22 12  11 12  the iron box of a lever, bolted to the floor
+lever-arm     8 20   4 18  its arm with a red knob at the upper end; joint at the lower end
+bowl         32 20  16 20  an iron fire bowl on a short foot, empty, soot inside
+coil         24 32  12 32  a copper winding on a white ceramic core, two terminals on top; dead
+coil-on      24 32  12 32  the same with every winding glowing green
+eye-shut     24 24  12 12  a glass lens in a brass ring, behind iron lids that are shut
+eye-open     24 24  12 12  the same with the lids open: a milky lens that glows (neutral white; the game tints it)
+tally        13 17   6  1  a Stoker's brass tag on a wire ring: worn, stamped with a small flame; joint at the ring
+heart        18 17   9  8  a warm stone: a round pebble with glowing red cracks
+salt         21 27  10 14  a cluster of crystals, neutral white, glowing from inside (the game tints it for each of eight salts)
+gift         23 23  11 11  a seed of fire in two crossed rings of brass
+bell         30 32  15  2  a bronze bell; joint at its hook
+clapper       7 15   3  1  its clapper
+cage         36 44  18 44  lift behind Wick, with the chain meeting the crown at (0,-44)
+cage-front   36 44  18 44  folded gates in front of Wick, at the same foot as the lift
+rack         34 32  17 32  hooks relative to the foot at (-10,-27), (0,-30), (10,-27)
+brass         7  9   3  1  blank tag, hung by the pin through its eye
+spring       40 14  20 14  fire stones about a bed of coals, hot centre (0,-8)
+mark-1        9  9   4  4  tough, a shield
+mark-2        9  9   4  4  fast, two chevrons
+mark-3        9  9   4  4  explosive, a burst
+mark-4        9  9   4  4  rich, a coin
+# Enamel switch badges share their number with the door at the other end.
+sign-1       15 15   7  7  key
+sign-2       15 15   7  7  fish
+sign-3       15 15   7  7  bell
+sign-4       15 15   7  7  moon
+sign-5       15 15   7  7  star
+sign-6       15 15   7  7  anchor
+sign-7       15 15   7  7  cup
+sign-8       15 15   7  7  leaf
+sign-9       15 15   7  7  bird
+sign-10      15 15   7  7  hand
+sign-11      15 15   7  7  wheel
+sign-12      15 15   7  7  spoon

@@ -1,0 +1,80 @@
+# The Slag Foundry from the bath in which Wick falls to the hearth, on foot, for
+#   tools/play.py 5 "$(cat tools/walk5.txt)"
+# The autopilot finds the ways and fights by itself, so this keeps working when
+# the map or the movement changes, as long as everything can still be done in this
+# order. A fresh game that begins here has what the four strata above it give.
+
+# The gallery: a kettle that boils, runs into the boards and bursts. What is left of
+# them burns. Green fire along the floor to the coil.
+wait 65 walkto 29.5 18 wait 20 tap 1 hunt kettle 400 wait 60
+try 4 signal2 1 ( walkto 40.8 18.5 wait 10 tap 2 down+brace+fire 85 wait 40 )
+walk tally 14 wait 30 tap use wait 60 tap back wait 20 expect tallies 20479
+
+# The sorting line. White fire, and the eye behind the iron over the door.
+walk altar 5 wait 30 tap use wait 30 expect salts 127 tap back wait 10
+try 4 signal1 1 ( walkto 79 18.5 wait 10 tap 6 shootat 83 12 40 wait 60 )
+walkto 91 26.5 hunt warden 1500
+walkto 103 26.4 wait 20 waves 6000 150 wait 60
+walk lamp 0 wait 20 tap use wait 60 expect lamps 33 tap back wait 200 signal 41 1
+walk heart 0 wait 30 expect most 150 wait 60 tap back
+walkto 117 35 hunt any 1500 try 4 signal3 1 ( walkto 72.5 35.5 wait 10 tap use wait 60 )
+
+# The press line: the coil, a fire that stays, and what wants one.
+try 4 signal4 1 ( walkto 57 35.5 wait 10 tap 2 down+brace+fire 85 wait 60 )
+walk shrine 4 wait 60 expect forms 31 expect form 4 tap back wait 10
+try 4 signal5 1 ( walkto 40 35.5 stand 38.5 wait 10 tap special wait 40 )
+walkto 26 43 wait 30 tap 6 waves 8000 150 wait 60
+walk tally 16 wait 40 tap use wait 40 expect tallies 86015 tap back wait 10
+walk lamp 1 wait 20 tap use wait 60 expect lamps 35 tap back wait 200 signal 42 1
+
+# The spare bench, and the shelter under the pane in its floor.
+walkto 9 52.5 hunt warden 2000 walkto 30 52.5 hunt any 1500
+try 4 tallies 118783 (
+walkto 32 52.5 stand 34.5 wait 10 tap 1 down+brace+fire 60 wait 30
+walk tally 15 wait 40 tap use wait 40 tap back wait 10
+)
+try 4 signal8 1 ( walkto 44.7 52.5 wait 10 tap use wait 60 )
+
+# The quench walk: a fire on the stand and he on the tread, and the coil behind the
+# door. The mould fills; then the water, not before.
+try 4 signal18 1 ( walkto 72 59.5 stand 73.5 wait 10 tap special wait 10 stand 76 wait 90 )
+try 4 signal11 1 ( walkto 81 59.5 wait 10 tap 2 down+brace+fire 80 wait 30 )
+try 4 signal12 1 ( walkto 88.5 56.5 wait 250 tap use wait 160 )
+walk gift 3 wait 60 expect gifts 15 tap back wait 20
+try 4 most 160 (
+walkto 103.6 56.5 stand 104.9 wait 10 tap 1 down+brace+fire 60 wait 200
+nthwalk heart 1 wait 60 tap back wait 20
+)
+walk tally 17 wait 60 tap back wait 20 expect tallies 249855
+
+# Two flues: one over a bath, one with nothing under it until something burns there.
+try 5 col 117 (
+walkto 106.5 56.5 wait 20
+press right+jump until x > 111 60 release right wait 170
+press right until x > 116.5 100 release right release jump wait 60 stand 117.5
+)
+try 5 row 37 (
+walkto 122 53.5 wait 10 stand 122.5 wait 10 tap special wait 10
+press jump wait 130 press left until x < 118 100 release left release jump wait 20
+)
+walk lamp 2 wait 20 tap use wait 60 expect lamps 39 tap back wait 300 signal 43 1
+
+# Back along the pipe, through the mould's room, and down to the freight gate.
+try 4 signal16 1 ( walkto 102.6 42.5 wait 10 tap use wait 60 )
+walkto 88.5 56.5 walkto 75 59.5 walkto 67 66.5 wait 60 walk gate 0 wait 100
+state
+
+# The Foreman, by somebody who has understood his two levers and his door.
+walkto 78 89.7 wait 20 foreman 0 9000 wait 30
+expect lamps 47
+expect deaths 0
+
+# Past where he stopped, to the little hearth at the end of the shift, and as far
+# as the lip of the way down: the replay ends before the next stratum begins. The
+# rails may still be full of molten metal, through which walkto looks for no way.
+try 8 col 41 ( left+jump 20 left 40 walkto 41 89.7 stand 41.5 )
+wait 30 left 92 wait 200 expect lamps 63
+state
+left+jump+dash 25 left 95
+expect lamps 63
+state

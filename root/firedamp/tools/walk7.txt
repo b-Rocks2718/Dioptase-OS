@@ -1,0 +1,100 @@
+# The Damp from the shaft to the hearth, on foot and with nothing given, for
+#   tools/play.py 7 "$(cat tools/walk7.txt)"
+# Nothing in it counts on exact ticks: where something has to be done until it works,
+# it is tried again (try), as a player would.
+
+# The watch room. Three lights, and what comes for them, until the clock has gone round.
+wait 200 walk tube 0
+walk watch 0 shoot watch 0 30 walk tablet 0
+try 12 signal-1 1 ( walk watch 21 walk watch 20 walk watch 22 fight 240 )
+wait 300
+
+# The railway. The train waits at each of its signals for a while, and has to be followed. While it is there its rails
+# keep off what is spat from below them, so the second signal is aimed at from there and from the end of the line.
+walkto 50 14.2 walkto 55.5 15 wait 60 walkto 54.2 30.5 wait 60 walkto 48 30.5
+tap 2 wait 60
+try 9 signal-2 1 ( walkto 28.5 33.6 shootat 26 31.6 40 walkto 17 36 shootat 16 31.6 40 walk tear 1 shootat 16 31.6 40 wait 60 jump 14 wait 60 )
+wait 300
+
+# The garden. Three flowers want light at the same time: the watch light keeps the first one open, and a brazier is left
+# behind for each of the others. If something has drunk one of them meanwhile, he warms himself and sets them up again.
+walkto 5.4 33.6 wait 30 walkto 3 34.4 walkto 6 47
+tap 1 try 6 form 4 ( tap o )
+try 3 signal-3 1 (
+  walkto 8 48.6 wait 60
+  walkto 19 45.6 wait 10 tap special wait 30
+  walkto 35 50.5 tap special wait 100
+  walk tear 2 wait 20 jump 16 wait 2 jump 16 wait 340
+)
+
+# Red fire opens a heart below it, and the first lamp.
+tap 3 walkto 8 55.4 shootat 5 54.6 60 fight 200 walkto 8 55.4
+shootat 5.4 54.6 40 shootat 5.4 55.6 40 shootat 5.4 56.5 60 wait 100 walk heart 0 wait 90 expect most 170
+walkto 18 55 walkto 30 55 walkto 41.5 45.5 wait 60 walkto 43 43.4 walkto 45.8 41.6
+walk lamp 0 wait 200 expect lamps 33
+walkto 51 41.5 wait 60 walkto 54 41.5 walkto 53 14.2 walk tally 21 wait 100 atleast tallies 2097152
+
+# The burning shaft: light the oil from its edge, jump in, and ride on what rises.
+walkto 74.5 21.5 wait 60 walkto 76.6 22 wait 60 tap 4 try 6 form 0 ( tap o )
+stand 79.4 wait 10 shootat 87 26.3 30 right+jump 16
+try 4 row 4 ( down+fire 40 steer 86.6 13 500 steer 84.5 6.8 400 steer 90.5 4.4 400 wait 340 )
+signal 4 1
+
+# Ice that fire makes, against the wind.
+tap 1 walkto 95 9.5 walkto 98.4 11.4 shootat 104 12.2 60 walkto 103 12.4 shootat 109 12.2 60
+walkto 108 12.4 shootat 114 12.2 60 walkto 113 12.4 shootat 119 12.2 60 walkto 118 12
+try 5 signal-7 1 ( walk tear 6 stand 121.4 wait 20 jump 14 wait 340 )
+nthwalk heart 1 wait 90 expect most 180
+
+# The hall of the masks, and the second lamp.
+walkto 122.2 11.5 wait 60 walkto 124.8 14 walkto 124.8 33.6 tap 1 walkto 118 34.5 fight 4000
+walk lamp 1 wait 200 expect lamps 35 wait 100
+walkto 79 35 wait 60 walkto 74 35 walkto 75 45.5 wait 60 signal 10 1
+
+# The foundry: white fire holds the presses.
+walkto 81 46.4 tap 6 shootat 95 45 30 walkto 88 46.4 shootat 100 45 30 walkto 95 46.4 shootat 108 45 30
+walkto 104.6 46.4 fight 300 shootat 116 45 30 walkto 110.6 46.4 shootat 118 45 30
+try 3 signal-6 1 ( walk tear 5 walkto 118.6 46.4 stand 120 wait 10 jump 16 wait 2 jump 16 wait 340 )
+
+# The three watchers. The look of the last one reaches him while he is busy with the second: he stays there no longer
+# than he has to, and then waits between the posts, where nobody sees him. If one of them is left he goes back to the
+# light at the foot of the shaft, warms himself, and begins again.
+walkto 121.4 46 wait 60 walkto 124 47
+try 4 signal-8 1 (
+  walkto 124 57.4 tap 6 wait 90
+  walkto 117.4 58 stand 117.6 wait 10 shootat 116.9 52.6 270
+  walkto 111 54.4 shootat 108.5 51.3 270
+  walkto 107.4 58 wait 40 walkto 104 55.4 shootat 99 54.6 300
+  walk tear 7 stand 108.6 wait 10 jump 16 wait 2 jump 16 wait 340
+)
+
+# The mouth in the pool, and the third lamp.
+tap 1 walkto 95.4 58.5 think 3000 walk lamp 2 wait 200 expect lamps 39
+
+# Whoever has Wick's shape has the last colour, and wants to be caught.
+walkto 78 56.5 wait 60 walkto 73 56.5 wait 60 chase twin 4000
+wait 60 walkto 72 5.6 wait 60 walkto 57 5.6 wait 400 signal 5 1
+
+# Marl's round, behind the gate: seven lights, and an arm for each.
+wait 60 walkto 55 56 wait 40 walkto 52.9 56 wait 200 walkto 45 62
+walkto 41 63 wait 50 shootat 45.6 61.7 90 walkto 34 63 wait 50 shootat 38.5 61.7 90
+walkto 28 63 wait 50 shootat 32.5 61.7 90 walkto 22 63 wait 50 shootat 26.5 61.7 90
+walkto 16 63 wait 50 shootat 20.5 61.7 90 walkto 11 63 wait 50 shootat 14.5 61.7 90
+shootat 8.5 61.7 90 wait 60 signal 40 1
+
+# The table, and what lies in the cellar below the keg.
+walkto 5 69 wait 60 walkto 24 69 wait 60 walkto 5 69 walkto 4 67.4 shootat 4.2 76 60 wait 100
+walk tally 22 wait 100 atleast tallies 4194304
+
+# Fire in the bowl for the little ones, and patience with the last of them. The boards below the tablet may have burned
+# by now, but not the wall beside it.
+walkto 7.6 76.2 wait 60 walkto 18.4 75 shootat 20.5 75 30 wait 400
+try 4 signal-43 1 ( walkto 33.6 76 stand 33.9 wait 90 walkto 22.6 75 wait 420 )
+
+# Down to the last hall. When nothing is left to fight it only has to be warmed.
+walkto 34.4 75 wait 60 walkto 37.5 80 walkto 36 88 wait 100 walkto 39 90 wait 60 walkto 42.2 90
+wait 40 right 60 wait 150 think 9000 walkto 62.5 90 stand 62.8 wait 420
+
+# Day, a chair, and the hearth.
+wait 1500 walk tally 23 wait 100 atleast tallies 8388608
+wait 200 walk hearth 0 wait 300 expect lamps 63 state

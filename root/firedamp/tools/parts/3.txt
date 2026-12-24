@@ -1,0 +1,23 @@
+# The Drowned Cistern: wet stone, verdigris, carved faces, glowing green water.
+leaper-body  34 16  16  8  a needle-toothed fish from the side, facing right: silver belly, dark back, one white eye
+leaper-tail  16 17   2  8  its tail, pointing left when it swims right: drawn pointing right, joint at its root
+leaper-jaw   16  8   2  2  its underjaw, pointing right
+jelly-bell   38 26  19 22  a jelly of the Damp from the side: a clear bell with a cold light in it; joint below its middle
+jelly-frill  28 18  14  2  the frilled arms below it, hanging
+crab-pot     38 32  19 26  a hermit crab's house: a cracked clay pot with a painted face; joint: the middle of its rim
+crab-eyes    14 14   7 13  two eyes on stalks that look out from under it
+crab-claw    24 17   3 10  its great claw, pointing right, half open
+crab-leg     18  9   2  3  a leg, pointing right, bent
+pump-body    28 36  14 34  a drowned pump man: an oilskin coat full of holes, weed and barnacles, nobody in it; joint at the hip
+pump-head    26 26  12 24  his diving helmet of green copper, a dim light behind the glass
+pump-arm     22 10   2  5  an arm in oilskin, pointing right
+pump-leg     10 22   5  2  a leg in a rubber boot, hanging down
+pump-bucket  22 22  11  3  his bucket, hanging from its handle (joint)
+face-stone   56 64  28 32  a face carved into the wall, too large ears, worn nose, blind eyes; its mouth is a dark hole
+face-jaw     32 18  16  2  its lower jaw, which drops when it spouts
+weir-head    92 60  16 36  the Weir, an eel older than the cistern: its head facing right, scarred, a small cold eye that glows, gill slits; joint at the neck
+weir-jaw     72 28  10  7  its underjaw, pointing right, teeth like nails
+weir-link    48 50  24 25  a piece of its body, pointing right: dark slimy back, pale ribbed belly, a red glow between the ribs; pieces overlap by half
+weir-thin    40 34  20 17  the same towards the tail
+weir-fin     36 30   5 26  a torn fin, pointing right and up
+weir-tail    76 40   6 20  the end of its tail, pointing right

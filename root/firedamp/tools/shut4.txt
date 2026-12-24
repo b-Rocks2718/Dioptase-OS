@@ -1,0 +1,34 @@
+# What has to stay shut in the Rime Vaults, and what has to open. Every line
+# below is a script of its own for
+#   tools/play.py 4 "LINE"
+# which fails if the autopilot finds a way where none should be (noway), or none
+# where there should be one (walkto). All at once:
+#   grep -v '^#' tools/shut4.txt | while read -r s; do python3 tools/play.py 4 "$s" -o build/play/shut || echo "FAILED: $s"; done
+# These walls of ice are measured against what Wick can do (tools/map4.py says
+# how for each). When a leap, a dash or a hold changes, this says whether they
+# still mean what they meant.
+# The autopilot throws dice where it tries a wall again and again, and the ice
+# melts under it as it does: a wall that holds against one set of dice may give
+# way to the next. So what has to stay shut is tried with three sets.
+
+# The ice lift: not without the second leap, and with it.
+expect gifts 5 goto 47 39.5 wait 40 noway 36 29.5
+seed 1 expect gifts 5 goto 47 39.5 wait 40 noway 36 29.5
+seed 2 expect gifts 5 goto 47 39.5 wait 40 noway 36 29.5
+set gifts 7 goto 47 39.5 wait 40 walkto 36 29.5
+
+# The shaft from the meltwater up to the glacier's foot: only with pale fire.
+# Wick stands on its thin ice first, as whoever is down there has done, so that
+# the shaft is as open as it will be. (With the Sail, which lies one stratum
+# further down, the updraught of the brazier beside the shaft is a way up it.)
+set gifts 7 goto 46 58.3 wait 200 goto 49 72.4 wait 40 noway 48.5 58.4
+seed 1 set gifts 7 goto 46 58.3 wait 200 goto 49 72.4 wait 40 noway 48.5 58.4
+seed 2 set gifts 7 goto 46 58.3 wait 200 goto 49 72.4 wait 40 noway 48.5 58.4
+set gifts 7 set salts 255 goto 46 58.3 wait 200 goto 49 72.4 wait 20 set hue 6 wait 20 walkto 48.5 58.4
+
+# The chimney at the lake's east end, up to the lamp: the same, and not with
+# the Sail either.
+set gifts 15 goto 57 89.4 wait 40 noway 57.5 72.4
+seed 1 set gifts 15 goto 57 89.4 wait 40 noway 57.5 72.4
+seed 2 set gifts 15 goto 57 89.4 wait 40 noway 57.5 72.4
+set gifts 7 set salts 255 set hue 6 goto 57 89.4 wait 40 walkto 57.5 72.4

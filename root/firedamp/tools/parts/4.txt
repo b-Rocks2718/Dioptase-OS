@@ -1,0 +1,30 @@
+# The Rime Vaults: blue ice, snow, frozen bells, furs; the only warm colours are fire and copper.
+owl-body     28 36  14 14  a rime owl from the front: white and slate feathers with ice in them; joint at the shoulders
+owl-head     30 25  15 21  its head: two round pale eyes that glow, frost for eyebrows
+owl-shut     30 25  15 21  the same asleep
+owl-wing     46 28   4  8  its right wing, spread, pointing right
+owl-claw     14 14   7  2  a claw, hanging down
+drift-body   50 38  25 36  something that lives in a snow drift: a heap of snow with a scarf and a dark mouth
+drift-head   30 26  15 24  its head: coal eyes that glow blue, a dented pan for a hat
+drift-arm    32 15   3  8  its arm, a frosted branch with a fist of snow, pointing right
+ram-body     50 26  24 23  a creature like a seal grown into a sledge of ice, from the side, facing right; joint: the middle of its foot
+ram-horn     24 18   3 12  its horned brow, pointing right
+hound-body   46 24  20 10  a frost hound: ribs, blue-black fur, icicles along the back; facing right, joint in the middle of its back
+hound-head   30 21   4 12  its head, facing right, breath that glows cold between the teeth
+hound-jaw    19  9   3  2  its underjaw
+hound-leg    10 24   5  3  a leg, hanging down
+hound-tail   24 11   2  5  its tail, pointing right
+icicle       12 38   6  1  an icicle; joint at its root, on top
+tam-body    118 108 59 104 Tam, who sat down: the trunk of a giant carter from the front, half to the right: heavy coat, scarf, belts, all of it frozen; joint at the hip
+tam-head     56 60  26 52  his head: a kind, broad face, blue with cold, frozen beard, eyes that glow pale; joint at the neck
+tam-sleeps   56 60  26 52  the same thawed, eyes shut, almost smiling
+tam-upper    76 36  12 18  his upper arm in a coat sleeve, pointing right
+tam-fore     78 36  10 18  his fore arm, pointing right
+tam-hand     46 42   6 21  his open hand in a mitten, pointing right
+tam-fist     42 40   6 20  his fist
+tam-leg      46 86  20 10  his leg, hanging down, boot at its end
+tam-ice-a    70 52  35 40  a slab of ice that grows on a shoulder
+tam-ice-b   104 70  52 36  a slab of ice over the chest
+tam-ice-c    62 44  31 36  a crown of icicles over the head
+drift-heap   50 38  25 36  an undisturbed snowbank to exchange for the body until it wakes
+tam-blink    56 60  26 52  a blink in the otherwise motionless frozen face

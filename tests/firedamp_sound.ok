@@ -1,0 +1,10 @@
+*** firedamp sound: assembly loops agree with the C ones
+*** firedamp sound: the process of the sound owns the device while it plays
+*** firedamp sound: the ring of the device never ran dry, also when a picture took 40 ms
+*** firedamp sound: Marl was heard, and silent after sound_hush
+*** firedamp sound: advice asked for by its text is said, and is not a line of a tube
+*** firedamp sound: a text without a recording is not said, and ends the advice
+*** firedamp sound: a line of a tube ends the advice and is heard
+*** firedamp sound: sound_stop gives the device back
+*** firedamp sound: when the game is gone, its process of the sound gives the device back by itself
+***PASS firedamp sound

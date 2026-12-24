@@ -1,0 +1,670 @@
+name The Salt Cathedral
+size 128 96
+grid
+########################################################....####################################################################
+########################################################....####################################################################
+########################################################....########.....#######################################################
+########################################################....######........###########################HHHHH######################
+###################HHH#########################.....####...======.........################HHHHHHHHHHHHHHHHHHHHHH################
+#########HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH##.....zz##.....................####HHHHzzzzzHHHHHHHHHHHHHHHHHHHHHzHHHHH###########
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#.....zzzz.....................###HHHHHzzzzzzzzzzzzzzHHzzzzzzzzzzzzHHHHHHHHHH#####
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#######zzzz.................######HHHHHHHHHHzzzzzzzzzzzzzzzzzzzzzHHHHHHHHHHHHHHHHH
+HHHHHHHHHHH###############################HHH###########zz############    #######HHHH##############zz#############HHHHHHHHHHHHHH
+H#####################################################################    #############################################HHHHHHHHH
+######################################################################    ###################################################HHH
+####.....#......##.......#.......#.......##......#############     ###    ############X###....######....#######..........#######
+####..............................................########                ############X##......####......####..............#####
+####..............................................#####                   #######,X.##X#........##........###..............#####
+####.............................................,  ##                     #####,,X..#X....................##..............#####
+####.............................................,  #                       ###,,,X...X....................................#####
+####.............................................,                           ##,,,X...X....................................#####
+####.............................................,                           ##,,,X...X........................................#
+####.....X##########################################                         ##,,,X...X........................................#
+####.....X.......................................###                         ##,,,X...X........................................#
+#..8.....,.......................................###                           ,,,,...,....................##XXXXXX............#
+#..8.....,........................................##                           ,,,,...,....................##..........XXXX#####
+#..8.....,........................................##                           ,,,,...,....................##..............#####
+#####....,......##.......#.......#.......##......###                           ,,,,...,....................##..............#####
+####....XX##########################################                         ##BBBBBBBBBBBBBBBBBBBBBBBBBBBB##XXXX..........#####
+####.....X##########################################                         ################################..............#####
+####.....###########################################                         ####,,,#########################..............#####
+####.....###############################....######XX                         ##.......########zzzzzzzzzzzzz##.........XXXXX#####
+####...........###X###........###X###..........###XX                         ..........#zzzzzzzzzzzzzzzzzzz##..............#####
+####..............X..............X#..............#XX                         ..........zzzzzz################..............#####
+####..............X..............X...............,XX                         ..........######################..............#####
+####..............X..............X...............,XX                         ..........##########################......#########
+####..............,..............,...............,XX                         #####################################...###########
+####..............,..............,...............,XX                         #####...#####...###X#############X###...###########
+####..............,..............,...............,XX                         ###.......#.......#X,,,,,,,,,,,,,X.............####
+####..............,..............,...............,XX                         ##........#........X,,,,,,,,,,,,,X.............####
+####BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXXX............,XX                         ##.................X,,,,,,,,,,,,,X.............####
+##################################...........XXXXXXX                         ##.................X,,,,,,,,,,,,,X.............####
+##################################...........X,,,,XX                         ##.................X,,,,,,,,,,,,,X.............####
+##################################...........X,,,,XX                         ##.................X,,,,,,,,,,,,,X.............####
+#####........................................X,,,,XX                           ,................X,,,,,,,,,,,,,X.............####
+#####.........................................,,,,,,                           ,................,,,,,,,,,,,,,,,.............####
+#####.........................................,,,,,,                           ,................,,,,,,,,,,,,,,,.............####
+#####.........................................,,,,,,                           ,................,,,,,,,,,,,,,,,.............####
+#####.........................................,,,,,,                           ,................,,,,,,,,,,,,,,,..........XXX####
+####BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBH#X,,,XXXXXXXXXXXXXXXXX,,,X##BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBHHHH
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#X...XXXXXXXXXXXXXXXXX...XHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH##...#################...#HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHz######
+###############HHHHHHHHHHHHHH########################...#####.......#####...################HHHHHHHHHHHH################zzzzzz##
+#########.....#######################################.......................################################....########zzzzzzzz
+######...........##X#####.....#####X#################.......................######...######...##########............########zzzz
+#####.............#X##...........##X#####....#######.........................###.......##.......######................##########
+####...............X#.............#X##..........####.........................##..................###....................########
+####...............X...............X#............###.........................##..................##......................#######
+####...............X...............X..............##.........................##..................##......................#######
+####...............X...............X..............##.........................##...........................................######
+####...............X...............X..............##.........................##...........................................######
+####...............X...............X..............##.......XXXXXXXXXXXX......##...........................................######
+####...............X...............X..............##.......XXXX,,,,XXXX......##...........................................######
+####...............X...............X........................,,,,,,,,,,...........................BBBBB....................######
+####...............,...............,........................,,,,,,,,,,...........................#........................######
+####...............,...............,........................,,,,,,,,,,...........................##......................#######
+####...............,...............,........................,,,,,,,,,,...........................##....................#########
+####...............,...............,........................,,,,,,,,,,..............................,..................#########
+####BBBBBB...BB...BBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,B##XXXXX..XXXX,,,,XXXXXXXXXX#..BBBBBBBBBBBBBBBBB...,..................#########
+z#########...##...#############################,,###XXXXX..XXXX,,,,XXXXXXXXXX#..#################...,......................#####
+zz########...##...#############################,,###.......####,,,,###########..#################...,......................#####
+zz########...##...#############################,,###.......####,,,,###########..#################..BBBBBBBBBBBBBBBBBBBB##..#####
+zzz#######...##################################,,###.......####,,,,###########..#################..######################..#####
+zzz####....#####....###########################,,##############,,,,###########..X##.....####.......##.....####.....######..#####
+#zzz#........#........###########....##########,,############        #########..X....................................####..#####
+#zzz.........#.........#######..........#######,,########                #####..X....................................####..#####
+##zz...................#####..............#####,,#####                      ##,,,....................................###BBBB####
+##zz...................###..................###,,#####                      ##,,,....................................###########
+##zz...................##....................##,,#####                      ##,,,....................................###########
+##zz...................##....................##,,#####                      ##,,,....................................###########
+#zzz...................##....................##,,#####                      ###BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB###########
+#zzz...................,,....................##,,##                            ##BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB###########
+#zzz...................,,....................##,,##                            ##BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB###########
+#zzz...................,,....................##,,##                            #############.....#######.....###################
+#zz#...................,,....................##,,##                            ##########..........###..........################
+#zz#BBBBBBBBBBBBBBBBBBB##....................##,,##                            #########............#............###############
+#zz######################....................##,,##                            #########.........................##,,,,,,,,#####
+#zz######################....................##,,##                            #########.........................##,,,,,,,,#####
+#zz######################...............XXXXX##,,##                            #########.........................##,,,,,,,,#####
+#########################...............X,,,,,,,,##                            #########.........................##,,,,,,,,#####
+#########################...............X,,,,,,,,##                            ,,,,,,,,,.........................,,,,,,,,,,#####
+#########################...............,,,,,,,,,##                            ,,,,,,,,,.........................,,,,,,,,,,#####
+#########################...............,,,,,,,,,##                            ,,,,,,,,,.........................,,,,,,,,,,#####
+#########################...............,,,,,,,,,##                            ,,,,,,,,,.........................,,,,,,,,,,#####
+#########################...............,,,,,,,,,##                            ,,,,,,,,,.........................,,,,,,,,,,#####
+HHHHHHHHHHHHHHHHHHHHHHHHBBBBBBBBBBBBBBBBBBBBBBBBBBXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB...BB###
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH...HHHHH
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH...HHHHH
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+#############HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+things
+veil 3.0 7.0 pale 49 20
+veil 78.0 9.0 pale 46 23
+veil 3.0 26.0 pale 31 11
+veil 3.0 47.0 curtain 122 20
+veil 24.0 68.0 curtain 23 24
+glass 70.0 8.0 64 6
+iris 72.0 4.0 any 13 5
+slab 74.7 6.5 13 1
+start 58.0 4.0
+tube 67.3 7.0 salt-arrive
+tablet 62.6 7.0 1
+lantern 68.5 3.5 3
+tally 49.0 5.5 19
+cache 75.9 6.5 30
+pedals 64.5 44.0 29
+disc 53.0 45.0 48
+disc 73.0 45.0 48
+bubble 64.5 39.0 29
+heart 64.5 39.0
+late 64.5 42.0 25 29
+pane 77.2 27.5 7 72
+foe 80.5 30.5 singer 0 1
+foe 84.5 30.0 singer 0 1
+lamp 83.2 44.0 0
+iris 91.8 40.5 1 2
+slab 96.5 44.0 1 1
+late 90.0 43.0 20 1
+iris 103.0 38.6 quick 2 2
+slab 110.5 44.0 2 1
+candle 103.0 44.0 again 20 44
+late 101.0 43.0 21 2
+cache 98.6 44.0 20
+foe 113.0 44.0 salter
+source 122.4 43.2 7 4
+foe 115.5 43.2 turner 3 6
+iris 115.5 36.4 3 7
+hatch 115.5 32.4 3 1
+late 113.0 43.0 22 3
+foe 115.5 18.6 turner 6 4
+foe 119.0 15.0 prismspider
+cache 110.4 23.0 40
+pane 123.3 17.0 6 32
+slab 123.5 20.0 9 1
+iris 125.4 18.6 9 7
+cache 125.4 20.0 60
+iris 92.8 18.6 4 2
+iris 96.5 16.9 5 1
+iris 100.1 18.6 6 7
+candle 92.8 23.0 again 16 44
+foe 92.0 17.0 singer
+foe 100.0 16.0 singer
+tablet 102.6 23.0 0
+late 96.0 20.0 23 5
+slab 86.5 23.0 4 3
+slab 82.5 23.0 clear 4 3
+tally 84.5 22.4 18
+door 50.6 17.0 7 1
+door 77.8 23.0 7 1
+lever 80.4 23.0 7
+pane 9.0 17.2 mirror 656 12
+tube 48.6 17.0 salt-tube-1
+tablet 10.6 17.0 5
+cache 1.9 22.0 80
+cache 47.4 23.4 35
+door 9.4 23.0 14 1
+plate 13.1 23.4 14
+heart 22.9 22.7
+echo 3.0 8.0 48 37
+frame 0.0 10.0 51 15
+plate 9.2 35.0 10
+slab 18.5 35.0 10 1
+iris 20.6 31.6 quick 11 4
+iris 31.4 31.6 quick 12 1
+late 26.0 33.0 24 12
+slab 33.5 35.0 11 2
+candle 36.0 44.0 again 16 40
+candle 44.0 44.0 again 16 40
+lamp 47.9 44.0 1
+brawl 34.0 27.0 16 20
+bars 34.3 35.0
+bars 33.5 44.0
+bars 45.5 44.0 1
+wave 41.0 33.0 singer 1 0
+wave 46.0 35.0 cantor 1 1
+wave 40.0 44.0 salter 1 0
+wave 39.4 30.0 censer 2 0
+wave 44.6 30.0 censer 2 0
+wave 41.0 44.0 salter 2 0
+wave 42.0 36.0 singer 2 128
+wave 38.0 34.0 cantor 3 26
+wave 46.0 33.0 cantor 3 3
+wave 42.0 40.0 singer 3 0
+wave 39.0 44.0 salter 3 0
+farewell 36.0 43.0 14 30
+slab 51.0 44.0 30 1
+cache 8.4 44.0 45
+tablet 6.0 44.0 3
+foe 13.2 44.0 horn 60
+gate 60.6 63.0 0
+gate 69.4 63.0 0
+stand 62.0 63.0
+blue 57.0 63.0 runs 78 0
+blue 53.0 63.0 digs 58 1
+tally 53.0 67.6 20
+foe 84.0 54.0 censer 5
+foe 88.0 54.0 censer 8
+foe 92.0 54.0 censer 5
+tablet 81.0 63.0 2
+altar 109.0 66.0 7
+blue 105.0 66.0 runs 109 0
+tube 116.2 66.0 salt-tube-2
+bowl 122.0 71.0 21 7
+late 113.0 64.0 26 21
+slab 97.5 58.0 bowls 21 0
+door 100.5 66.0 21 1
+pane 88.5 76.0 142 6
+pane 99.7 76.0 133 6
+bowl 90.8 77.5 22 7
+bowl 106.2 77.5 23 7
+late 98.0 74.0 27 22
+candle 114.0 75.0 again 18 44
+hatch 79.0 64.4 bowls 22 2
+door 80.5 75.0 22 2
+foe 88.0 75.0 salter
+foe 92.0 75.0 salter
+foe 104.0 75.0 salter
+foe 108.0 75.0 salter
+foe 42.8 60.2 harp 24
+late 45.0 62.0 28 24
+blue 44.0 63.0 runs 38 1
+slab 35.5 63.0 24 1
+iris 21.3 61.1 quick 25 7
+iris 22.7 61.1 quick 26 1
+late 21.0 62.0 29 25
+shrine 27.5 63.0 5
+slab 19.5 63.0 25 2
+foe 8.0 54.0 singer
+foe 14.4 54.0 censer 4
+bowl 5.0 63.0 8 7
+late 9.0 62.0 26 8
+hatch 16.5 64.4 bowls 8 1
+cache 16.4 67.0 60
+brawl 4.0 69.0 19 14
+bars 23.5 80.0
+wave 11.4 80.0 salter 1 0
+wave 15.6 80.0 salter 1 0
+wave 19.0 80.0 salter 1 0
+wave 18.0 74.0 cantor 1 6
+wave 13.0 73.0 cantor 2 69
+wave 8.0 71.0 censer 2 0
+wave 18.0 71.0 censer 2 0
+wave 12.0 77.0 prismspider 3 0
+wave 16.6 80.0 salter 3 0
+wave 19.6 80.0 salter 3 0
+wave 17.0 74.0 cantor 3 161
+candle 5.6 80.0 again 16 36
+candle 21.3 80.0 again 16 36
+foe 33.0 82.0 novice 28
+candle 37.2 90.0 again 16 40
+tablet 27.0 90.0 4
+slab 40.5 90.0 28 1
+lamp 43.4 90.0 2
+hatch 48.0 64.4 28 1
+arena 51.0 71.0 28 21.6
+boss 65.0 80.0 choir
+candle 52.5 90.0 again 16 40
+candle 77.6 90.0 again 16 40
+gate 81.5 90.0 1
+hearth 97.0 90.0
+blue 91.0 90.0 stays
+cache 110.6 90.0 40
+gate 114.0 90.0 2
+way 121.5 93.5 7
+niche 112.0 22.2
+foe 112.0 22.2 chime 25
+niche 89.8 62.2
+foe 89.8 62.2 chime 25
+niche 17.6 62.2
+foe 17.6 62.2 chime 25
+niche 56.1 62.2
+foe 56.1 62.2 chime 25
+niche 9.0 76.0
+goal 71.5 8.0
+goal 83.2 44.0
+goal 91.8 42.0
+goal 96.5 44.0
+goal 103.0 40.4
+goal 110.5 44.0
+goal 114.6 44.0 0 35
+goal 115.5 32.4
+goal 114.2 19.0 0 38
+goal 92.8 20.4 0 36
+goal 96.5 18.2 0 37
+goal 80.4 23.0
+goal 9.2 35.0
+goal 18.5 35.0
+goal 20.6 33.4
+goal 32.2 35.0
+goal 34.0 27.0
+goal 47.9 44.0
+goal 49.6 44.0 30
+goal 64.5 44.0
+goal 109.0 66.0
+goal 116.6 66.0 21
+goal 98.5 75.0 22
+goal 98.5 75.0 23
+goal 44.6 63.0 24
+goal 35.5 63.0
+goal 27.5 63.0
+goal 20.2 63.0
+goal 4.0 69.0
+goal 35.0 90.0 28
+goal 43.4 90.0
+goal 80.0 90.0
+goal 97.0 90.0
+goal 121.5 92.5
+light 72.0 9.6 5 14
+hanging 73.0 3.4 white 3 24
+hanging 51.4 5.0 white 2 14
+wall 59.9 14.9 pillar-mid
+wall 59.9 31.2 pillar-mid
+wall 59.9 29.2 pillar-mid
+wall 59.9 27.2 pillar-mid
+wall 59.9 25.2 pillar-mid
+wall 59.9 23.2 pillar-mid
+wall 59.9 21.2 pillar-mid
+wall 59.9 19.2 pillar-mid
+wall 59.9 17.2 pillar-mid
+wall 59.9 15.2 pillar-mid
+wall 59.9 13.5 pillar-top
+wall 59.9 32.6 pillar-foot
+wall 69.1 14.9 pillar-mid
+wall 69.1 31.2 pillar-mid
+wall 69.1 29.2 pillar-mid
+wall 69.1 27.2 pillar-mid
+wall 69.1 25.2 pillar-mid
+wall 69.1 23.2 pillar-mid
+wall 69.1 21.2 pillar-mid
+wall 69.1 19.2 pillar-mid
+wall 69.1 17.2 pillar-mid
+wall 69.1 15.2 pillar-mid
+wall 69.1 13.5 pillar-top
+wall 69.1 32.6 pillar-foot
+wall 64.5 38.8 landmark-a
+light 64.5 20.0 5 34
+light 64.5 38.0 5 22
+hang 64.5 14.0 hang-c
+hanging 55.0 14.0 rose 5 44
+light 82.5 27.5 2 18
+lancet 82.5 31.0 34 56
+wall 79.2 37.9 pillar-mid
+wall 79.2 43.2 pillar-mid
+wall 79.2 41.2 pillar-mid
+wall 79.2 39.2 pillar-mid
+wall 79.2 36.5 pillar-top
+wall 79.2 44.6 pillar-foot
+wall 83.2 38.6 arch
+wall 87.5 37.9 pillar-mid
+wall 87.5 43.2 pillar-mid
+wall 87.5 41.2 pillar-mid
+wall 87.5 39.2 pillar-mid
+wall 87.5 36.5 pillar-top
+wall 87.5 44.6 pillar-foot
+hanging 86.0 35.0 lilac 4 36
+crystals 110.0 30.0 lilac 4 36
+crystals 122.0 30.0 teal 4 34
+hanging 118.6 12.6 rose 5 40
+hanging 111.0 13.0 lilac 3 30
+wall 96.5 19.4 feature-a
+wall 88.4 16.9 pillar-mid
+wall 88.4 22.2 pillar-mid
+wall 88.4 20.2 pillar-mid
+wall 88.4 18.2 pillar-mid
+wall 88.4 15.5 pillar-top
+wall 88.4 23.6 pillar-foot
+wall 104.4 16.9 pillar-mid
+wall 104.4 22.2 pillar-mid
+wall 104.4 20.2 pillar-mid
+wall 104.4 18.2 pillar-mid
+wall 104.4 15.5 pillar-top
+wall 104.4 23.6 pillar-foot
+crystals 106.3 23.0 lilac 3 34
+hanging 96.5 14.0 rose 5 34
+lancet 84.5 20.4 34 84
+wall 13.0 13.7 arch
+lancet 19.5 16.2 34 80
+lancet 22.9 16.2 34 80
+wall 29.4 13.7 arch
+lancet 35.9 16.2 34 80
+lancet 39.3 16.2 34 80
+wall 45.8 13.7 arch
+wall 17.2 13.9 pillar-mid
+wall 17.2 15.5 pillar-mid
+wall 17.2 12.5 pillar-top
+wall 17.2 16.9 pillar-foot
+wall 25.4 13.9 pillar-mid
+wall 25.4 15.5 pillar-mid
+wall 25.4 12.5 pillar-top
+wall 25.4 16.9 pillar-foot
+wall 33.6 13.9 pillar-mid
+wall 33.6 15.5 pillar-mid
+wall 33.6 12.5 pillar-top
+wall 33.6 16.9 pillar-foot
+wall 41.8 13.9 pillar-mid
+wall 41.8 15.5 pillar-mid
+wall 41.8 12.5 pillar-top
+wall 41.8 16.9 pillar-foot
+wall 49.8 13.9 pillar-mid
+wall 49.8 15.5 pillar-mid
+wall 49.8 12.5 pillar-top
+wall 49.8 16.9 pillar-foot
+hanging 17.2 12.5 white 5 18
+hanging 25.4 12.5 rose 5 28
+hanging 33.6 12.5 lilac 5 22
+hanging 41.8 12.5 white 5 28
+crystals 35.6 17.0 white 3 17
+crystals 20.0 17.0 rose 3 15
+stamp 27.4 17.0 clutter-f
+light 17.2 14.2 5 20
+light 25.4 14.2 5 20
+light 33.6 14.2 5 20
+light 41.8 14.2 5 20
+mirror 10.0 9.0 40 136
+wall 14.0 32.8 arch
+light 9.2 33.0 5 14
+hanging 5.0 27.0 lilac 3 28
+wall 26.0 30.9 pillar-mid
+wall 26.0 34.2 pillar-mid
+wall 26.0 32.2 pillar-mid
+wall 26.0 29.5 pillar-top
+wall 26.0 35.6 pillar-foot
+lancet 23.2 34.6 34 76
+lancet 28.8 34.6 34 76
+hanging 26.0 30.0 lilac 5 30
+crystals 26.0 35.0 rose 5 24
+wall 40.0 41.7 feature-b
+lancet 38.4 37.0 38 74
+lancet 42.5 37.0 38 96
+lancet 46.6 37.0 38 74
+light 47.9 41.0 5 9
+wall 10.5 41.9 pillar-mid
+wall 10.5 43.2 pillar-mid
+wall 10.5 40.5 pillar-top
+wall 10.5 44.6 pillar-foot
+wall 16.5 41.9 pillar-mid
+wall 16.5 43.2 pillar-mid
+wall 16.5 40.5 pillar-top
+wall 16.5 44.6 pillar-foot
+wall 22.5 41.9 pillar-mid
+wall 22.5 43.2 pillar-mid
+wall 22.5 40.5 pillar-top
+wall 22.5 44.6 pillar-foot
+wall 28.5 41.9 pillar-mid
+wall 28.5 43.2 pillar-mid
+wall 28.5 40.5 pillar-top
+wall 28.5 44.6 pillar-foot
+lancet 7.5 43.8 60 56
+lancet 13.5 43.8 60 56
+lancet 19.5 43.8 60 56
+lancet 25.5 43.8 60 56
+lancet 31.5 43.8 60 56
+light 55.0 52.0 4 26
+light 74.0 52.0 4 26
+hang 57.0 52.0 hang-d
+hang 72.0 52.0 hang-d
+lancet 65.0 56.4 58 112
+lancet 57.2 60.0 34 116
+lancet 72.8 60.0 34 116
+crystals 61.0 56.0 lilac 3 30
+crystals 69.0 56.0 rose 3 30
+crystals 65.0 56.0 white 5 44
+crystals 52.8 63.0 teal 3 40
+crystals 76.2 63.0 lilac 3 40
+fill 57.0 64.0 salt 32 28
+fill 57.0 65.8 dirt 32 4
+crystals 55.6 68.0 lilac 3 20
+wall 87.5 54.9 pillar-mid
+wall 87.5 62.2 pillar-mid
+wall 87.5 60.2 pillar-mid
+wall 87.5 58.2 pillar-mid
+wall 87.5 56.2 pillar-mid
+wall 87.5 53.5 pillar-top
+wall 87.5 63.6 pillar-foot
+lancet 83.0 62.0 40 110
+lancet 92.4 62.0 40 110
+light 109.0 55.0 7 24
+grille 118.6 62.0 8 80
+crystals 103.0 66.0 lilac 5 60
+crystals 113.4 66.0 teal 5 50
+hanging 109.0 50.0 lilac 7 60
+hanging 118.0 53.0 rose 4 40
+shards 109.0 66.0 lilac 9 110
+cut 91.0 76.4 240 10
+cut 89.5 76.4 40 26
+cut 105.0 76.4 40 26
+cut 97.4 76.0 37 7
+grille 97.4 76.0 37 6
+light 98.5 76.7 7 16
+wall 89.2 71.9 pillar-mid
+wall 89.2 74.2 pillar-mid
+wall 89.2 72.2 pillar-mid
+wall 89.2 70.5 pillar-top
+wall 89.2 75.6 pillar-foot
+wall 107.8 71.9 pillar-mid
+wall 107.8 74.2 pillar-mid
+wall 107.8 72.2 pillar-mid
+wall 107.8 70.5 pillar-top
+wall 107.8 75.6 pillar-foot
+lancet 84.6 74.6 62 66
+lancet 93.9 74.6 62 66
+lancet 103.1 74.6 62 66
+lancet 112.4 74.6 62 66
+wall 42.8 60.2 feature-c
+wall 33.0 62.3 decor-g
+wall 27.5 57.6 decor-b
+hang 27.5 52.0 hang-b
+lancet 24.2 61.0 26 110
+lancet 30.8 61.0 26 110
+lancet 8.0 61.6 48 130
+lancet 14.6 61.6 48 130
+wall 11.3 54.9 pillar-mid
+wall 11.3 62.2 pillar-mid
+wall 11.3 60.2 pillar-mid
+wall 11.3 58.2 pillar-mid
+wall 11.3 56.2 pillar-mid
+wall 11.3 53.5 pillar-top
+wall 11.3 63.6 pillar-foot
+grille 6.0 60.0 8 64
+wall 11.4 79.7 decor-f
+wall 14.0 79.7 decor-f
+wall 18.0 79.7 decor-f
+wall 20.6 79.7 decor-f
+wall 6.4 76.0 decor-f
+wall 9.0 76.0 decor-f
+wall 17.0 76.0 decor-f
+wall 19.6 76.0 decor-f
+wall 13.0 75.4 decor-k
+wall 16.1 80.0 decor-c
+lancet 33.0 88.0 72 210
+lancet 27.4 87.4 48 140
+lancet 38.2 87.4 48 140
+lancet 42.4 82.6 32 70
+spire 54.4 90.0 teal 54
+spire 59.6 90.0 rose 78
+spire 70.4 90.0 lilac 78
+spire 75.6 90.0 white 54
+wall 106.0 87.8 arch
+wall 116.4 86.4 decor-e
+wall 118.9 86.4 decor-l
+wall 112.0 22.2 decor-f
+wall 89.8 62.2 decor-f
+wall 17.6 62.2 decor-f
+wall 56.1 62.2 decor-f
+stage 57.0 32.0 240 254
+stage 85.6 10.2 320 227
+stage 9.0 10.0 144 240
+stage 109.0 11.0 234 336
+stage 110.0 32.0 224 227
+stage 4.0 27.0 224 192
+stage 19.0 27.0 224 192
+stage 34.0 27.4 264 286
+stage 93.0 68.4 176 131
+stage 36.0 50.4 218 224
+stage 20.0 50.4 240 224
+stage 4.0 50.4 240 224
+stage 4.0 68.6 317 250
+stage 25.0 77.6 320 218
+spot 65.0 87.5 after 110 50
+spot 72.0 6.0 flower-any
+spot 91.8 42.0 flower-red
+spot 103.0 42.0 flower-red
+spot 117.6 41.0 flower-old
+spot 125.4 19.0 flower-old
+spot 92.8 21.0 flower-red
+spot 96.5 21.0 flower-green
+spot 100.1 21.0 flower-old
+spot 20.6 33.0 flower-violet
+spot 31.4 33.0 flower-green
+spot 21.3 62.0 flower-blue
+spot 22.7 62.0 flower-green
+spot 64.5 43.0 keys 160 40
+spot 121.5 43.0 lotus 44 60
+spot 9.2 34.0 step 46 40
+spot 29.5 16.0 floor 656 40
+spot 77.2 30.0 crystal 28 76
+spot 122.6 18.4 crystal 28 76
+spot 92.9 75.0 crystal 142 76
+spot 103.9 75.0 crystal 133 76
+spot 98.5 75.0 grating
+spot 117.4 65.0 gold
+spot 7.4 62.0 gold
+say decor-b A rose of coloured salt. It took a winter, and they had one to spare.
+say decor-c Five candles. Whoever came to sing brought one, and nobody took theirs home.
+say decor-e A staff to beat the time with. In front of it the floor has a hollow.
+say decor-f A splinter, kept like a saint. Below it: he was a digger, and he hummed.
+say decor-f One splinter for everybody who sang here. The small ones are for the children.
+say decor-g It was held up when everybody had stopped singing. They say that this was the best part.
+say decor-k The psalms of the last mass. The organist had ten pedals, and read them one by one, from the left.
+say decor-l A viol without a bow. One had to hum to it.
+say hang-b Beads on threads, to see whether the air moves. It does. It is singing.
+say hang-c A lamp of rose glass, for the evenings. They could not tell any more when it was evening.
+say hang-d The banner for the feast of salt. It has been washed too often, and that is why it is this pink.
+say hang-d The other banner. The two carriers were married, and always argued about the pace.
+say feature-a Nobody carved this. They only dug away the rest.
+say feature-b Five seats. The diggers sang in their boots, and nobody minded.
+say feature-c A harp that is taller than anybody who played it. It took two people, and one of them had to stand.
+say landmark-a The organ. It took eleven of them to give it breath. By now it has found some of its own.
+say clutter-f A bowl of crystals, for whoever wants to take one. Nobody ever did.
+say candle A candle. Whoever left last was to blow them all out. On the last evening nobody wanted to be that.
+say glass A window in the floor, and light below it. It was cleaned every Saturday, on one's knees.
+say disc Glass in the floor, and a hall far below. The children used to lie on it and wave.
+say bubble Something warm, in a ball of crystal, in the middle of the rose. Whoever put it there took the ladder along.
+say harp A harp that plays by itself. It used to have company.
+say after Scratched into the altar, very small: verse three is for whoever comes after.
+say flower-any A flower of stone. They come up wherever somebody has sung for long enough.
+say flower-red A flower of stone, red at heart. There was one like it on the banner of the diggers.
+say flower-green A flower of stone, green at heart. It is said to be the one that sleeps most soundly.
+say flower-violet A flower of stone, violet at heart. The children called it Auntie, and always greeted it.
+say flower-blue A flower of stone, blue at heart. No bee has ever found it.
+say flower-old A flower of stone, as blue at heart as the old light. The two have known each other for very long.
+say keys Ten pedals, worn hollow. The organist weighed as much as twelve of you, and played in felt shoes.
+say lotus A lotus of old light. It was here before the cathedral, and they built all of it around it.
+say step A plate. Two pairs of boots have worn it down, one beside the other.
+say floor A mirror for a floor. Whoever came in here took off their boots first.
+say crystal Clear crystal. Somebody has breathed on it, and drawn a face.
+say grating A golden grating. It is only leaf. They had one good year.
+say gold Golden bars, from the one good year.
+say slab-10 Shut. The salt is worn here, at the height of a shoulder.
+say slab-21 It has shut behind you, without a sound.
+say slab-24 Shut. Somebody has leant an ear against it so often that it shines.
+say slab-28 Shut. Behind it a lamp hums to itself.
+say slab-30 Shut, and without a bead.
+say hatch-8 Shut. It smells of cold wax.
+say hatch-22 Shut. Cold air comes up around its edge.
+say hatch-28 Shut. Below it somebody sings, always the same verse.
+say door-14 Shut. It has no handle on this side.
+say goal-0 The dig ends on the right, at a window in the floor. They left it alone. Step on it: it does not bear anybody.
+say goal-1 Down through the great hall. The first lamp stands at its foot, in the room to the right of the organ.
+say goal-2 A flower of stone hangs beyond the lamp. It opens in red light. Take red fire, and stand below it.
+say goal-3 The door on the right opens with the flower, and shuts soon after your light is gone. Stand below in red. Then go.
+say goal-4 The next flower shuts the moment your light goes. A candle burns on without you. Light the one below it red.
+say goal-5 The door on the right stays open only as long as the flower does. The candle holds it for five seconds, if it burns red.
+say goal-6 Old light shines in here, and falls on a crystal in a ring. Turn it until the light meets the flower above.
+say goal-7 The light has opened the lid in the ceiling. Climb the wall, run along the ceiling, and go up through it.
+say goal-8 At the top of the well hangs one more crystal. Turn it until its light goes left, into the next hall.
+say goal-9 Left of the well hang three flowers, and the door wants all at once. Light the candle below the left one red.
+say goal-10 The green one is high up in the middle. While the candle burns red take green fire, and leap right below it.
+say goal-11 Both doors on the left are open. Pull the lever behind them: it opens the gates on both sides of the great hall.
+say goal-12 Through the high gate west of the great hall, along the white nave, and down at its end. Stand on the plate there.
+say goal-13 The door is open only while somebody stands on the plate. Stand there a while, then go: your echo takes your place.
+say goal-14 Two flowers, and the door wants both at once. Burn violet, and wait below the left one for three seconds.
+say goal-15 One of you for each flower, and you are two. Three seconds below the left one, in violet. Then right, in green.
+say goal-16 The singers' stalls let nobody out before they are silent. It is a long time since they had a listener.
+say goal-17 The stalls are silent, and the bars in the corner on the right are gone. The second lamp stands behind them.
+say goal-18 Somebody has gone out by the door on the right, and has left it open.
+say goal-19 The organ lacks one voice, that of the pedal that beats. It breaks the glass in the floor. There is the way down.
+say goal-20 Down through the broken glass, then east, past the swinging censers. In a pit lies the last salt. Take it.
+say goal-21 A bowl lies behind the golden bars, at the right end of the pit. Blue fire creeps below them: stand close, and spit.
+say goal-22 The door in the pit is open, and further down lie two bowls under a glass floor. Stand on its grating, and spit down.
+say goal-23 One of the bowls burns, and the door waits for both. Blue fire runs both ways: once more, and no crab on the grating.
+say goal-24 West of the great gates a harp plays. Its notes hang above it in a row. Spit each back in its colour, from the left.
+say goal-25 The harp is content, and the door to its left is open.
+say goal-26 In the next room stands a shrine. Touch it. It gives you wisps, three sparks that keep the colour they were lit in.
+say goal-27 Two flowers, blue and green, and you have one fire. Light the wisps green. Then take blue, and stand below them.
+say goal-28 Down the shaft on the far left lies the crypt. It lets nobody out before it is silent. The candles in it warm you.
+say goal-29 In the tall hall right of the crypt a novice sings alone. It was to mind the lamp until the others came back.
+say goal-30 The novice is silent, and the door on the right is open. The third lamp stands behind it.
+say goal-31 Up the shaft by the lamp, and down between the great gates. The seven of the Choir still sing there, for nobody.
+say goal-32 The hearth is to the right of the Choir's hall, and it is cold. Stand in it until it has taken your fire.
+say goal-33 At the far right, past the hearth, a shaft goes down to the last. That was six. Keep your light close.

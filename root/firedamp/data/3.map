@@ -1,0 +1,638 @@
+name The Drowned Cistern
+size 128 96
+grid
+######################################################################################################################     #####
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB######################################################BBBBBBBBBBBBBBBBBBBBB     BBBB#
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB######################################################BBBBBBBBBBBBBBBBBBBBB     BBBB#
+#BB;;;;;B~~~~~~~~BB;;;;;;;;;;;;;;;;;;;;;;;B######################################################BB,,,,,,,,,,,,,,,,,,,,,,,,,,,B#
+#BB;;;;;W~~~~~~~~BB;;;;;;;;;;;     ;;;;;;;B######################################################BB,,     ,,     ,,,,,,,,,,,,,B#
+#BB;;;;;W~~~~~~~~BB;;;;;;;;;;;     ;;;;;;;B##########################################BBBBBBBBBBBBBB,,     ,,     ,,,,,,,,,,,,,B#
+#BB;;;;;W~~~~~~~~BB;;;;;;;;;;;     ;;;;;;;BXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXBBB.......BBBB,,     ,,     ,,,,,,,,,,,,,B#
+#BBBBBBBBGGGGGGGGBB;;;;;;;;;;;;;;;;;;;;;;;BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.........BBB,,     ,,     ,,,,,,,,,,,,,B#
+#BW;;;;;;;;;;;;;;;B,,,BBBBBB;;BBBBBBBBBBBBBB,          ,,              ,,          ,BB,,,,.......BB,,     ,,     ,,,,,,,,,,,,,B#
+#BW;;;;;;;;;;;;;;;B,,,BBBBBB;;BBBBBBBBBBBBBB,          ,,              ,,          ,B.,,,,........B,,     ,,     ,,,,BBBBBBBBBB#
+#BW;;;;;;;;;;;;;;;B,,,BBBBBB;;BBBBBBBBBBBBBB,          ,,              ,,          ,BB,,,,.......BB,,     ,,     ,,BBBBBBBBBBBB#
+#BW;;;;;;;;;;;;;;;B,,,B,,,,,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,.,,,,,,BB,,     ,,,,,,,BBBBBBBBBBBBBB#
+#BW;;;;;;;;;;;;;;;B,,,B,,,,,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,.,,,,,,BB,,     ,,,,,BBBBBBBBBBBBBBBB#
+#BW;;;;;;;;;;;;;;;B,,,BBBBB,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,B~~~~~~BB~~~~~~~~~~BBBBBBBBBBBBBBBBBB#
+#BW;;;;;;;;;;;;;;;B,,,BBBBB,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,B~~~~~~BB~~~~~~~~BBBBBBBBBBBBBBBBBBBB#
+#BW;;;;;;;;;yyyy;;,,,,,,,,B,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,B~~~~~~~~~~~~~~BBBBBBBBBBBBBBBBBBBBBB#
+#BW;;;;;;;;yyyyyy;,,,,,,,,B,,,,,,,,,,,,,,,BB,          ,,              ,,          ,BB,,,,B~~~~~~~~~~~~BBBBBBBBBBBBBBBBBBBBBBBB#
+#BW;;;;;;;;yyyyyy;,,,,,,,,B,,,,,,,,,,,,,,,,,,          ,,              ,,          ,,,,,,,B~~~~~~~~~~BBBBBBBBBBBBBBBBBBBBBBBBBB#
+#BBWWWWWWWWWWWWWWWBBBBBBBBB,,,,,,,,,,,,,,,,,,          ,,              ,,          ,,,,,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#
+#BBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,          ,,              ,,          ,,,,,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#
+###########B,,,B#########BB,,,,,,,,,,,,,,,,,,          ,,              ,,          ,,,,,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#
+###,,,,,,,,,,,,B#########BBBBBBBBBBBBBBBBBBBBBBBBBB    ,,              ,,     BBBBBBBBBBBBB###################BBBBBBBBBBBBBBBBB#
+###,,,,,,,,,,,,B#########BBBBBBBBBBBBBBBBBBBBBBB   --  ,,              ,,   --  BBBBBXBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#
+###,,,,,,,,,,,,B###BBBBBBBBBBBBB##########XB,        --,,    ------    ,, --       ,BXBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,B#
+###,,,#####B,,,B###B...........B##########XB,          --              ,--         ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,           ,,B#
+###,,,#####B,,,B###B...........B##########XB,          ,,              ,,          ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,           ,,B#
+###,,,#####B,,,B###B...........B##########XB,          ,,              ,,          ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,           ,,B#
+###,,,#####B,,,B###B...........B##########XB,          ,,BBBBBB,,BBBBBB,,          ,BXBBBBBBBBBBBBBBBBBBBBBBBBB,,           ,,B#
+###,,,#####B,,,BBBBB,,,BBBBB,,,BBBBBBBBBBBBB,          ,,BBBBBB,,BBBBBB,,          ,BXBBBBBBBBBBBBBBBBBBBBBBBBB,,           ,,B#
+###,,,#####B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,          ,,BB          BB,,          ,BX,,,,^,^,^,^,,,,,,BBBBBBBB,,           ,,B#
+###,,,#####B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,          ,,BB          BB,,          ,BX,,,,,,,,,,,,,,,,,BB,,,,BB,,           ,,B#
+###,,,#####B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,          ,,BB          BB,,          ,,,,,,,,,,,,,,,,,,,,BB,,,,BB,,        BBBBBB#
+###,,,#####BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,          ,,BB          BB,,          ,,,,,,,,,,,,,,,,,,,,BB,,,,BB,,         BBBBB#
+#BB,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXB,          ,,BB          BB,,          ,,,,,,,,,,,,,,,,,,,,BB,,,,BB,,           ,,B#
+#B,,,,,,,,,,,,,,,,B,,,       ,,,B,,,,,,,,,XB,          ,,BB          BB,,          ,BXBBBBBBBBBBBBBB,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,         ,,,,B,,,       ,,,,,,,,,,,,,XB,          ,,BB          BB,,          ,BXBBBBBBBBBBBBBB,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,         ,,,,,,,,       ,,,,,,,,,,,,,,,,          ,,,,          ,,,,          ,BX,,,,,,,,,,,,,,,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,         ,,,,,,,,       ,,,,,,,,,,,,,,,,          ,,,,          ,,,,          ,BX,,,,,,,,,,,,,,,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,         ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,          ,,,,          ,,,,          ,BX,,,,,,,,,,,,,,,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,,,,,,BBBBB,,,,B,,,,BBBBBBB,,,BBXB,          ,,BBBBBBBBBBBBBB,,          ,BX,,,,,,,,,,,,,,,,,BBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,,,,,,,,BBB,,,,B,,,,BBBBBBB,,,BBXB,          ,,BB          BB,,          ,BX,,,BBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,,,,--,,BBB,,,,B,,,,BBBBBBB,,,BBXB,          ,,BB          BB,,          ,BX,,,BBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,,,,,,,,BBB,,,,B,,,,BBBBBBB,,,BBXB,          ,,              ,,          ,BX,,,BBBBBBBBBBBBBBBBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,--,,,,,BBB,,,,B,,,,BBBBBBB,,,BBXB,          ,,              ,,          ,BX,,,,,,,,,,,,,,,,BBBBBBBBB,,,,,,,,,,,,,,,B#
+#B,,,,,,,,,,,,,,,,BBBBBBBBBBBBBBBBBBB,,,BBXB,          ,,              ,,          ,BX,,,,,,,,,,,,,,,,BBBBBBBBBBBBBBB,,,BBBBBBB#
+#BBBBBB~~~~~~~~~~~BBBBBBBBBBBBBBBBBBB,,,BBXB,          ,,              ,,          ,CCBBB,,,,,,,,,,BBBBBBBBBBBBBBBBBB,,,BBBBBBB#
+#BBBBBB~~~~~~~~~~~BBBBBBBBBBBBBBBBBBB,,,BBXB,          ,,              ,,          ,CC,,,,,,,,,,,,,,,,BBBBBBBBBBBBBB,,,,,BBBBBB#
+#BBBBBBBB,,,BBBBBBB,,,,,,,,BBBBBBBBBB,,,BBXB,          ,,              ,,          ,CC,,,,,,,,,,,,,,,,BBBBBBBB#####B,,,,,B######
+#BBBBBBBB,,,BBBBBBB,,,,,,,,B,,,,,,,,B,,,BBXB,          ,,              ,,          ,CC,,,,,,,,,,,,,,,,B,,,,,BB#####B,,,,,B######
+#BB,,,,,,,,,,BBBBBB,,,,,,,,B,,,,,,,,B,,,BBXB,          ,,              ,,          ,BX,,,,,,,,,,,,,,,,B,,,,,BB#####B,,,,,B######
+#BB,,,,,,,,,,BBBBBB,,,,,,,,B,,,,,,,,B,,,BBXB,,,,,,,,,,,,,BBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB#####B,,,,,B######
+#BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBXB,,,,,,,,,,,,,BBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB#####B,,,,,B######
+#BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBXB,,,,,,,,,,,,,BBBBBBBBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##########B,,,,,B######
+#BB,,,,,,,,,,,,,,,,B,,,,,,B,,,,,,,,,,,,,BBXB,,,,,,,,,,,,,BBB,,,,,,BBBBB,,,,,,,,,,,,,BXBBBBBBBBBBBBBBBBBBB##########B,,,,,B######
+#BBBBBBBBBBBBBBBBBBB,,,,,,BBBBBBBBBBB,,,BBXB,,,,,,,,,,,,,BBB,,,,,,BBBBB,,,,,,,,,,,,,BXB,,,,,,,,,,,,,,BBBB##########B,,,,,B######
+#BBBBBBBBBBBBBBBBBBB,,,,,,BBBBBBBBBBB,,,BBXB,,,,,,,,,,,,,BBB,,,,,,,,,,,,,,,,,,,,,,,,BXB,,,,,,,,,,,,,,B#############.......######
+#BBBBBBBBBBBBBBBBBBXXXXXXXXBBBBBBBBBB,,,BBXB,,,,,,,,,,,,,BBB,,,,,,,,,,,,,,,,,,,,,,,,BXB,,,,,,,,,,,,,,B#############........#####
+#BB...........BBB...............BBBBB.....,,,,,,,,,,,,,,,BBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B######MMMMMM..........####
+#BB...........BBB................ss.......,,,,,,,,,,,,,,,BBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B#####M,,,,,,M..........###
+#BB...........BBB................sss......,,,,,,,,,,,,,,,BBB,,,,,B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B#####M,,,,,,M..........###
+#BB...........BBB...............BBBBBB,,,BBBBBBBBBBBBBBBBBBBBBB,,BBBBBBBBBBBBBBBBBBBBXBBBBBB,,,BBBBBBB#####M---,,,M..........###
+#BBBB...........................BBBBBB,,,BBBXXXXXXXXXXXXXXXXXXX,,XXXXXXXXXXXXXXXXXXXXX#####.,,,...#########M,,,,,,M...........##
+#BB.............................BBBBBB,,,BBB#XBBBBBBBBBBBBBBBBB,,BBBBBBBBBBBBBBBBBBBX######........########..................###
+#BB.............................BBBBBB,,,BBB#XBBBBBBBBBBBBBBB,,,,,,,,BBBBBBBBBBBBBBBX######.........#######..................###
+#BB...........BBBBBBBBBBBBBBBBBBBBBBBB,,,BBB#XBBBBBBBBBBB,,,,,,,,,,,,,,,,BBBBBBBBBBBX#######........#######..................###
+#BB...........BBBBBBBBBBBBBBBB,,,,,,,,,,,,,,#XB,,,,,,,,BB,,,,,,,,,,,,,,,,BB,,,,,,,,BX########........#######................####
+#BB...........BBBBBBBBBBBBBBBB,,,,,,,,,,,,,,#XB,,,,,,,,BB,,,,,,,,,,,,,,,,BB,,,,,,,,BX########........########..............#####
+#BB...........BBBBBB......BBBB,,,,,,,,,,,,,,#XB,,,,,,,,BBBBB,,,,,,,,,,BBBBB,,,,,,,,BX###MMMMMM......##########............######
+#BB...........BBBBBB......BBBB,,,,,,,,,,,,,,#XBBBB,,,,,BBBBB,,,,,,,,,,BBBBB,,,,,BBBBX##M,,,,,,M.....##########.........#########
+#BB...........BBBBBB......BBBB,,,,,,,,,,,,,,#XB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BX##M,,,,,,M.....##########.......###########
+#BB...........BBB............B,,,,,,,,,,,,,,#XB,,,,,  ,,,,,,  ,,,,,,  ,,,,,,  ,,,,,BX##M---,,,M....##########........###########
+#BB...........BBB............BB,,,BBBBBBBBBB#XB,,,,,  ,,,,,,  ,,,,,,  ,,,,,,  ,,,,,BX##M,,,,,,M....##########........###########
+#BB...............................BBBBBBBBBB#XB,,,,,  ,,,,,,  ,,,,,,  ,,,,,,  ,,,,,BX####..........##########........###########
+#BB...............................BBBBBBBBBB#XB,,,,,,,,====,,,,,,,,,,,,====,,,,,,,,BX####..........#####.............###########
+#BB...............................BBBBBBBBBB#XB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BX####............................###########
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#XB,BBB,,,,,,,,,,BBBBBBBB,,,,,,,,,,BBB,BX########.........................##########
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#XB,,,,,,,,,,,,,,,,BBBB,,,,,,,,,,,,,,,,BX########.........................##########
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXB,,,,,  ,,,,,,  ,,BB,,  ,,,,,,  ,,,,,BX#########........................MMMMMMMM##
+#BBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBXB,,,      ,,      BB      ,,      ,,,BX#########........................M,,,,,,M##
+#BBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBXB,,,      ,,      BB      ,,      ,,,BX#########........................M,,,,,,M##
+#BBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBXB,,,      ,,      BB      ,,      ,,,BX#########........................M,,,,,,M##
+#BBBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBBXB,,,      ,,      BB      ,,      ,,,BX#########........................M,,----M##
+#BBBBBBBBGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBBBBXB,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX##########..............................###
+#BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBXB,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###########.............................###
+#BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBXB,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX#############...........................###
+#BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBXB,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###############................##.......###
+#BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBXB,,,,,  ,,,,,,  ,,BB,,  ,,,,,,  ,,,,,BX###################........################
+#BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BBBXB,,,,,  ,,,,,,  ,,BB,,  ,,,,,,  ,,,,,BX###########################################
+#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,  ,,,,,,  ,,BB,,  ,,,,,,  ,,,,,BX###########################################
+#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###########################################
+#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###########################################
+#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###########################################
+#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,BB,,,,,,,,,,,,,,,,,BX###########################################
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBXXXX------XXXXBBBBBBBBBBBBX###########################################
+#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBXBBBBBBBBBBBBXXXX,,,,,,XXXXBBBBBBBBBBBBX###########################################
+################################################################################################################################
+things
+level 64.0 24.0 lake 0
+level 64.0 40.0 lake 1
+level 64.0 60.0 lake 2
+water 44.0 24.0 lake 40 36
+foe 68.4 22.4 candle 8 4
+heart 61.1 21.7
+case 61.1 21.7 8
+niche 55.9 22.6
+niche 72.1 22.6
+niche 44.6 38.0
+niche 83.4 38.0
+foe 75.0 27.0 leaper
+foe 64.0 25.6 leaper
+start 120.0 3.0
+tablet 118.2 8.0 2
+foe 106.5 5.7 candle
+foe 29.5 19.5 valve 0
+foe 33.0 19.5 valve 1
+foe 38.8 19.5 valve 2
+glass 36.0 13.0 84 0
+tablet 41.4 20.0 0
+foe 20.5 4.0 crab
+foe 34.0 4.0 crab
+cache 40.5 7.0 30
+grate 26.5 12.0 43
+scratch 34.4 16.9
+heart 24.0 12.4
+tube 26.3 17.0 cistern-tube-2
+tablet 20.2 17.0 3
+bowl 22.6 17.0 1 2
+door 18.5 17.0 1
+altar 5.0 17.0 3
+store 13.5 17.0
+tally 4.0 5.4 9
+cache 6.0 6.0 60
+water 12.0 29.0 lake 32 3
+water 12.0 24.0 lake 3 5
+water 20.0 28.0 lake 3 1
+water 28.0 28.0 lake 3 1
+jam 41.5 30.5 0
+tablet 24.0 26.0 4
+cache 27.3 27.0 20
+flood 42.9 38.0 6 0
+water 43.3 36.0 lake 1 3
+glass 44.5 32.8 34 6
+foe 38.5 36.0 candle 0 2
+foe 34.6 38.0 pump
+gully 30.0 38.0 12
+water 21.0 39.0 basin 9 5
+level 25.0 39.5 basin 0
+level 25.0 43.5 basin 1
+foe 25.5 38.0 candle 0 1
+slab 18.5 38.0
+float 22.6 34.0
+foe 30.6 38.0 pump
+shift 31.0 38.0
+water 7.0 45.0 bath 11 2
+level 12.0 45.0 bath 0
+level 12.0 45.0 bath 1
+level 12.0 47.0 bath 2
+brawl 2.0 34.0 16 14
+bars 17.5 38.0 0
+wave 9.0 46.0 leaper 1
+wave 14.0 46.0 leaper 1
+wave 5.4 44.0 pump 1
+wave 6.0 35.0 crab 2
+wave 14.0 35.0 crab 2
+wave 12.0 46.0 leaper 2
+wave 5.4 44.0 pump 3
+wave 9.0 46.0 leaper 3
+wave 14.0 46.0 leaper 3
+foe 13.5 36.7 candle
+plug 3.0 33.0 3
+plug 9.0 47.0 3
+shrine 5.2 53.0 2
+hint 16.0 53.0 23
+water 20.0 53.0 ring 6 3
+level 23.0 53.0 ring 0
+level 23.0 56.0 ring 1
+foe 24.9 54.2 candle 2 0
+foe 23.8 55.3 candle 2 0
+foe 22.2 55.3 candle 2 0
+foe 21.1 54.2 candle 2 0
+foe 21.1 52.5 candle 2 0
+foe 22.2 51.4 candle 2 0
+foe 23.8 51.4 candle 2 0
+foe 24.9 52.5 candle 2 0
+door 27.5 53.0 2
+lamp 30.4 53.0 0
+lever 33.4 52.6 3
+door 36.5 53.0 3
+flood 84.9 33.0 6 0
+water 83.5 31.0 lake 1 3
+glass 83.5 27.8 34 6
+tablet 87.6 33.0 1
+foe 91.0 30.6 face 0 0
+foe 95.0 30.6 face 0 75
+gully 86.0 33.0 14
+foe 98.6 31.6 face 4 5
+peep 103.0 31.6 2
+tally 107.0 32.4 7
+foe 90.4 37.7 face 9 0
+foe 98.0 37.7 face 10 113
+gully 89.0 39.0 14
+niche 86.9 41.0
+flood 84.9 52.0 4 0
+water 83.5 50.0 lake 1 3
+glass 83.5 46.8 34 4
+brawl 86.0 43.0 16 10
+water 86.0 43.0 lock 16 10
+level 93.0 45.0 lock 0
+level 93.0 53.0 lock 1
+level 93.0 53.0 lock 2
+foe 93.5 44.0 sluice 0 300
+bars 88.5 42.0 0
+wave 90.0 50.0 leaper 1
+wave 97.0 50.0 leaper 1
+wave 93.0 51.0 leaper 1
+wave 91.0 44.0 crab 2
+wave 96.0 44.0 crab 2
+wave 90.0 50.0 leaper 2
+wave 97.0 50.0 leaper 2
+wave 94.0 50.0 pike 3
+wave 88.0 50.0 leaper 3
+wave 90.0 50.0 pike 4
+wave 95.0 44.0 crab 4
+wave 98.0 50.0 leaper 4
+wave 99.5 51.0 leaper 4
+bars 102.5 52.0 1
+foe 105.0 51.5 wheel 0
+glass 107.2 48.6 34 0
+dry 60.0 53.0 lake 6 7
+gate 69.5 59.0 0
+flood 66.4 59.0 4
+stand 61.4 59.0
+foe 75.0 54.0 leaper
+foe 53.0 57.0 leaper
+flood 42.9 59.0 4 0
+water 43.3 57.0 lake 1 3
+glass 44.5 53.8 34 4
+hint 40.5 59.0 25
+foe 18.6 61.6 candle 0 2
+foe 4.3 67.4 globe 5
+foe 12.7 67.4 globe 5
+water 3.0 65.0 well 11 10
+level 8.0 65.0 well 0
+nest 6.8 67.6 jelly
+nest 10.0 70.0 jelly
+hint 15.5 63.0 26
+cache 4.0 60.0 40
+door 15.5 74.0 5
+water 14.0 72.0 well 3 3
+water 17.0 70.0 well 12 5
+foe 23.0 68.5 candle 0 2
+niche 23.0 68.4
+foe 21.2 73.2 candle 4 0
+foe 24.8 73.2 candle 4 0
+foe 23.0 71.8 candle 4 0
+bubbles 23.0 74.6 7
+hint 19.0 73.0 30
+door 29.5 74.0 4
+water 29.0 72.0 well 5 3
+water 31.0 71.0 well 3 1
+tube 34.7 70.0 cistern-tube-1
+lever 36.3 69.6 6
+foe 39.8 69.5 wheel 1
+lamp 42.6 70.0 1
+foe 34.2 67.7 candle 0 2
+hatch 38.0 60.0 3 6
+hatch 37.0 54.0 3 6
+sign 38.5 58.5 6 4
+door 85.6 26.0 42
+water 84.0 24.0 lake 26 3
+current 87.0 24.0 right 24 3
+flood 109.6 26.0 1
+glass 107.8 24.2 34 1
+hint 106.0 25.0 24
+water 111.0 41.0 court 15 3
+level 118.0 41.0 court 0
+jet 114.2 41.0 6 1
+jet 118.4 41.0 10 7
+jet 122.6 41.0 6 2
+altar 123.6 30.0 4
+fall 110.4 25.5 520
+foe 112.4 43.0 candle 7 3
+foe 124.6 43.0 candle 7 3
+hatch 117.0 44.0 3 7
+current 116.0 46.0 down 5 9
+water 110.0 46.0 deep 16 9
+water 88.0 55.0 deep 38 37
+level 117.0 46.0 deep 0
+dry 87.0 54.0 deep 14 6
+dry 108.0 58.0 deep 6 2
+fuel 108.0 58.0 2 2
+niche 112.6 59.0
+bubbles 114.8 65.0 10
+bubbles 107.4 64.0 7
+dry 88.0 68.0 deep 6 2
+fuel 88.0 68.0 2 2
+niche 92.6 69.0
+bubbles 94.8 75.0 10
+bubbles 87.4 74.0 7
+fuel 100.0 84.0 5 2
+fuel 116.0 73.0 4 3
+foe 117.0 83.0 pike 1
+dry 119.0 78.0 deep 6 4
+fuel 118.0 82.0 1 4
+foe 119.9 80.0 candle
+tablet 121.9 80.0 5
+tally 124.0 79.4 8
+cache 123.4 85.0 40
+lamp 98.8 59.0 2
+foe 89.4 58.5 wheel 2
+glass 91.6 55.0 34 0
+flood 84.9 59.0 4 47
+water 83.5 57.0 lake 1 3
+foe 95.8 57.0 candle 0 2
+niche 48.5 66.6
+niche 81.5 66.6
+niche 58.4 65.6
+niche 71.6 65.6
+mends 48.0 75.0 3 1
+mends 79.0 75.0 3 1
+mends 55.0 73.0 4 1
+mends 71.0 73.0 4 1
+mends 61.0 75.0 8 2
+mends 64.0 77.0 2 16
+water 47.0 69.0 weir 36 24
+water 60.0 64.0 weir 10 5
+water 61.0 63.0 weir 8 1
+water 50.0 65.0 weir 5 4
+water 75.0 65.0 weir 5 4
+water 62.0 93.0 weir 6 2
+water 47.0 65.0 weir 3 3
+water 80.0 65.0 weir 3 3
+level 65.0 77.0 weir 0
+level 65.0 93.0 weir 1
+level 65.0 69.0 weir 2
+level 65.0 95.0 weir 3
+lid 63.0 62.0 2
+arena 46.0 63.0 38 31
+boss 65.0 90.0 weir
+foe 49.0 73.7 sluice 1 900
+foe 81.0 73.7 sluice 1 900
+gate 45.8 92.0 1
+water 9.0 78.0 roof 32 4
+level 24.0 79.0 roof 0
+hearth 25.0 92.0
+gate 6.0 92.0 2
+way 3.0 92.5 4
+zone 34.5 19.0 52 4
+goal 34.5 19.0 52
+goal 22.6 17.0 1
+goal 5.0 15.5
+goal 41.5 30.5 40
+goal 33.0 19.0 0 54
+goal 25.5 37.0 46
+goal 5.2 52.0
+goal 23.0 52.4 2
+goal 30.4 52.0
+goal 33.4 52.6 3
+goal 87.0 43.6
+goal 105.0 51.0 41
+goal 38.8 19.0 0 55
+goal 14.6 63.0 5
+goal 23.0 73.0 4
+goal 42.6 69.0
+goal 39.8 69.6 42
+goal 36.3 69.6 6
+goal 29.5 19.0 0 53
+goal 123.6 29.0
+goal 118.5 42.0 7
+goal 98.8 58.0
+goal 89.4 58.6 47
+goal 47.0 90.5
+goal 25.0 91.0
+goal 3.0 91.0
+look 42.9 37.5 1
+look 42.9 58.5 2
+look 67.5 58.0 3
+look 85.6 25.5 0
+fill 1.0 1.0
+shimmer 114.5 68.5 26 34
+shimmer 113.2 75.5 24 34
+shimmer 109.0 78.4 26 34
+shimmer 104.0 78.0 22 34
+shimmer 99.5 77.0 26 34
+shimmer 95.6 74.8 24 34
+shimmer 97.0 68.5 20 34
+shimmer 94.6 63.4 22 34
+wall 64.0 20.9 landmark-a
+wall 55.9 22.6 decor-k
+wall 72.1 22.6 decor-k
+wall 44.6 38.0 decor-k
+wall 83.4 38.0 decor-k
+light 68.4 21.0 6 20
+light 45.0 30.0 3 14
+hang 106.5 3.5 hang-d
+light 104.0 9.0 3 16
+light 120.0 3.0 6 24
+stamp 86.8 20.0 clutter-d
+light 93.5 9.0 1 18
+wall 29.5 19.6 decor-d
+wall 33.0 19.6 decor-d
+wall 38.8 19.6 decor-d
+light 34.5 13.0 3 22
+stamp 38.5 7.0 decor-l
+stamp 25.5 7.0 decor-b
+stamp 33.0 7.0 decor-l
+stamp 36.5 7.0 decor-b
+stamp 23.5 7.0 clutter-b
+stamp 39.3 7.0 clutter-b
+light 29.0 7.0 3 14
+light 20.5 12.0 1 14
+light 24.0 11.5 2 9
+light 5.0 12.0 3 24
+light 5.0 4.0 3 9
+stamp 25.4 27.0 clutter-d
+light 25.0 25.0 0 12
+wall 38.5 36.0 decor-k
+stamp 25.5 38.0 decor-k
+light 20.0 36.0 1 14
+light 30.5 36.0 3 14
+wall 9.2 44.0 decor-e
+wall 14.8 44.0 decor-e
+stamp 3.1 44.0 clutter-d
+hang 13.5 34.5 hang-d
+light 4.0 37.0 3 18
+light 16.0 37.0 3 18
+light 12.0 46.0 1 22
+light 4.5 26.0 1 12
+wall 24.9 54.1 decor-k
+wall 23.8 55.2 decor-k
+wall 22.2 55.2 decor-k
+wall 21.1 54.1 decor-k
+wall 21.1 52.5 decor-k
+wall 22.2 51.4 decor-k
+wall 23.8 51.4 decor-k
+wall 24.9 52.5 decor-k
+light 23.0 49.0 1 9
+light 23.0 54.0 7 9
+light 88.0 31.0 3 14
+light 93.0 30.0 1 12
+light 107.0 31.0 3 14
+light 94.2 37.5 2 14
+wall 86.9 41.0 decor-k
+wall 93.5 48.2 feature-a
+light 88.0 50.0 1 18
+light 99.0 50.0 1 18
+light 93.5 48.0 3 14
+wall 105.0 51.6 decor-d
+light 105.5 49.0 2 12
+wall 58.0 42.5 pillar-top
+wall 58.0 49.6 pillar-foot
+wall 58.0 48.2 pillar-mid
+wall 58.0 46.2 pillar-mid
+wall 58.0 44.2 pillar-mid
+wall 70.0 42.5 pillar-top
+wall 70.0 49.6 pillar-foot
+wall 70.0 48.2 pillar-mid
+wall 70.0 46.2 pillar-mid
+wall 70.0 44.2 pillar-mid
+light 61.5 55.0 0 12
+light 73.0 56.0 1 16
+light 50.0 57.0 1 16
+wall 21.0 57.5 pillar-top
+wall 21.0 63.6 pillar-foot
+wall 21.0 62.2 pillar-mid
+wall 21.0 60.2 pillar-mid
+wall 29.0 57.5 pillar-top
+wall 29.0 63.6 pillar-foot
+wall 29.0 62.2 pillar-mid
+wall 29.0 60.2 pillar-mid
+stamp 23.3 63.0 decor-b
+stamp 25.1 63.0 decor-b
+stamp 26.8 63.0 decor-b
+wall 18.6 61.6 decor-k
+light 25.0 58.0 1 16
+light 8.5 59.0 1 14
+light 8.5 72.0 1 24
+light 4.0 71.0 7 14
+wall 18.0 70.5 pillar-top
+wall 18.0 74.6 pillar-foot
+wall 18.0 73.2 pillar-mid
+wall 28.0 70.5 pillar-top
+wall 28.0 74.6 pillar-foot
+wall 28.0 73.2 pillar-mid
+wall 23.0 68.4 decor-k
+wall 21.2 73.2 decor-k
+wall 24.8 73.2 decor-k
+wall 23.0 71.7 decor-k
+light 23.0 73.0 1 16
+light 18.0 72.0 7 9
+wall 39.8 69.6 decor-d
+wall 34.2 67.6 decor-k
+light 32.0 73.0 0 12
+light 97.0 25.0 1 12
+wall 118.4 40.2 feature-b
+light 123.6 28.0 4 14
+wall 112.4 42.9 decor-k
+wall 124.6 42.9 decor-k
+wall 112.6 59.0 decor-k
+light 111.0 59.0 0 14
+wall 92.6 69.0 decor-k
+light 91.0 69.0 0 14
+wall 119.9 79.9 decor-k
+light 123.0 84.0 3 12
+light 117.0 60.0 1 18
+light 108.0 82.0 7 20
+light 95.0 68.0 1 14
+wall 89.4 58.6 decor-d
+wall 95.8 57.0 decor-k
+wall 48.5 66.6 decor-k
+wall 81.5 66.6 decor-k
+wall 58.4 65.6 decor-k
+wall 71.6 65.6 decor-k
+wall 53.0 71.5 window
+wall 53.0 79.2 arch
+wall 53.0 87.5 window
+wall 61.0 71.5 window
+wall 61.0 79.2 arch
+wall 61.0 87.5 window
+wall 69.0 71.5 window
+wall 69.0 79.2 arch
+wall 69.0 87.5 window
+wall 77.0 71.5 window
+wall 77.0 79.2 arch
+wall 77.0 87.5 window
+wall 49.0 76.5 pillar-top
+wall 49.0 92.6 pillar-foot
+wall 49.0 91.2 pillar-mid
+wall 49.0 89.2 pillar-mid
+wall 49.0 87.2 pillar-mid
+wall 49.0 85.2 pillar-mid
+wall 49.0 83.2 pillar-mid
+wall 49.0 81.2 pillar-mid
+wall 49.0 79.2 pillar-mid
+wall 81.0 76.5 pillar-top
+wall 81.0 92.6 pillar-foot
+wall 81.0 91.2 pillar-mid
+wall 81.0 89.2 pillar-mid
+wall 81.0 87.2 pillar-mid
+wall 81.0 85.2 pillar-mid
+wall 81.0 83.2 pillar-mid
+wall 81.0 81.2 pillar-mid
+wall 81.0 79.2 pillar-mid
+wall 57.0 75.6 pillar-mid
+wall 57.0 74.5 pillar-top
+wall 57.0 92.6 pillar-foot
+wall 57.0 91.2 pillar-mid
+wall 57.0 89.2 pillar-mid
+wall 57.0 87.2 pillar-mid
+wall 57.0 85.2 pillar-mid
+wall 57.0 83.2 pillar-mid
+wall 57.0 81.2 pillar-mid
+wall 57.0 79.2 pillar-mid
+wall 57.0 77.2 pillar-mid
+wall 73.0 75.6 pillar-mid
+wall 73.0 74.5 pillar-top
+wall 73.0 92.6 pillar-foot
+wall 73.0 91.2 pillar-mid
+wall 73.0 89.2 pillar-mid
+wall 73.0 87.2 pillar-mid
+wall 73.0 85.2 pillar-mid
+wall 73.0 83.2 pillar-mid
+wall 73.0 81.2 pillar-mid
+wall 73.0 79.2 pillar-mid
+wall 73.0 77.2 pillar-mid
+light 52.0 67.0 0 14
+light 78.0 67.0 0 14
+light 65.0 65.0 0 14
+light 53.0 89.0 1 24
+light 77.0 89.0 1 24
+light 61.0 86.0 7 16
+light 69.0 86.0 7 16
+wall 13.0 83.5 pillar-top
+wall 13.0 92.6 pillar-foot
+wall 13.0 91.2 pillar-mid
+wall 13.0 89.2 pillar-mid
+wall 13.0 87.2 pillar-mid
+wall 13.0 85.2 pillar-mid
+wall 20.0 83.5 pillar-top
+wall 20.0 92.6 pillar-foot
+wall 20.0 91.2 pillar-mid
+wall 20.0 89.2 pillar-mid
+wall 20.0 87.2 pillar-mid
+wall 20.0 85.2 pillar-mid
+wall 30.0 83.5 pillar-top
+wall 30.0 92.6 pillar-foot
+wall 30.0 91.2 pillar-mid
+wall 30.0 89.2 pillar-mid
+wall 30.0 87.2 pillar-mid
+wall 30.0 85.2 pillar-mid
+wall 37.0 83.5 pillar-top
+wall 37.0 92.6 pillar-foot
+wall 37.0 91.2 pillar-mid
+wall 37.0 89.2 pillar-mid
+wall 37.0 87.2 pillar-mid
+wall 37.0 85.2 pillar-mid
+spot 65.0 92.5 after 100 40
+say decor-b A jug as high as a child. It was for bringing water in. Nobody has needed it lately.
+say decor-b This one is dry inside. It is the only dry thing for a long way.
+say decor-b The handle is worn thin on one side. That is where the thumb went.
+say decor-e A shell of green tiles, laid by somebody who had never seen the sea.
+say decor-l Three jugs. The smallest is the most worn. Somebody was small, and wanted to help.
+say hang-d It swings a little, and there is no wind. The water moves, and the air makes room for it.
+say feature-a A gate for boats, rusted fast long ago. The wheel behind the bars is the one that still turns.
+say feature-b The fountain of the three shells. People made wishes here. One of them must have asked for more water.
+say clutter-b Lamp glass, packed in straw. Not one of them is broken.
+say landmark-a The lamp bearer. She was carved with dry feet. She has not lowered her arm.
+say window A window under a lake. Somebody believed in the view.
+say after An old trail of slime comes up out of the drain. The pipe below it is no wider than you are.
+say goal-0 Down the steps, and over the lake to the house at its left end. The valves are in there. Stay dry: water drinks flame.
+say goal-1 The sluice is blocked. Up through the pump house ceiling, left along the attic, down to a bowl. It wants red fire.
+say goal-2 The red bowl has opened a door. Behind it is the driest room of the city, and a yellow crystal: sodium. Touch it.
+say goal-3 Where the yellow heap lay there is a hole now. Dive, keep right, and spit sodium at the wet logs. It hates water.
+say goal-4 What comes next opens when the lake stands at its middle mark. In the pump house, turn the middle one of the valves.
+say goal-5 A diver in the baths puts out what burns. So light the lamp over the dry basin, again and again: he fills it for you.
+say goal-6 The slab has sunk. The great bath behind it shuts you in. Win, and it runs dry: under its floor lies the Nova. Touch it.
+say goal-7 Eight candles hang round a basin, and all must burn at once. Jump into their middle, and let the Nova burst there.
+say goal-8 The candles have opened a door, and the first lamp is right behind it. Stand beside it: it takes your fire by itself.
+say goal-9 Pull the lever right of the lamp. Behind the door a shaft leads straight up, and you are back beside the great hall.
+say goal-10 Across the hall is a corridor where faces spit water. Fire into an open mouth keeps it quiet. Go on down, to the lock.
+say goal-11 In the lock, spit at the lever high up: the water runs out, and all teeth lie dry. The wheel is behind the bars.
+say goal-12 What comes next lies at the foot of the hall, under the lake. In the pump house, turn the right one of the three valves.
+say goal-13 Left, at the foot of the hall, past silt and jars, is a pool. Spit green fire at its jellies: that wakes both globes.
+say goal-14 Three candles hang under water, behind the door down in the pool. They need air: let the Nova burst among them.
+say goal-15 The door right of the chapel leads up into a dry room. The second lamp hangs at its far end. Stand beside it.
+say goal-16 Turn the wheel beside the second lamp. High up in the great hall it opens the pipe that feeds the fountains.
+say goal-17 The lever left of the wheel opens two hatches overhead. Climb straight up, and you are back beside the first lamp.
+say goal-18 The pipe is open, but the lake lies far below it. In the pump house, turn the left one of the valves: it rises again.
+say goal-19 The pipe at the right end of the lake draws you in. In the court behind it the middle jet lifts you to a violet crystal.
+say goal-20 Two candles stand in the water, at either end of the court. Only violet fire burns down there. Then the drain opens.
+say goal-21 Down the drain, and then left under water, a long way. Two bells hold air and a fire. The third lamp is past them.
+say goal-22 Turn the wheel left of the third lamp. The lake runs off for good, and under the lamp bearer the way to the well opens.
+say goal-23 Down the well lives the Weir. An eel, I think: nobody has seen both of its ends. The water in that hall is on its side.
+say goal-24 The hearth is left of the hall, with the lake for a ceiling. It is cold. Stand in its mouth until it takes your fire.
+say goal-25 The way down is left of the hearth. It gets cold below. We never had to pump there: the water stays put.

@@ -1,0 +1,32 @@
+# The Cinder Galleries: soot, brass, timber, coal.
+bat-body     17 15   8  7  a soot bat from the front: round, furry, big ears, two orange eyes that glow; no wings
+bat-wing     28 20   2  5  its right wing, spread, pointing right: finger bones, torn sooty skin; joint at the shoulder. The game flaps it
+bat-hang     17 26   8  1  the bat hanging head down, wrapped in its wings, eyes shut; joint at its feet, on top
+toad-body    42 30  20 18  a blackdamp toad from the side without head and legs: warty back, pale belly, bad air seeping from its pores
+toad-head    28 22   4 13  its head: broad, sulky mouth, a yellow eye that glows a little; joint at the neck
+toad-sac     24 20  12  3  its throat sac, pale, thin-skinned, veined: hangs below the jaw, the game blows it up
+toad-thigh   22 17   4  8  a hind thigh, pointing right
+toad-foot    24 10   3  4  shin and webbed foot, pointing right
+toad-arm     11 20   5  3  a fore leg, hanging down
+husk-body    26 32  13 30  the husk of a pickman: a trunk built of lumps of coal and splintered pit props, embers glowing in a crack; joint at the hip
+husk-head    22 22  10 20  its head of coal under a dented helmet, a dead lamp on it, one glowing eye; joint at the neck
+husk-arm     22 10   2  5  its arm, coal and timber, pointing right
+husk-leg      9 22   4  2  its leg, a pit prop with a boot of coal, hanging down
+husk-pick    38 28   6 14  its pick, handle pointing right, rusty iron head across the far end; joint where it is held
+worm-head    13 11   6  5  a fuse worm's head, facing right: wax-brown, two feelers, a spark for a mouth
+worm-link    11 10   5  5  a piece of its body like a piece of fuse: braided cord, bristles below
+worm-tail    14  8  11  4  its tail, a frayed end of fuse, pointing left; joint at its right
+train-body  128 74  64 74  Old Hundredweight, the engine, from the side: black iron boiler, brass bands, cab with a red roof, funnel, a front with something of a face, a grille of fire like teeth. No wheels. Joint: middle of its foot, on the rail
+train-wheel  32 32  16 16  a driving wheel: iron tyre, spokes, red hub, counterweight
+train-bogie  20 20  10 10  a small wheel
+train-rod    54  9   5  4  the coupling rod, brass at both ends, pointing right
+train-jaw    34 22   4  4  the cow catcher, bars like an underjaw of iron teeth, facing right; hinged at its upper left
+train-powder 58 44  29 44  an open wagon full of powder kegs, red warning mark; no wheels
+train-oil    58 44  29 44  a tank wagon, oil weeping from its seams; no wheels
+train-lamp   18 18   9  9  its headlight, glowing
+train-wreck 128 74  64 74  the engine after its boiler has burst: no funnel, dome or roof, the barrel torn open and bent outwards, embers in it, the face gone dark; joint as before
+train-funnel 32 28  16 14  its funnel by itself, joint in the middle: it flies off
+train-dome   24 26  12 13  its brass dome with the whistle, the same
+train-roof   48 18  24  9  the red roof of its cab, the same
+train-plate  30 18  15  9  a curled plate of the boiler with a brass band and rivets, the same
+train-stone  28 23  14 11  a block of the brick roof of its hall that has come loose, joint in the middle

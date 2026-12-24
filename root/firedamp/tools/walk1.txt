@@ -1,0 +1,44 @@
+# The Cinder Galleries from the cage to the hearth, on foot, for
+#   tools/play.py 1 "$(cat tools/walk1.txt)"
+# The autopilot finds the ways itself, so this keeps working when the map or the
+# movement changes, as long as everything can still be reached in this order.
+
+wait 200
+
+# Through the first wooden wall to the tally hut.
+walk lamp 0 wait 20
+
+# East, along the flooded pumps, to the green salt.
+walk tablet 1
+walk lever 1 tap use wait 30 signal 1 1
+walk heart 0 wait 30
+walk altar 1 wait 60 expect hue 1
+
+# Green fire runs through metal and opens the engine house; a fight there.
+walk coil 2 shoot coil 2 60 signal 2 1
+walk door 2 wait 20
+walkto 100 40 fight 6000
+walk coil 3 shoot coil 3 60 signal 3 1
+walk lamp 1 wait 60
+walk tally 2 wait 60
+
+# The gas galleries in the west, and the sump below them.
+walk gift 0 wait 60 expect gifts 1
+walk lever 4 tap use wait 30 signal 4 1
+walk lamp 2 wait 60 expect lamps 39
+
+# What hangs high up, with the dash.
+walk tally 3 wait 60
+walk tally 1 wait 60
+
+# Down to the railway. A gate sinks only for somebody who stands near it.
+walk shrine 0 wait 60 expect forms 1
+walkto 84 65 wait 240
+walk gate 0 wait 60
+walk gate 3 wait 60
+# About one fight in eight is lost: whoever loses wakes at the door of the hall and tries again.
+try 4 lamps 47 ( walkto 80 89 full engine 9000 wait 300 )
+full
+walkto 65 80 wait 200
+walk hearth 0 wait 200 expect lamps 63
+state

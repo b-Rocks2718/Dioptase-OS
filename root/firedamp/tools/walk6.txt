@@ -1,0 +1,137 @@
+# Salt Cathedral replay. A chapter starts where the one before it ended or at the
+# entrance of its rooms. Each passage uses ordinary keys; "walk" and "duel" play
+# with them as well (play.c). A fresh game started at 6 has the equipment of the
+# five earlier strata.
+
+# The dig: Quern's tally behind a vein of salt, then onto the window, which does not bear him.
+wait 80 left+dash 13 wait 18 left+dash 12 wait 18 left+up+dash 12 wait 18 left+up+dash 12 wait 20
+walk tally 19 wait 60 tap use wait 20
+expect tallies 557055
+walkto 58 6 walkto 71.6 7 wait 20
+press left until x < 73 60 release left press right until x > 71 60 release right wait 160
+
+# The rose nave: the first lamp, a flower by itself, and one with a candle below it. The way
+# to that one is gone with a green light, so that nothing but the candle can keep it open.
+walk lamp 0 wait 30 tap use wait 30 expect lamps 33 tap back wait 30
+walkto 91.8 44 tap 3 await 1 90 tap 2 walkto 99 44 wait 200
+try 6 signal2 1 ( walkto 101.5 44 tap 3 shootat 103 43 10 tap 2 await 2 90 wait 200 ) walkto 113 44
+
+# The old light: past the crab, a few touches of the crystal, and up along the ray. A stray shot
+# turns a crystal as well, and a flower that is left without light closes after 270 ticks if the
+# picture goes to another one meanwhile: only then does a signal tell where the light goes now.
+duel 900 90 try 9 signal3 1 ( walkto 114.6 44 tap use wait 300 ) wait 160
+walkto 117 30 walkto 111 23 hunt prismspider 3000
+
+# Turned to the right the ray opens the window, and to the left the triptych's blue eye.
+try 9 signal9 1 ( walkto 113 19 stand 114.2 tap use wait 300 ) walkto 125 19.4 wait 10 tap use wait 40
+try 9 signal6 1 ( walkto 113 19 stand 114.2 tap use wait 300 )
+
+# The triptych: a candle for the red eye, a leap for the green one.
+walkto 104 23 duel 2000 90 walkto 97 23 duel 2000 90 walkto 91 23 duel 2000 90
+try 6 signal5 1 (
+  walkto 94.6 23 tap 3 shootat 92.8 22 10 await 4 90
+  walkto 96.5 23 tap 2 wait 6 press jump wait 30 release jump await 5 60
+)
+# Behind both doors with its beads lies Dagny's tally.
+walk tally 18 wait 60 tap use wait 20 expect tallies 819199
+nthwalk lever 0 wait 10 tap use wait 60 signal 7 1 wait 300
+state
+
+# Across the crossing to the white nave. His reflection does what he does, a moment later: as he hangs
+# from the ceiling it stands on the plate below, and he has to be at the door before it leaves that. Behind it the first heart.
+walkto 75 23 walkto 54 17 walkto 50.5 16.5 walkto 44 17 walkto 18 17
+try 6 most 160 (
+  walkto 14 16.5 stand 13.2 press up tap jump wait 12 tap dash await 14 300 wait 40 release up
+  walkto 8.4 17 walkto 8.6 21 press right until x > 22.2 180 release right wait 20 press jump wait 14 release jump wait 40
+)
+
+# The halls that answer: where Wick has stood his echo stands, on the plate and by the
+# violet flower.
+walkto 4.6 27 walkto 6 35 stand 9.2 wait 100
+press right until x > 16.8 90 release right await 10 200 press right until x > 20.4 120 release right
+tap 5 wait 120 press right until x > 31.2 100 release right tap 2 await 11 200 await 12 60
+wait 150 press right until x > 36 120 release right
+
+# The stalls, with the echo at one's heels, and the lamp behind their bars.
+care 50 hunt any 9000 wait 200
+walk lamp 1 wait 60 tap use wait 30 tap back wait 30
+expect lamps 35
+state
+
+# His echo steps out of him, opens the door, and plays the organ but for the last note. With that the glass in the floor
+# breaks, and there is the way down.
+await 30 900 walkto 58 43.7 wait 420 stand 62 tap jump wait 120 used disc 0
+wait 160 press left until x < 54.4 90 release left wait 90
+
+# The violet nave: below the censers to the pit, and up to the blue salt.
+walkto 80.5 62 walkto 88 62 walkto 95 62 walkto 98 57 walkto 101 58 walkto 107 65
+press right until x > 108.6 60 release right press jump wait 28 release jump wait 40
+expect salts 255
+tap back wait 60
+
+# Blue fire creeps where nobody else gets through, and opens the way out.
+try 4 signal21 1 ( walkto 115 66 tap 8 wait 10 press right+fire wait 8 release right+fire await 21 300 )
+walkto 98.5 62 walkto 98 70
+
+# Below the glass it runs both ways at once, if no crab gets in its way.
+care 60 hunt any 3000 wait 30
+try 6 signal23 1 (
+  hunt any 600 walkto 98.4 74.8 stand 98.4
+  tap 8 wait 4 press down+fire wait 6 release down+fire await 22 300 await 23 300
+)
+walkto 81 74.5 walkto 79 72 walkto 79 67 walkto 78 62
+
+# The harp: two notes, two more, and a last one. What has come back stays, so another try goes on from there.
+walkto 56 62.5 walkto 46.5 62.5 stand 45.5 wait 120
+try 3 signal24 1 (
+  tap 3 wait 4 tap fire wait 24 tap 5 wait 4 tap fire
+  wait 180 tap 4 wait 4 tap fire wait 24 tap 8 wait 4 tap fire
+  wait 210 tap 2 wait 4 tap fire await 24 200
+)
+
+# Wisps. They keep the hue that lit them, so there can be two at once.
+walkto 37 62 walkto 27.5 62 press jump wait 26 release jump wait 40 expect form 5 tap back wait 30
+stand 21.4 tap 2 wait 20 tap k wait 20 tap 8 wait 40 press left until x < 18 120 release left wait 20
+
+# The last bars, then down into the crypt, which is not empty.
+care 60 hunt any 3000
+try 4 signal8 1 ( walkto 8.5 62.6 tap 8 press left+fire wait 5 release left+fire await 8 300 )
+walkto 16.5 66 wait 20
+walkto 11.5 67 walkto 13 78 hunt any 9000 wait 60 state
+
+# The novice, and the third lamp.
+walkto 28 88 duel 6000 60 await 28 100
+walk lamp 2 wait 60 tap use wait 30 expect lamps 39 tap back wait 30
+walkto 47.8 88 walkto 48 70 walkto 48 62
+state
+
+# The psalm that is written up in the crypt, on the pedals of the organ: the bubble before
+# it bursts, and in it is the second heart.
+walkto 56 43.5 stand 60 tap jump wait 45 stand 66 tap jump wait 45 stand 61 tap jump wait 45
+stand 65 tap jump wait 45 stand 69 tap jump wait 45 stand 62 tap jump wait 60 await 29 200 wait 120
+stand 64.5 press jump wait 24 release jump wait 1 press jump wait 40 release jump wait 60
+expect most 170
+tap back wait 30
+
+# Where the blue one goes.
+walkto 55 46 walkto 53.5 62.5
+wait 80 try 4 tag20 1 ( walkto 57.6 63 wait 20 press down tap dash wait 30 release down wait 10 walk tally 20 wait 90 )
+expect tallies 1867775
+tap back wait 30
+state
+
+# Down through the gate that three lamps have opened. Nobody wins at once against all
+# seven of them, so there are several tries, each of them a fair one.
+walk lamp 2 wait 30 tap use wait 30 tap back wait 30
+walkto 47.8 88 walkto 48 70 walkto 48 62 walkto 55 46 walkto 53.5 62.5
+try 8 lamps 47 (
+  walkto 62 63 press right tap jump until x > 65 90 release right wait 40 walkto 66 91 wait 40
+  choir 0 24001 wait 700
+)
+
+# The hearth, where the blue one has been waiting, and on. The gate before it opens when
+# somebody comes near.
+walkto 72 91 wait 120 walk hearth 0 wait 200 expect lamps 63
+tap use wait 40 tap back wait 60
+walkto 111 90 wait 60 walkto 117 90
+state

@@ -1,0 +1,162 @@
+# The Drowned Cistern from the shaft to the hearth, with the keys only, for
+#   tools/play.py 3 "$(cat tools/walk3.txt)"
+# The autopilot finds the ways between the places itself; what has to be done there
+# is written out. Places without a name are in characters of the map. What can go
+# wrong is within a "try": whoever loses there comes back and does it again.
+
+wait 200
+
+# Down the nine steps, over the brim of the lake and into the pump house. The valve of the
+# middle mark sticks, and the picture goes to what is in its way: logs in the sluice.
+walk tablet 2
+walk tablet 0
+walk valve 1 tap use wait 300 signal 44 1
+
+# Through the attic, where a cache lies, to a bowl that wants red fire: the door of the
+# sodium store.
+try 4 salts 15 (
+  walkto 40.5 6.8
+  nthwalk tube 0
+  walk bowl 1 wait 20 tap 3 wait 4 shoot bowl 1 30 wait 30 signal 1 1
+  walk altar 3 wait 40 expect salts 15 tap use wait 20
+)
+
+# The tank above the heap bursts, and now it is a way: behind a wall of planks is the
+# pay office.
+wait 400
+try 4 tallies 575 (
+  walkto 9.3 6.7 wait 20 tap 1 wait 4 brace+left+fire 60 wait 340
+  walk cache 60 wait 30
+  walk tally 9 wait 60 expect tallies 575 tap use wait 20
+)
+
+# Down through the hole below the heap and under water to a cell that has kept its
+# air, and from there to the logs in the sluice. When they are gone the lake sinks, and
+# the picture goes to the gate that opens then.
+try 4 signal57 1 (
+  walk tablet 4 wait 5
+  walkto 27.3 26.7
+  tap 4 walkto 38.5 30.5
+  tap fire wait 640
+)
+
+# Down to the baths. The one who is on duty there puts out every fire with a bucket of
+# water: so a fire over the empty basin fills it, and its float lets the gate down.
+try 4 signal46 1 (
+  tap 1 walkto 19.6 38.6 wait 20 stand 20.2 wait 10
+  brace+right+fire 8 wait 100 brace+right+fire 8 wait 100 brace+right+fire 8 wait 100
+  brace+right+fire 8 wait 100 brace+right+fire 8 wait 100 brace+right+fire 8 wait 100
+  brace+right+fire 8 wait 100 brace+right+fire 8 wait 100
+)
+
+# The great bath, behind bars, and through its floor to the ring of fire.
+try 6 forms 7 (
+  walkto 12 43 brawl 7200 wait 60
+  walk shrine 2 wait 60 expect forms 7 tap use wait 20
+)
+
+# With that to eight candles around a full basin, half of them under water: a nova in
+# their middle lights them all. Then the first lamp, and by a shorter way back.
+try 4 signal2 1 ( walkto 22 52.6 wait 4 steer 23 53.3 40 tap special wait 60 )
+wait 300
+walk lamp 0 wait 60 expect lamps 33
+walk lever 3 tap use wait 30 signal 3 1
+walkto 38 37.6
+
+# East over the lake to the faces in the walls. One of them has a nose, and opposite
+# it lies something that only a sneeze gets at.
+try 4 tallies 703 (
+  tap 1 walk tablet 1
+  walkto 95.6 33.4 brace+right+up+fire 60 wait 120
+  walk tally 7 wait 60 expect tallies 703 tap use wait 20
+)
+
+# Past two that have an argument, into the lock: a fight in water that comes and goes
+# with a lever. The wheel behind it: the lake goes away altogether.
+try 6 signal58 1 (
+  walkto 87.5 41
+  walkto 93 48 brawl 7200 wait 60
+  walk wheel 0 tap use wait 760
+)
+
+# On its floor, west, is the gate to the crypt. Through silt and a hall of jars to
+# the pool: green fire in a jelly wakes both globes.
+try 4 signal5 1 (
+  walkto 46 59
+  walkto 29 63
+  walkto 15 63 wait 20 tap 2 wait 4 brace+fire 200
+)
+wait 300
+
+# Behind the door at its bottom three candles hang under water, below a dome with air in
+# it. They only burn where there is air: another nova.
+try 4 signal4 1 (
+  walkto 15.5 73
+  walkto 19 73
+  steer 23 72 60 tap special wait 60
+)
+wait 200
+walk lamp 1 wait 60 expect lamps 35
+
+# The wheel there opens the pipe to the fountains, a lever the short way back up.
+walk wheel 1 tap use wait 400 signal 42 1
+walk lever 6 tap use wait 400 signal 6 1
+walkto 38.4 52
+
+# Each valve has a tone: left, right, left is the song of the pump house. A grate opens,
+# and a heart was behind it. The lake comes back.
+walk valve 0 tap use wait 80
+walk valve 2 tap use wait 80
+walk valve 0 tap use wait 60 signal 43 1
+nthwalk heart 1 wait 60
+wait 700 signal 56 1
+
+# With the lake at the brim the pipe carries him into the fountain court, to the
+# violet salt. Two lamps under water take no other fire; then the drain opens.
+try 4 signal7 1 (
+  walk altar 4 wait 60 expect salts 31 tap use wait 30
+  walkto 115 43 tap 5 wait 4 brace+left+fire 24 wait 20
+  walkto 122 43 brace+right+fire 24 wait 20
+)
+wait 200
+
+# The Deep has never been dry. A bell still holds its air and a stack of wood: a fire
+# in there is a rest. On its bottom, behind boards, is somebody's tag. The pike likes a
+# great light better than a small flame: sunken wood burns violet, and so do the boards,
+# behind which there is another bell, with a candle in it.
+try 6 tallies 959 (
+  walkto 110.4 59.4 brace 4 tap 1 wait 4 brace+left+fire 14 wait 260
+  walkto 114.3 74.2 brace 4 tap 5 wait 4 brace+right+fire 24
+  walkto 115.5 83.6 brace 4 brace+right+fire 30
+  press right+down until x > 119.5 240 release right+down
+  walk tally 8 wait 60 expect tallies 959 tap use wait 20
+)
+
+# Up again on the other side, past a second bell, to the third lamp at the foot of the
+# great hall. Its wheel lets everything go at once.
+try 6 lamps 39 (
+  walkto 110.4 59.4 brace 4 tap 1 wait 4 brace+left+fire 14 wait 260
+  walkto 90.4 69.4 brace 4 brace+left+fire 14 wait 260
+  walk lamp 2 wait 60
+)
+walk wheel 2 tap use wait 900 signal 58 1
+
+# High up again on the balconies: her lamp takes violet fire, and the gem on her
+# breast was a heart.
+try 4 signal8 1 ( walkto 63 22 wait 20 tap 5 wait 4 brace+right+fire 20 wait 200 )
+nthwalk heart 0 wait 60
+
+# All three lamps burn: the gate at the bottom is open. Through the house of the well,
+# down it, and against the Weir. Whoever loses that wakes beside the well and goes
+# down again.
+try 6 lamps 47 (
+  walkto 62.5 74.5 wait 40
+  weir 16000 wait 600
+)
+
+# What remains is a fire under a lake, and behind it the shaft to the next stratum. This
+# replay stops before that.
+walk gate 1
+walk hearth 0 wait 600 expect lamps 63
+walk gate 2 wait 60
+state

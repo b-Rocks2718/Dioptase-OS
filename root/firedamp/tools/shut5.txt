@@ -1,0 +1,11 @@
+# What must not stay shut in the Slag Foundry. Every line below is a script of its own for
+#   tools/play.py 5 "LINE"
+# (all of them: tools/check.py sides).
+
+# Wick leaps back out of a room whose bars are on their way down. The fight in there is called off, they go up again, and
+# when he comes back it begins with its first wave. (Before, he stood outside for good, with the picture on the room.)
+goto 101 26.4 wait 4 goto 96 26.4 wait 120 signal 63 0 walkto 103 26.4 wait 60 signal 63 1
+
+# He climbs out of the press hall by the breach in its ceiling, where Una's tag lies: that is no way out of the fight, and
+# it goes on when he comes back down.
+god 1 set gifts 15 goto 19 41 wait 60 goto 19 41 wait 100 walkto 13 26.5 wait 100 signal 63 1 walkto 19 41 wait 20 signal 63 1

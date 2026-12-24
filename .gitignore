@@ -63,3 +63,15 @@ tests/redsilk_guest.dir/redsilk/
 # CLEAVE save file, and what its guest test takes from root/cleave
 root/cleave/save.dat
 tests/cleave_guest.dir/cleave/
+
+# What FIREDAMP writes: the saved game, the deep shaft, the notebook, the vessel and
+# three shelves; and what its guest tests take from root/firedamp
+root/firedamp/save
+root/firedamp/save-2
+root/firedamp/shaft
+root/firedamp/shaft-2
+root/firedamp/notes
+root/firedamp/vessel
+root/firedamp/vessel[123]
+tests/firedamp_guest.dir/firedamp/
+tests/firedamp_sound.dir/firedamp/

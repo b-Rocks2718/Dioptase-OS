@@ -1,0 +1,15 @@
+# The Damp: wet black, oil-slick blues and violets, bone white; cold light only. Most of what lives here
+# is drawn by the game from liquid darkness; these are the parts of it that have found a form.
+watch-ball   38 38  19 19  a great pale eye, wet, slit pupil, veins that glow faintly
+watch-upper  52 28  26 25  its upper lid, black and heavy; joint at the hinge line, middle
+watch-lower  52 24  26  3  its lower lid
+reach-hand   32 28   4 14  a hand made of the dark, pointing right, too many fingers, open
+reach-fist   26 24   4 12  the same, closed
+mask-calm    34 40  17 20  a mask of bone that the dark holds before itself: calm
+mask-glad    34 40  17 20  the same, trying to smile
+mask-lost    34 40  17 20  the same, cracked, mouth open
+shape-mask   72 86  36 43  the great mask of the last one: every face there was in the strata above, badly remembered
+shape-hand   92 72  10 36  its hand, pointing right
+shape-heart  72 72  36 36  its heart: a cold stone like clouded glass; the game lights it in eight colours
+shape-shell  40 24  20 40  one of eight plates of black crust that lie around the heart; drawn at the top, joint 40 below its upper edge, so that the game can turn it around the heart
+tooth        14 26   7  2  a tooth, hanging down
