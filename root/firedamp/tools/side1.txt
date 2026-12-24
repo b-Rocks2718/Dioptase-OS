@@ -1,0 +1,8 @@
+# What lies beside the way through the Cinder Galleries, which tools/walk1.txt passes by. Every line below is a script
+# of its own for
+#   tools/play.py 1 "LINE"
+# which fails if one of these no longer gives what it has (all of them: tools/check.py sides).
+
+# A keg stands against fallen rubble in the coal cave, and behind that lies Tam's tag: he shoots the keg from above, and
+# then the way is open to somebody who only holds the arrows.
+god 1 goto 36.5 38.6 wait 5 shootat 34 41.7 40 wait 60 goto 33 42 steer 42.5 41 160 wait 30 used tally 3

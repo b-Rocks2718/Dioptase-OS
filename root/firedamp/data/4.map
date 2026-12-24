@@ -1,0 +1,386 @@
+name The Rime Vaults
+size 128 96
+grid
+################################################################################################################################
+######    ######################################################################################################################
+######    ######BBBBBBBBBBBBBB#WWWW###############                             #################################################
+######    ######B,,,,,,,,,,,,,,, |                                             ###                                        ######
+####         ###B,,,,,,,,,,,,,,, |                                             ###                                        ######
+####i        ###B,,,,,,,,,,,,,,, |                                             ###                                        ######
+####i        ###BBBBBBBBBBBBBB#I |                                             ###                                        ######
+####i        ##################I |                                             ###                                        ######
+####i        #BBBBBBBBBBBBBBBBBI |   WWWWWWWWW                                 ###                                        ######
+####i        #B;;;;;;;;;;;;;;;BI |   |       |                                 ###                                        ######
+####ii       #B;;;;;;;;;;;;;;;BI |   |       |                                 ###                                        ######
+####ii       #B;;;;;;;;;;;;;;;BI |   |       |                                 ###                                        ######
+####ii       #B;;;;;;;;;;;;;;;BI |   |       |                                 ###                                        ######
+####ii       ;;;;;;;;;;;;;;;;;;;     |       |           WWW                                                              ######
+####ii       ;;;;;;;;;;;;;;;;;;;     |       |                                            nnnn              nnnnnn        ######
+####ii       ;;;;;;;;;;;;;;;;;;;     |  nnn  |                                          nnnnnnnn          nnnnnnnnnn      ######
+##############BBBBBBBBBBBBBBBBB#######################=====================#######nnnnnnnnnnnnnnnnnn.....nnnnnnnnnnnnnn...######
+######################################################                     ####iiiiiiiiinnnnnnnniii#.....#nnnnnnnnnniii...iiiiii
+#########iiiiiiiiiiiiiiiiiiiiiiiiiii##############                             iiiiiiiiiiiinniiiiiii.....iiinnnnnniiiiI...Iiiiii
+iiiiBBBBBBBBBBBBBBBBBBBBBBBBBBiiiiiiiiiiiiiii#####       --------------        ###IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIiiiiiiI...I#####
+iiiiB,,,,,,,,,,B,,,,,,,,,,,,,B###iiiiiiiiiiiiiiii#                             ###..............................I#####I...I#####
+####B,,,,,,,,,,B,,,,,,,,,,,,,B############iiiiiii#                             ###..............................I#####I...I#####
+####B,,,,,,,,,,B,,,,,,,,,,,,,B####################                             .................................I#####I...I#####
+####B,,,,,,,,,,,,,,,,--------BBBBBBBBBBBBBB#######                             .................................I#####I...I#####
+####B,,,,,,,,,,,,,,,,,,,,,,,,BB;;;;;;;;;;;B#######                             .........WWW.....................I#####I...I#####
+####B,,,,,,,,,,,,,,,,,,,,,,,,BB;;;;;;;;;;;B#######                        #############.........................I#####I...I#####
+####BBBBBBBBBBBB====,,,,,,,,,BB;;;;;;;;;;;B#######                        #############.........................I#####I...I#####
+###############B,,,,,,,,,,,,,,I;;;;I;;;;;;....I###                             ########.........................I#####I...I#####
+###############B,,,,,,,,,,,,,,I;;;;;;;;;;;....I###                             ########...............................I...I#####
+##BBBBBBBBBBBBBB,,,,,,,,,,,,,,I;;;;;;;;;;;....I###                             ########...............................I...I#####
+##BBBB,,,,,,,,,B,,,,,,,,=====BBBBBBBBBBBBI....I###                             ########...............................I...I#####
+##BBBB,,,,,,,,,B,,,,,,,,,,,,,B###########I....I###                             #############I.............######I.........I#####
+##BBBB,,,,,,,,,B------,,,,,,,B###########I....I###                             #############I.............######I.........I#####
+##BBBB,,,,,,,,,B,,,,,,,,,,,,,B###########I....I###                             #############I.............######I.........I#####
+##BBBB,,,,,,,,,B,,,,,,,,,,,,,B###########I....I###                             #############I.............######I.........I#####
+##BBBB,,,,,,,,,B,,,,,,,,,,,,,B###########I....I###           #######           #############I.............######I.........I#####
+##BBBB,,,,,,,,,B=====,,,,,,,,B###########I....I###           #######           #############I~~~~~~~~~~~~~######I.........I#####
+##BBBB,,,,,,,,,B,,,,,,-------B###########I........           #######           #############I~~~~~~~~~~~~~######I.........I#####
+##BBBB,,,,,,,,,B,,,,,,,,,,,,,B###########I........           ##                #############I~~~~~~~~~~~~~######IIIIIIIIIII#####
+##B,,,,,,,,,,,,,,,,,,,,,,,,,,B###########I........           ##                #############I~~~~~~~~~~~~~######IIIIIIIIIII#####
+##B,,,,,,,,,,,,,,,,,,,,======B###########################    ########          #############I~~~~~~~~~~~~~######IIIIIIIIIII#####
+##B,,,,,,,,,,,,,,,,,,,,,,,,,,B###########################     #####            ##################################IIIIIIIII######
+##BBBBBBBBBBBBBB====,,,,,,,,,B####################            #####            ##BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB####
+###############B,,,,,,,,,,,,,B####################            #####            ##B,,,,,,,,,,,,,,,,,,,,,,,,,BB;;;;;;;;;;;;;;B####
+###############BBBBBBBBIII,,,I####################            #####            ##B,,,,,,,,,,,,,,,,,,,,,,,,,BB;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIBBB,,,BIIIIIIIIIIIIII######            #####            ##B,,,,,II,,,,,,II,,,,,,II,,BB;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            ##B,,,,====,,,,====,,,,====,BB;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            ,,,,,,,,,,,,,,,,,,,,,,,,,,,,;;;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            ,,,,,,,,,,,,II,,,,,,II,,,,,,;;;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            ,,,,,,,,,,,,II,,,,,,II,,,,,,;;;;;;;;;;;;;;;;B####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####      ########BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB####
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####      #######################################################
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            #####iiiii#######################################
+############IIIIIIIIIIIIII,,,IIIIIIIIIIIIIII######            #####            #####iiiiiiii####################################
+############IIIIII,,,,,,,,,,,,,,,IIIIIIIIIII######            #####            #####iiiiiiiiiii#################################
+############IIIIII,,,,,,,,,,,,,,,IIIIIIIIIII######            #####            #####iiiiiiiiiiiiii##############################
+############I,,,II,,,,,,,,,,,,,,,IIIIIIIIIII......            #####            #######iiiiiiiiiiiiiii###########################
+############I,,,II,,,,,,,,,,,,,,,II  II  III......            .....            ##########iiiiiiiiiiiiiii########################
+############I,,,II,,,,,,,,,,,,,,,II  II  III......            .....            #############iiiiiiiiiiiiiii############iiiiiiiii
+############IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII..I########,,,,###################################iiiiiiiiiiiiiii#iiiiiiiiiiiiiiiii
+############################################I..I########B,,,,#####################################iiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiiiii####iiiiiiiiiiiiiii#######I..I########BB,,,,#######################################iiiiiiiiiiiiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii#######I..I#########BB,,,,#########################################iiiiiiiiiiiiiiiiiiiiii##
+##iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii##########I..I##########BB,,,,###########################################iiiiiiiiiii##########
+############################################I..I###########BB,,,,########################HH#####################################
+############################################I..I############BB,,,,######################HHHHHHHH################################
+#######################IIIIIIIIIIII######IIII..IIII####BBBBBBBB,,,,#####################HHHHHHHHHHHHHH##########################
+########...............................................B,,,,,BBB,,,,#####################HHHHHHHHHHHHHHHHHH#####################
+########...............................................B,,,,,BBBB,,,,##########################HHHHHHHHHHHHHHHHHH###############
+########...............................................B,,,,,,B#BB,,,,##############################HHHHHHHHHHHHHHHHHHHH########
+##II...................................................,,,,,,,B##BB,,,,###################################HHHHHHHHHHHHHHHHHHHHHH
+##II...................................................,,,,,,,B###BB,,,,#######################################HHHHHHHHHHHHHHHHH
+##II..................H................................,,,,,,,B####BB,,,,##############################################HHHHHHHHH
+###IIIIHHHHHHHHHHHHHHHI............#####~~~###########BBBBI...I#####BB,,,,####################################################HH
+###IIIIHHHHHHHHHHHHHHHI............#######################I...I######BB,,,,#####################################################
+###IIIIHHHHHHHHHHHHHHHI............#######################I...I#######BW,,,,####################################################
+###I....HHHHHHHHHHHHHHI............#######################I...I########WW,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###I....IIIIIIIIIIIIIHI............#######################I...I########.WW,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###I....IIIIIIIIIIIIIHI~~~~~~~~~~~~#######################I...I########..WB,,,,BBBBBBBBBBBBBBBBBB--BBBBB--BBBBB--BBBBB##########
+###I.........IIIIIIIIHI~~~~~~~~~~~~#######################I...I#######.....B,,,,############,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###I.........IIIIIIIIHI~~~~~~~~~~~~#######################I...I#######.....BB,,,,###########,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+##HHHHHHHHH..IIIIIIIIHH###################################I...I#######.....#BB,,,,##########,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII..IIIIIIIIII###################################I...I#######.....##BB,,,,#########,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII..IIIIIIIIII###################################I...I#######.....###BB,,,,########,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII..IIIIIIIIII###################################I...I################BB,,,,#######,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII..IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII...I#################BB,,,,######,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII..IIIIIII..........................................I##################BB,,,,#####,,,,,,,,,,,,,,,,,,,,,,,,,,##########
+###IIIIIIII...................................................I###################BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##
+###IIIIIIII...................................................I####################BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##
+###IIIIIIII...................................................I#####################BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##
+###IIIIIIIIIIIIIIIIIII~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#############################BB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##
+###IIIIIIIIIIIIIIIIIII~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##############################BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..##
+HHHIIIIIIIIIIIIIIIIIII~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBHHHH..##
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..HH
+#HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+################################################################################################################################
+things
+start 8.0 3.0
+tube 10.5 15.5 rime-arrive
+cache 5.4 9.5 20
+hint 16.5 15.5 21
+brazier 19.5 15.5
+tablet 24.0 15.5 0
+tally 19.0 5.5 13
+cache 22.0 5.5 30
+hint 34.5 15.5 20
+foe 41.5 7.5 rimeowl
+icicle 41.5 9.3 5 14
+foe 43.0 15.5 snowdrift
+brazier 48.0 15.5
+pane 66.2 38.0 2
+cache 64.5 39.5 40
+girder 74.0 24.9 160 160 west
+greatbell 64.0 25.0
+brazier 52.0 39.5
+brazier 76.5 49.5
+brazier 68.5 58.5
+tablet 59.5 58.5 2
+foe 58.0 12.5 rimeowl
+icicle 64.5 17.5 4 40
+sheet 100.0 16.0 5
+cache 102.5 18.5 40
+brazier 84.0 15.5
+brazier 116.5 15.5
+foe 96.0 15.5 frosthound
+foe 106.0 15.5 frosthound 1
+foe 112.0 13.5 snowdrift
+shaft 88.0 11.5 36 2300
+shaft 102.0 11.5 36 2300
+shaft 113.0 11.0 36 2300
+gift 116.0 37.5 1
+hint 114.0 37.5 9
+brazier 120.5 37.5
+frame 104.0 26.5 20 15
+lantern 114.5 28.2 2
+shun 93.0 36.0 13 5
+frame 90.0 24.0 20 15
+icicle 99.5 20.3 6 22
+brazier 108.0 30.5
+foe 89.5 23.5 rimeowl
+lamp 84.0 24.5 0
+zone 83.5 24.5 1 2
+door 80.5 24.5 1 1
+tablet 83.5 49.5 3
+brazier 85.4 49.5
+brawl 82.0 43.0 25 9
+bars 81.5 49.5
+bars 107.5 49.5
+wave 89.0 49.5 frosthound 1
+wave 104.5 49.5 frosthound 1
+wave 96.0 43.5 rimeowl 2
+wave 88.5 49.5 snowdrift 2
+wave 95.5 49.5 frosthound 2
+wave 103.5 49.5 frosthound 2
+wave 96.5 49.5 iceram 3
+wave 87.5 43.5 rimeowl 3
+tablet 111.0 49.5 4
+brazier 116.0 49.5
+tally 121.0 49.5 11
+cache 120.0 49.5 40
+frame 29.0 22.0 21 19
+hint 47.5 39.5 23
+tablet 40.3 29.5 1
+bell 34.0 24.5 0 10
+brazier 35.6 29.5
+hint 38.0 29.5 22
+door 29.5 29.5 4 1
+chime 31.5 25.8 4 0
+icicle 38.0 24.3 3 16
+bell 26.0 24.5 7
+bell 18.5 33.5 4
+bell 25.5 38.5 1
+chime 19.0 24.0 2 174
+frame 15.0 20.0 14 28
+hint 25.5 29.5 24
+foe 23.0 22.5 rimeowl
+foe 17.0 31.5 rimeowl
+foe 23.0 36.5 rimeowl
+brazier 18.0 43.5
+door 15.5 25.5 2 1
+lamp 8.0 25.5 1
+cache 11.5 25.5 35
+frame 2.0 29.0 13 14
+tube 13.4 41.5 rime-tube-1
+bell 10.0 30.5 5
+chime 10.0 40.6 3 5555
+door 5.5 41.5 3 1
+heart 3.8 41.5
+sheet 26.0 44.0 3
+hatch 26.0 44.0 3 7
+shrine 19.5 58.5 3
+hint 29.0 58.5 25
+brazier 23.0 58.5
+cache 14.5 58.5 60
+sheet 45.0 59.0 2
+door 47.5 58.5 7 1
+zone 45.0 58.5 7 2
+brazier 49.0 72.5
+shun 23.0 78.0 12 3
+frame 19.0 66.5 20 14.5
+brawl 8.0 67.0 15 8
+bars 7.5 72.5 1
+bars 21.5 72.5
+wave 12.0 72.5 frosthound 1
+wave 19.0 72.5 frosthound 1
+wave 15.0 68.5 rimeowl 2
+wave 10.0 72.5 frosthound 2
+wave 17.0 72.5 iceram 3
+hint 5.4 72.5 26
+altar 5.2 80.5 6
+tube 17.0 89.5 rime-tube-2
+hint 20.6 89.5 27
+foe 56.6 89.5 frosthound
+foe 60.4 89.5 frosthound 1
+lamp 57.5 72.5 2
+zone 57.8 72.5 6 2
+door 55.5 72.5 6 1
+gate 88.5 90.5 0
+lantern 60.0 60.2 2
+lantern 63.0 63.2 2
+lantern 66.0 66.2 2
+lantern 69.0 69.2 2
+lantern 72.0 72.2 2
+lantern 75.0 75.2 2
+lantern 78.0 78.2 2
+lantern 81.0 81.2 2
+lantern 84.0 84.2 2
+tally 71.0 83.5 10
+cache 73.5 83.5 50
+tally 116.0 77.5 12
+cache 114.0 77.5 45
+arena 92.0 79.0 26 12
+gate 90.5 90.5 3
+stand 89.6 90.5
+gate 118.5 90.5 1
+boss 103.5 87.0 tam
+hearth 115.0 90.5
+brazier 96.2 90.5 1
+brazier 110.8 90.5 1
+heart 105.1 90.3 60
+tablet 121.2 90.5 5
+gate 123.0 90.5 2
+way 125.0 93.5 5
+hum 9.0 8.0 5 8
+hum 58.0 8.0 5 18
+hum 103.0 8.0 5 18
+hum 64.0 26.0 5 15
+hum 56.0 50.0 5 11
+hum 30.0 77.0 1 8
+hum 38.0 89.0 1 12
+goal 116.0 37.5
+goal 84.0 24.5
+goal 31.5 25.8
+goal 19.0 24.0 loft
+goal 8.0 25.5 loft
+goal 19.5 58.5 deep
+goal 31.5 58.5 7 deep
+goal 5.4 72.5 9 deep
+goal 5.2 80.5 deep
+goal 57.5 72.5 deep
+goal 86.5 89.5 10
+goal 105.1 90.3
+goal 115.0 90.5
+goal 125.0 93.5
+shun 33.0 58.0 11 1
+shun 4.0 73.0 3 3
+zone 5.5 79.5 9 2
+zone 91.5 90.5 10 2
+shun 45.0 60.0 2 6 cold
+shun 26.0 44.0 3 1 lamp1
+light 8.0 8.0 6 20
+stamp 27.5 15.5 clutter-h
+wall 22.0 11.6 decor-a
+wall 26.5 12.0 window
+light 22.0 11.0 0 12
+stamp 25.5 5.5 clutter-g
+wall 21.0 4.0 decor-c
+stamp 28.4 5.5 decor-k
+light 23.0 4.0 3 10
+stamp 35.5 15.5 clutter-d
+light 41.0 5.0 6 22
+light 64.5 38.6 3 5
+wall 64.0 25.0 landmark-a
+stamp 73.4 58.5 feature-b
+light 64.0 22.0 6 34
+light 64.0 45.0 6 26
+light 56.0 55.0 5 16
+stamp 89.0 15.5 clutter-g
+stamp 78.2 15.5 clutter-e
+stamp 107.5 15.5 clutter-d
+light 116.0 34.0 6 16
+light 98.0 26.0 6 24
+light 84.0 22.0 5 12
+light 91.5 30.3 6 10
+wall 87.9 48.0 decor-i
+wall 96.0 47.7 decor-h
+wall 100.0 45.3 decor-e
+light 94.0 44.5 6 20
+wall 115.5 45.3 feature-c
+stamp 113.5 49.5 clutter-b
+stamp 118.0 49.5 clutter-h
+light 115.0 45.0 0 14
+wall 47.6 38.0 decor-g
+light 44.0 30.0 5 12
+wall 38.5 26.3 window
+light 38.0 26.0 0 12
+light 22.0 28.0 6 22
+light 22.0 40.0 6 16
+wall 12.9 23.1 decor-j
+light 9.0 22.0 5 12
+wall 10.0 35.4 feature-a
+light 10.0 33.0 5 16
+light 27.5 55.0 6 14
+light 14.5 57.0 3 5
+light 27.5 46.5 6 8
+light 36.0 58.0 6 6
+light 40.0 58.0 6 7
+light 46.0 64.0 6 9
+light 15.0 68.5 6 18
+light 6.0 77.5 6 9
+wall 21.8 87.9 decor-f
+light 38.0 88.0 6 20
+wall 85.5 86.8 decor-l
+light 72.0 81.0 3 6
+light 103.5 81.0 6 30
+wall 17.0 9.5 pillar-top
+wall 17.0 15.6 pillar-foot
+wall 17.0 14.2 pillar-mid
+wall 17.0 12.2 pillar-mid
+wall 34.0 24.5 pillar-top
+wall 34.0 29.6 pillar-foot
+wall 34.0 28.2 pillar-mid
+wall 34.0 26.2 pillar-mid
+wall 84.0 43.5 pillar-top
+wall 84.0 49.6 pillar-foot
+wall 84.0 48.2 pillar-mid
+wall 84.0 46.2 pillar-mid
+wall 104.0 43.5 pillar-top
+wall 104.0 49.6 pillar-foot
+wall 104.0 48.2 pillar-mid
+wall 104.0 46.2 pillar-mid
+wall 94.0 79.5 pillar-top
+wall 94.0 90.6 pillar-foot
+wall 94.0 89.2 pillar-mid
+wall 94.0 87.2 pillar-mid
+wall 94.0 85.2 pillar-mid
+wall 94.0 83.2 pillar-mid
+wall 94.0 81.2 pillar-mid
+wall 117.0 79.5 pillar-top
+wall 117.0 90.6 pillar-foot
+wall 117.0 89.2 pillar-mid
+wall 117.0 87.2 pillar-mid
+wall 117.0 85.2 pillar-mid
+wall 117.0 83.2 pillar-mid
+wall 117.0 81.2 pillar-mid
+wall 17.2 11.4 decor-b
+spot 103.5 86.0 after 130 90
+say bell The ringers' bell. Nobody has pulled its rope since the ice came.
+say bell The smallest of three sisters. She was never late.
+say bell The middle one of three sisters. Somebody has to be.
+say bell The largest of three sisters. When she spoke, the snow came down.
+say bell The clock's own bell. It struck the hours, until a quarter to four.
+say chime A large bell of light by the door. It is listening.
+say chime Three bells of light, each of another size. They are listening.
+say chime Four small bells of light, all of one size. The clock above them has stopped at a quarter to four.
+say after Nine knots in his scarf, all of them tied the same way. The tenth is by another hand.
+say goal-0 A second leap lies east, in a pit beyond the snow. Cross the chasm. Where the snow ends, drop down the throat of ice.
+say goal-1 The first lamp hangs west of the pit, over the water. Out of the pit: leap, leap again in the air, and dash straight up.
+say goal-2 West of the chasm, up the smooth ice, a bell rope ends in ice. Light the brazier under it: the door waits for that bell.
+say goal-3 The top door of the belfry waits for three bells. Spit at them in the order of its lights: large light, large bell.
+say goal-4 A lamp hangs in the ringers' loft, behind the top door of the belfry. The bells have opened that door.
+say goal-5 The Lance lies in the vault under the belfry. The way in: the belfry's floor is thin ice at its east end. Stand on it.
+say goal-6 Ice shuts the vault in, too thick to melt. Let the Lance go at its east wall. It burns a way out.
+say goal-7 Water runs under the vault, and west beyond it the ice of a nook glows. Stand on that ice, and let the Lance go down.
+say goal-8 A pale flame stands on the altar under the nook. Touch it. It is cold: ice holds you then, and water freezes under you.
+say goal-9 A lamp hangs east of the lake, up a chimney of ice. Run out on the water with pale fire, and climb the ice with it.
+say goal-10 Three lamps burn: Tam's gate will open. Pale fire climbs the ice shaft. A long stair goes down from the chasm floor.
+say goal-11 Tam sat down for a moment, years ago, and the ice has held him since. The ice is your enemy down there. He is not.
+say goal-11 It is dark in his hall now. His ice likes the dark.
+say goal-11 The ice is gone, and he is still cold. You are the warmest thing in his hall.
+say goal-11 He has let go of something that he kept warm all these years. It lies between his hands, and it is for you.
+say goal-12 His hearth stands beside him and has been cold for years. Stand in its mouth until it has taken your fire.
+say goal-13 The way down is right of the hearth. Let him sleep. I have gone ahead.

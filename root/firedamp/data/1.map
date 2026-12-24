@@ -1,0 +1,441 @@
+name The Cinder Galleries
+size 128 96
+grid
+#####          #################################################################################################################
+#####          #################################################################################################################
+#####          ################################################                      ###########################################
+#####          ########################################..........                    ###########################################
+#####          #######################################............                   ###########################################
+#####          #######################################............                   #####WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW##
+#####          ########################################....###...                    #####W;;;;;;;;;;;;;;;;;;;;|;;;;;;;;;;;;;W##
+#####          ################################################                      #####W;;;;;;;;;;;;;;;;;;;;|;;;;;;;;;;;;;W##
+#####          ################################################                      #####W;;;;;;;;;;;;;;;;;;;;|;;;;;;;;;;;;;W##
+#####          #############################,,,,,,,,,,,,,,#####                   ........;;;;;;;;====;;;;;;;;;|;;;;====;;;;;W##
+#####          #############################,,,,,,,,,,,,,,#####                   ........;;;;;;;;|;;|;;;;;;;;;|;;;;|;;|;;;;;W##
+######         #############################,,,,,,,,,,,,,,#####                   ........;;;;;;;;|;;|;;======;W;;;;|;;|;====W##
+######         ##########################BBBBBBBB====BBBBBBBB##                   ........;;;;;;;;|;;|;;;|;;|;;W;;;;|;;|;|;;|W##
+######         ##########################B,,,,,,,,,,,,,,,,,,B##                      #####WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW##
+######          #########################B,,,,,,,,,,,,,,,,,,B##                      ###################%%%%####################
+######          #########################B,,,,,,,,,,,,,,,,,,B##                      ##ddddddddddddddddd%%%%dddddddddddddddddddd
+######          ############......#######B,,,,,,,,,,,,,,,,,,BB,,                     ##ddddddddd########%%%%dddddddddddddddddddd
+######          #########...........#####B,,,,,,,,,,,,,,,,,,BB,,                     ################...%%%%####################
+####..          ..#....................W.,,,,,,,,,,,,,,,,,,,,,,,                     #############............#####BBBBBBBBBBBB#
+####...        ...#....................W.,,,,,,,,,,,,,,,,,,,,,,,                     ############..............####B,,,,,,,,,MB#
+####...................................W.,,,,,,,,,,,,,,,,,,,,,,,                     ###########................###B,,,,,,,,,MB#
+####...............................===.W.,,,,,,,,,,,,,,,,,,,,,,,                     ###########................###B,,,,,,,,,MB#
+####...............................|.|.W.,,,,,,,,,,,,,,,,,,,,,,,                     ##########....................,,,,,,,,,,MB#
+#########################....############BBBBBBBBBBBBBBBBBBBBBB ==========           ##########....................,,,,,,,,,,MB#
+###########cccccccc######....#############ccccccccccc########BB   |    |           ................................,,,,,,,,,,MB#
+ccccccccccccccccccc#######~~##############cccccccccccccccccccBB   |    |          ..............................BBBBBBBBBBB,,MB#
+ccccccccccccccccccc#########################cccccccccccccccccBc   |    |          ..............................##########B,,MB#
+ccccccccccc############..........##############################                   ..............................##########B,,MB#
+##BBBBBBBBBBBBBBBB###..............#######fff######fff#########                    ...............---....----..###########B,,MB#
+##B,,,,,,,,,,,,,,B#..................ccc#fffff####fffff########           ========== ############~~~~~~~~~M~~~~###########B,,MB#
+##B,,,,,,,,,,,,,,B#...................ccfffffff##fffffff#######              |   |   ############~~~~~~~~~~~~~~###########B,,MB#
+##B,,,,,,,,,,,,,,B#.............................................             |   |   ############~~~~~~~~~~~~~~~~....#####B,,MB#
+##B,,,,,,,,,,,,,,................................................            |   |   #############~~~~~~~~~~~~~~~....#####B,,MB#
+##B,,,,,,,,,,,,,,.......=====.....................................                   ##############~~~~~~~~~~~~~~....#####B,,MB#
+##B,,,,,,,,,,,,,,.................................................                   #BBBBBBBBBBBBBBBBBBBBBBBBBB####.BBBBBB,,MB#
+##B,,,,,,,,,,,,,,................................................                    #B,,,,,,,,,,,,,,,,,,,,,,,,,,,,..,,,,,,,,MB#
+##B...BBBBBBBBBBBBB.............................................                     #B,,,,,,,,,,,,,,,,,,,,,,,,,,,,..,,,,,,,,MB#
+##B...B############..............====.######################### =========            #B,,,,,,,,,,,,,,,,,,,,,,,,,,,,..,,,,,,,,MB#
+##B...B############..................##########################   |   |              #B,,,,,,,,,,,,,,,,,,BBBBBBBBBB.BMMMMMMMMMB#
+###...###############...............####...####################   |   |              #B,,,,,,,,,,,,,,,,,,,,,,,,B##...###########
+###...################..............##.......##################   |   |              #B,,,,,,,,,,,,,,,,,,,,,,,,B##...###########
+###...#################............%%.........#################           ----     .....,,,,-----------------,,B##...###########
+###...##################..........#%%%.......cccc##############                   ....,..,,,|,,,,,,,,,,,,,,|M,,B##...###########
+#dd...ddddd######ccccccccc......ccc%%%cc...cccccccccc##########                  .....,...,,|,,,,,,,,,,,,,,|M,,B##...###########
+ddd...ddddd######ccccccccccccccccccccccccccccccccccccccccc#####       ----       .....,...,,,,,,,,,,,,,,,,,,M,,B##...###########
+ddd...ddd#########ccccccccccccccccccc###########cccccccccccccc#                   ....,..,,,,,,,,,,,,,,,,,,,M,,B##...###########
+###.........###..........#######ffffffffffff#########cccccccccc                    ...,.,,,,,,,,,,,,,,,,,,,,M,,B##...###cccccccc
+###.........................##ffffffffffffff............#cccccc            ======== BBBBBMMMMMMMMMMMMMMMMMMMMBBB##...ccccccccccc
+###.........................ffffffffffffffff............#######              |   |  #####################ccccccccc...ccccccccc##
+##..........................ffffffffffffffff............#######              |   |  ###ccccccccccccccccccccccccccc...cc#########
+##.......................................................######              |   |   cccccccccccccccccccccccccc###...###########
+###....................................................,,,,,,,B                      ############################........#######
+####...................................................,,,,,,,B                      ##########......#########..............####
+######.................................................,,,,,,,B                      ########..........#2####................###
+##########..............BBBB...........................,,,,,,,B =========            #######............2###..................##
+##########kkkkkkkkkkkkkkkBBkkkkkkkkkkkkkkkkkkBBBBBBBBBBBBBBB,,B   |   |              ###................2.....................##
+##########kkkkBBBBkkkkkkkBBkkkkkkkkBBBBBkkkkkBBBBBBBBBB####B,,B   |   |              ###................2.....................##
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,B   |   |              ,,,................2....................#cc
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,B                      ,,,................2...................cccc
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,B                      cccccccccc.........2.#####cc........ccccccc
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,BB                    rrrrrrrrrrrrrrrrrrrrrrrrrrrr~~~~#....rrrrccc
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,,,                     ,ccBBBBBBBBBBBBBBBBBBccccccccccc....#######
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,,,                    ,,,,,,,,,,,,,,,,,,,,,Bccccccc####6666#######
+##########kkkkkBBkkkkkkkkBBkkkkkkkkkBBBkkkkkkBBBBBBBBBB####B,,,,                    ,,,,,,,,,,,,,,,,,,,,,B###########6666#######
+###############BB###################BBB######BBBBBBBBBB####B,,,,                    ,,,,,,,,,,,,,,,,,,,,,B###########....#######
+###############BB###################BBB###############d####B,,,,                    ,,,,,,,,,,,,,,,,,,,,,B###########....#######
+#####dddddddd###########################ddddddddddddddd####BBBBB                    ,,,,,,,,,,,,,,,,,,,,,B##BBBBBBBBB,,,,,,BBB##
+####dddddddddddddddddddddddddddddddddddddddddddddddddddddddd#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,B##B,,,,,,,,,,,,,,,,B##
+####ddddddddddddddddddddddddddddddddddddddddddddddddddddddd#########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+#####dddddddddddddddddddddddddddBBBBBBBBBBBBBBBBBBBBBBBBBB##########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+#######################dddddddddB,,,,,,,,,,,,,,,,,,,,,,,,B##########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+HHHH############################B,,,,,,,,,,,,,,,,,,,,,,,,B##########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+HHHHHHHH########################B,,,,,,,,,,,,,,,,,,,,,,,,B##########################################B,,,,B##BBBBBBBBBBBB333BBB##
+HHHHHHHHHHH#####################B,,,,,,,,,,,,,,,,,,,,,,,,B##########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+HHHHHHHHHHHHHHH#################B,,,,,,,,,,,,,,,,,,,,,,,,B##########################################B,,,,B##B,,,,,,,,,,,,,,,,B##
+HHHHHHHHHHHHHHHHHH########BBBBBBB,,,,,,,,,,,,,,,,,,,,,,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,B##B,,,,,,,,,,,,,,,,B##
+HHHHHHHHHHHHHHHHHHHHHH####B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B##B,,,,,,,,,,,,,,,,B##
+###HHHHHHHHHHHHHHHHHHHHHH#B,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B##BBBBBBBBBBBBBBBBBB##
+#######HHHHHHHHHHHHHHHHHHHB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B######################
+##########HHHHHHHHHHHHHHHHB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,B######################
+##############HHHHHHHHHHHHB,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,--M--,,,,,,,,,,,,,,,--M--,,,,,,,,,,,,,,B######################
+#################HHHHHHHHHB,,,,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,,,,,M,,,,,,,,,,,,,,,,,,,M,,,,,BBBBBBBBBBBB######################
+#####################HHHHHB,,,,BHHHH#####################BBBBBB,,,,,M,,,,,,,,,,,,,,,,,,,M,,,,,BBBBBB############################
+########################HHB,,,,BHHHHH####################BBBBBB,,,,,M,,,,,----M----,,,,,M,,,,,BBBBBB############################
+##########################B,,,,BHHHHHHH#####BBBBBBBBBBBBBBBBBBB,,,,,M,,,,,,,,,M,,,,,,,,,M,,,,,BBBBBBBBBBBBBBBBBBB###############
+##########################B,,,,BHHHHHHHH#####.............,,,,X,,,,,M,,,,,,,,,M,,,,,,,,,M,,,,,X,,,,.............################
+##########################B,,,,BHHHHHHHHH####.............,,,,X,,,,,M,,,,,,,,,M,,,,,,,,,M,,,,,X,,,,.............################
+##########################B,,,,B#HHHHHHHHHH##.............,,,,,,,,,,M,,,,,,,,,M,,,,,,,,,M,,,,,,,,,,.............################
+HHHHHHHHHHHHHHHHHHHHHHHHHHB,,,,B##HHHHHHHHHH#.............,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.............################
+HHHHHHHHHHHHHHHHHHHHHHHHHHB,,,,BHHHHHHHHHHHHH.............,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.............################
+HHHHHHHHHHHHHHHHHHHHHHHHHHB,,,,BHHHHHHHHHHHHrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrH##############
+HHHHHHHHHHHHHHHHHHHHHHHHHHBBBBBBHHHHHHHHHHHH#####################################################################HHHHHHHHHHHHHHH
+#############HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#####################################################################HHHHHHHHHHHHHHH
+#########################################HHHHHH########HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+##########################################HHHH###################################################HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+################################################################################################################################
+things
+hint 9.5 22.5 0
+tube 16.5 22.5 cinder-wake
+start 10.0 3.0
+barrel 36.5 20.5
+hint 25.5 22.5 1
+tube 30.5 22.5 cinder-name
+hint 31.5 22.5 2
+lantern 31.5 18.0 3
+foe 36.8 22.0 drip
+foe 46.5 10.5 sootbat
+tablet 50.5 10.5 2
+cache 55.5 10.5 30
+tablet 44.5 22.5 0
+tube 46.5 22.5 cinder-fire
+lamp 51.5 22.5 0
+tube 57.5 22.5 cinder-lamps
+hum 67.0 18.0 5 14
+hint 65.5 22.0 13
+foe 66.0 7.0 sootbat
+foe 81.0 6.0 sootbat
+foe 82.8 32.0 sootbat
+foe 65.0 40.0 sootbat
+foe 79.0 50.0 sootbat
+foe 84.5 22.0 drip
+foe 63.5 31.0 drip
+foe 84.5 39.0 drip
+foe 63.5 48.0 drip
+foe 78.0 28.0 drip
+lantern 79.5 33.0 5
+lantern 68.5 40.0 4
+lantern 79.5 51.0 5
+cache 76.0 40.0 20
+tally 56.5 5.5 1
+foe 60.5 4.0 drip
+shrine 67.5 66.5 0
+hint 70.5 66.5 6
+gate 88.5 66.5
+foe 80.0 66.0 husk
+foe 106.5 10.5 sootbat
+tally 123.5 10.5 3
+foe 93.5 12.5 husk
+barrel 99.5 12.5
+barrel 100.5 12.5
+foe 103.5 12.5 fuseworm
+foe 114.5 12.5 husk
+barrel 120.5 12.5
+lantern 94.0 6.0 3
+lantern 106.0 6.0 3
+lantern 118.0 6.0 3
+cache 120.5 12.0 25
+lever 114.5 24.5 1
+door 113.5 33.5 1 1
+heart 106.5 33.0
+cache 100.5 33.0 25
+foe 91.0 28.0 husk
+foe 103.0 18.5 drip
+foe 108.0 19.0 drip
+foe 99.0 19.0 sootbat
+tablet 111.6 24.2 1
+tube 117.5 24.5 cinder-copper
+altar 120.5 24.5 1
+coil 120.5 37.5 2
+hint 122.0 23.5 5
+lantern 124.0 19.0 27
+door 117.6 37.5 2 1
+wave 94.5 40.5 husk 1
+wave 101.5 40.5 husk 1
+coil 89.5 46.5 3
+lamp 94.5 46.5 1
+brawl 87.0 35.0 24 12
+bars 111.5 37.0
+bars 87.5 46.0
+wave 104.0 38.0 sootbat 2
+wave 94.0 38.0 sootbat 2
+wave 99.0 38.0 sootbat 2
+wave 92.0 46.0 husk 3
+wave 105.0 46.0 husk 3
+wave 99.0 46.0 toad 3
+door 86.5 46.0 3 1
+lantern 113.2 36.0 1
+hum 100.0 44.0 6 15
+cache 109.0 46.0 20
+foe 97.0 58.0 husk
+foe 119.0 53.0 toad
+foe 101.0 53.0 fuseworm
+tally 124.0 54.0 2
+cache 121.5 59.0 40
+foe 42.5 36.5 husk
+foe 51.5 36.5 husk
+tablet 55.5 36.5 3
+foe 24.0 27.5 sootbat
+foe 33.0 28.0 sootbat
+foe 20.0 36.0 fuseworm
+foe 31.0 42.0 toad
+lantern 28.0 29.0 4
+cache 26.0 32.0 20
+keg 34.0 43.0
+tally 42.5 41.0 0
+gift 9.5 35.5 0
+hint 11.5 35.5 8
+foe 13.0 35.0 husk
+foe 15.5 55.0 toad
+foe 37.0 55.0 toad
+foe 26.0 53.0 drip
+foe 21.0 47.0 sootbat
+lamp 49.5 54.0 2
+tablet 47.0 54.0 4
+foe 53.0 49.0 drip
+cache 30.0 62.0 45
+lever 57.5 54.5 4
+door 62.5 65.0 4 1
+tablet 91.5 66.5 5
+gate 97.5 80.5 3
+gate 59.5 80.5 1
+arena 58.0 76.2 41 15
+boss 70.0 89.0 hundredweight
+cache 47.0 89.0 30
+cache 110.0 89.0 30
+gate 32.5 80.5 2
+hearth 44.5 80.5
+way 29.5 90.5 2
+cache 112.5 71.5 80
+heart 112.5 76.5 0 1
+lantern 64.5 78.0 7
+lantern 72.5 78.0 7
+lantern 84.5 78.0 7
+lantern 92.5 78.0 7
+niche 93.5 38.2
+niche 101.5 38.2
+niche 59.5 32.5
+niche 85.5 86.5
+niche 91.0 25.5
+lantern 55.8 78.0 29
+hint 32.5 22.0 3
+goal 51.5 22.5
+goal 67.5 66.5
+goal 114.5 24.5 east
+goal 120.5 24.5 east
+goal 120.5 37.5 east
+goal 94.5 46.5 east
+goal 89.5 46.5 east
+goal 9.5 35.5 west
+goal 49.5 54.0 west
+goal 57.5 54.5 west
+goal 88.5 66.5
+goal 59.5 80.5
+goal 44.5 80.5
+goal 29.5 90.5
+callbell 62.4 17.0 4
+callbell 62.4 32.0 2
+callbell 85.4 62.0 0
+wall 45.0 17.0 window
+wall 51.3 15.0 decor-b
+wall 72.0 42.6 tackle
+wall 72.0 40.8 links
+wall 72.0 39.8 links
+wall 72.0 38.8 links
+wall 72.0 37.8 links
+wall 76.0 39.6 tackle
+wall 76.0 37.8 links
+wall 76.0 36.8 links
+wall 76.0 35.8 links
+wall 76.0 34.8 links
+wall 76.0 33.8 links
+wall 76.0 32.8 links
+wall 76.0 31.8 links
+wall 76.0 30.8 links
+wall 76.0 29.8 links
+stamp 67.6 22.0 feature-a
+light 74.0 12.0 0 26
+wall 119.0 20.6 decor-c
+stamp 100.0 46.0 feature-b
+wall 93.5 38.2 decor-e
+wall 101.5 38.2 decor-e
+stamp 92.5 59.0 clutter-e
+wall 6.0 32.0 window
+wall 14.0 32.0 window
+wall 65.5 82.0 arch
+wall 74.2 82.0 arch
+wall 82.8 82.0 arch
+wall 91.5 82.0 arch
+wall 37.0 70.5 pillar-top
+wall 37.0 80.6 pillar-foot
+wall 37.0 79.2 pillar-mid
+wall 37.0 77.2 pillar-mid
+wall 37.0 75.2 pillar-mid
+wall 37.0 73.2 pillar-mid
+wall 41.0 70.5 pillar-top
+wall 41.0 80.6 pillar-foot
+wall 41.0 79.2 pillar-mid
+wall 41.0 77.2 pillar-mid
+wall 41.0 75.2 pillar-mid
+wall 41.0 73.2 pillar-mid
+wall 47.0 70.5 pillar-top
+wall 47.0 80.6 pillar-foot
+wall 47.0 79.2 pillar-mid
+wall 47.0 77.2 pillar-mid
+wall 47.0 75.2 pillar-mid
+wall 47.0 73.2 pillar-mid
+wall 51.0 70.5 pillar-top
+wall 51.0 80.6 pillar-foot
+wall 51.0 79.2 pillar-mid
+wall 51.0 77.2 pillar-mid
+wall 51.0 75.2 pillar-mid
+wall 51.0 73.2 pillar-mid
+wall 54.0 73.5 window
+wall 112.0 68.5 decor-f
+wall 122.0 68.5 decor-f
+wall 113.0 75.0 slit
+wall 121.0 75.0 slit
+wall 43.0 13.5 pillar-top
+wall 43.0 22.6 pillar-foot
+wall 43.0 21.2 pillar-mid
+wall 43.0 19.2 pillar-mid
+wall 43.0 17.2 pillar-mid
+wall 43.0 15.2 pillar-mid
+wall 60.0 13.5 pillar-top
+wall 60.0 22.6 pillar-foot
+wall 60.0 21.2 pillar-mid
+wall 60.0 19.2 pillar-mid
+wall 60.0 17.2 pillar-mid
+wall 60.0 15.2 pillar-mid
+wall 88.0 35.5 pillar-top
+wall 88.0 46.6 pillar-foot
+wall 88.0 45.2 pillar-mid
+wall 88.0 43.2 pillar-mid
+wall 88.0 41.2 pillar-mid
+wall 88.0 39.2 pillar-mid
+wall 88.0 37.2 pillar-mid
+wall 110.0 35.5 pillar-top
+wall 110.0 37.6 pillar-foot
+wall 97.5 54.5 decor-k
+wall 24.5 38.5 decor-n
+stamp 46.5 36.5 clutter-d
+hang 76.5 2.5 hang-b
+hang 29.5 76.5 hang-a
+hang 13.5 47.5 hang-a
+hang 103.5 62.5 hang-b
+wall 36.5 34.5 decor-d
+wall 40.5 53.5 decor-g
+wall 59.5 88.5 decor-k
+stamp 81.5 28.5 clutter-f
+wall 57.0 16.6 decor-l
+stampm 87.5 28.5 clutter-d
+wall 25.5 49.5 decor-h
+hang 26.5 17.5 hang-a
+stampm 20.5 22.5 clutter-h
+hang 69.5 2.5 hang-b
+wall 117.5 74.5 decor-m
+hang 9.5 46.5 hang-a
+wall 105.5 23.5 decor-n
+stampm 75.5 66.5 clutter-d
+wall 98.5 24.5 decor-g
+wall 117.5 68.5 decor-h
+wall 5.5 50.5 decor-k
+stamp 53.5 54.5 clutter-h
+hang 93.5 76.5 hang-b
+stampm 54.5 80.5 clutter-g
+wall 74.5 85.5 decor-m
+hang 102.5 6.5 hang-b
+wall 19.5 53.5 decor-i
+stamp 88.5 12.5 clutter-b
+hang 113.5 6.5 hang-b
+wall 115.5 55.5 decor-o
+wall 52.5 32.5 decor-o
+stampm 80.5 46.5 clutter-g
+wall 59.5 32.5 decor-e
+stampm 106.5 27.5 clutter-g
+stampm 69.5 53.5 clutter-d
+stampm 86.5 58.5 clutter-h
+hang 97.5 6.5 hang-a
+wall 101.6 65.5 decor-i
+stamp 84.5 66.5 clutter-d
+stampm 71.5 22.5 clutter-f
+stampm 67.5 36.5 clutter-f
+wall 104.5 86.5 decor-h
+stamp 16.5 35.5 clutter-h
+hang 17.5 46.5 hang-b
+wall 21.5 32.5 decor-m
+wall 85.5 86.5 decor-e
+hang 9.5 29.5 hang-a
+hang 111.5 52.5 hang-b
+stamp 65.5 53.5 clutter-b
+wall 42.5 32.5 decor-i
+hang 83.5 2.5 hang-a
+wall 95.6 63.2 decor-a
+wall 91.0 25.5 decor-e
+hang 56.2 31.5 hang-c
+hang 21.5 46.5 hang-c
+spot 83.5 87.5 after 150 60
+say decor-a The first level. Six more below it, if you believe the people who came up.
+say decor-b The needle stands a hair below the red. It has stood there for years.
+say decor-c A good pick, hung up by somebody who meant to come back for it.
+say decor-d The night shift, a tag for each. One hook is empty: that one never took theirs off.
+say decor-e A niche for a small fire. Whoever passed put something on it, as a matter of course.
+say decor-e Candle ends, a button, half a biscuit. Small things, for a small fire.
+say decor-f A survey of the seam. The circle says: warm here. Somebody has written beside it: too warm.
+say decor-f The same survey, a year later. The circle is larger.
+say decor-g It has stopped. The shift that it was counting never came to an end.
+say decor-g This one stopped, too, four hours after the other. Four hours are a long time down here.
+say decor-h Steam, water, air. The wheel has rusted fast and will not turn again, for anybody.
+say decor-h Somebody has tied a rag round the wheel. That means: not this one.
+say decor-h If you lay your ear on the pipe, you can hear the next pipe.
+say decor-i Hooks for the lamps of a whole shift. Two of them came back.
+say decor-i Lamp room, rule one: who has no lamp stays up. Rule two: who has one goes down.
+say decor-i The glass is black on the inside. That one went out slowly.
+say decor-k Two caps, and a lamp on each. The oil in them has dried up.
+say decor-k Under the brim somebody has scratched a line for every shift. There is no room left.
+say decor-k They have been put down with care, side by side, facing the way out.
+say decor-l One ring: stop. Two: up. Three: down. For what happened there was no ring.
+say decor-m Two coats and a shovel. In one of the pockets is a crust of bread, wrapped in paper.
+say decor-m A name is sewn into the collar, and below it, smaller, the name of whoever wore it before.
+say decor-n Drills, and forty yards of rope. A note says: not long enough.
+say decor-n The drills are sharp. Somebody did that on the last day, although it was the last day.
+say decor-o The day shift painted it for the night shift. It winks at everybody who goes down.
+say decor-o Another sun. This one was painted from memory.
+say callbell One rope for all the landings. At the top of it somebody sat in the winding house, and listened.
+say callbell The rope is still taut.
+say callbell The last bell. Whoever rang down here wanted to go home.
+say hang-a It used to lift things. Now it only points down.
+say hang-c A cage for one small bird, its door open. Where one of these hangs, look at the air before you spit.
+say hang-c Another cage. It knew before anybody else.
+say feature-a The wheel of pit seven. It let down more people than it brought up. It stands still: whoever goes down has to climb.
+say feature-b She pulled eleven tons up the shaft in a minute. Then somebody asked her to wait.
+say after Chalk on the cab: forty down, forty up, line after line. The last line says: thirty-nine up.
+say door-3 It does not open from this side.
+say door-4 It does not open from this side.
+say goal-0 The first lamp hangs in the tally hut, to the right of you. Wood bars the way. Set it alight, then push through.
+say goal-1 At the bottom of the shaft, left of the great gate, lies the Jet: a fire that reaches far. Take it with you.
+say goal-2 Climb to the tally hut and cross the shaft. Past the flooded pumps is a lever. It opens a door, far below.
+say goal-3 At the end of that same gallery grows a green crystal. Touch it. Copper: fire that runs along metal.
+say goal-4 Go down behind the crystal. There is a coil of wire, and only green fire wakes it.
+say goal-5 The engine house shuts behind you. Clear it, and the bars go up again. One of the lamps is in there.
+say goal-6 A last coil hangs at the west wall of the engine house. Green fire again: it opens the way back to the shaft.
+say goal-7 Far in the west, where the gas galleries end, lies the Dash. Do not spit where the air glitters: it goes off.
+say goal-8 One lamp is down in the sump. The air on its floor is bad, and no fire burns in it. Leap, and dash across.
+say goal-9 Beside that lamp stands a lever. It opens the way to the foot of the shaft, so you need not climb back.
+say goal-10 The great gate at the foot of the shaft has seen all three. It sinks for whoever stands before it.
+say goal-11 Mind the train. It knows nothing but its rails, and now and then it has to stop and catch its breath.
+say goal-12 The hearth is left of the hall, and it is cold. Stand in its mouth until it has taken your fire.
+say goal-13 The way down is left of the hearth. I have gone ahead. Mind the roots.

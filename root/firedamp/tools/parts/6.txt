@@ -1,0 +1,25 @@
+# The Salt Cathedral: white, rose and violet salt, glass, gold leaf; light goes through things.
+singer-robe  38 60  19 10  a singer of salt from the front: a robe that ends in crystals and touches nothing; joint at the neck
+singer-head  26 28  13 25  its head: a porcelain face, eyes shut, mouth shut
+singer-sings 26 28  13 25  the same, mouth open, light in it
+singer-hand  16 14   2  7  a thin hand, pointing right
+prism-body   34 30  17 16  a spider of cut crystal from the side: facets of several colours; joint in its middle
+prism-leg    30  9   2  4  its leg, pointing right: a long splinter
+prism-eye    12 12   6  6  its eye, glowing
+salter-body  24 17  12 13  a small crab of rock salt
+salter-leg   11  6   1  2  its leg, pointing right
+censer       26 34  13  2  a censer on a chain, swinging, blue smoke; joint on top
+choir-robe   54 92  27 14  one of the Choir, taller and older than the singers: robe with gold leaf; joint at the neck
+choir-a      40 44  20 40  the head of the first: an old man, mouth shut
+choir-a-sings 40 44 20 40  singing
+choir-b      40 44  20 40  the head of the second: a woman with a crown of salt
+choir-b-sings 40 44 20 40  singing
+choir-c      40 44  20 40  the head of the third: a child
+choir-c-sings 40 44 20 40  singing
+choir-hand   26 21   3 10  a hand, palm up, pointing right
+choir-halo   60 60  30 30  a ring of crystals behind the head, neutral white, glowing (the game tints it)
+great-face  176 200 88 100 what they become together: one enormous face of salt from the front, cracked, eyes and mouth are dark holes
+great-lid    44 22  22 11  an eyelid of it, shut (left and right alike)
+great-jaw   108 66  54  8  its lower jaw
+great-hand   96 80  10 40  its hand, pointing right
+salter-claw   15 11   2  7  a rose salt pincer, the larger of the pair snaps up to warn

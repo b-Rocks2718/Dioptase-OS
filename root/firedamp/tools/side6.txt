@@ -1,0 +1,14 @@
+# What lies beside the way through the Salt Cathedral: nobody needs it to get on, so
+# tools/walk6.txt passes by. Every line below is a script of its own for
+#   tools/play.py 6 "LINE"
+# which fails if one of these no longer gives what it has. All at once, with what the
+# other strata have of this kind:
+#   tools/check.py sides
+
+# The horn in the cloister: fire warms it until it says back what was sung there last,
+# and the last of those notes drives the salt out of its mouth, with the embers in it.
+goto 17 44 wait 30 tap 1 shootat 13.2 43 60 wait 1000 used horn 0
+
+# A splinter in its little house, the one on the way to the Choir: three fires, three
+# notes, a chord, and embers.
+goto 57.5 64 wait 60 tap 1 wait 4 shootat 56.1 62.2 8 wait 60 tap 2 wait 4 shootat 56.1 62.2 8 wait 60 tap 3 wait 4 shootat 56.1 62.2 8 wait 200 used chime 3

@@ -1,0 +1,119 @@
+# The Rime Vaults from the frozen fall to the hearth, on foot, for
+#   tools/play.py 4 "$(cat tools/walk4.txt)"
+# The autopilot finds the ways itself; keys are pressed only where something has
+# to be done that it knows nothing about: braziers, bells, the lance.
+
+wait 200
+
+# Down the frozen fall, through the weigh house, up the post to the clerk's loft.
+walk tablet 0
+walk tally 13 wait 60
+
+# East over the snowfield, down the throat of ice to the second leap, and out
+# of its pit with it.
+walk gift 1 wait 60 expect gifts 7
+walk lamp 0 wait 80 expect lamps 33 signal 1 1
+
+# Out by the door the lamp opens, down the chasm to the stores: they fight
+# among the racks, and behind them is the pantry.
+walk tablet 3
+walkto 88 49.5
+fight 3000
+wait 30 signal 63 0
+walk tablet 4 wait 30
+walk tally 11 wait 60
+
+# Back in the chasm: up the east face of the column in its middle to the niche
+# in its head. The pane of ice across it gives way to a warm body, and behind
+# it stands a chest.
+nthwalk cache 2 wait 60
+
+# West up the ice lift, which nobody leaves upwards without the second leap, to
+# the ringers. Fire in the brazier under the bell rope frees it, and what the
+# bell breaks was in front of the belfry's door.
+walk tablet 1
+walkto 38 29.5 left+fire 14 await 4 900 wait 60
+
+# The owls of the belfry first: a spit that goes astray among the bells rings
+# one, and a wrong note puts the lights out again. A note wakes those that
+# sleep out of sight on their beams, so that none is left for later. Then the
+# bells in the order of the lights, the deepest first: the loft opens, and the
+# lamp is there. (Wick may arrive under a bell at a run and slide on: each
+# place is walked to twice before he aims. An owl that the hunt has left may
+# take a note with its own body: then the whole row is rung once more.)
+walkto 26 29.5 wait 15 walkto 26 29.5 up+fire 10 wait 60
+hunt rimeowl 2400
+tap 1 wait 10 expect hue 0
+try 4 signal2 1 (
+walkto 25.5 39.5 wait 15 walkto 25.5 39.5 up+fire 10 wait 40
+walkto 26 29.5 wait 15 walkto 26 29.5 up+fire 10 wait 40
+walkto 18.5 35.5 wait 15 walkto 18.5 35.5 up+fire 10 await 2 400
+)
+wait 200
+walk lamp 1 wait 80 expect lamps 35
+
+# Four strokes on the clock's bell: it has stood at a quarter to four.
+walkto 10 41.5 wait 15 walkto 10 41.5 up+fire 320 wait 30 signal 3 1
+walk heart 0 wait 60
+
+# One end of the belfry's floor is thin ice, and under it the lance is frozen in.
+walkto 27.5 43.5 wait 150
+walk shrine 3 wait 60 expect forms 15 expect form 3
+
+# The lance burns a way out through the ice, to the foot of the glacier, where
+# a door to the chasm opens from this side. (A special is not to be had for
+# half a second after the last one, and it is fired once, when its key goes
+# down: so Wick stands first, wherever one is used.)
+walkto 31 58.5 wait 30 stand 31 right+special 4 wait 120
+walkto 44.4 58.5 wait 60 signal 7 1
+
+# Thin ice once more, over a shaft that only pale fire comes back up. Below it
+# they fight on the far bank of the meltwater.
+right 22 wait 150
+walkto 16 72.5
+fight 1500
+# A ram that was set alight melts down into the ice of the bank, and from its
+# hole it sees nobody: the fighter above then stands about. So the ram is gone
+# after, if there still is one, and the bars have to be up.
+hunt iceram 900
+wait 30 signal 63 0
+
+# Behind the bars a lance points down, to pale fire.
+walkto 5.6 72.5 wait 30 stand 5.6 down+special 4 wait 60
+walk altar 6 wait 60 expect hue 6
+
+# Water stands under pale fire: over the lake and up the chimney of ice.
+walkto 20.6 89.5 right 700
+walk lamp 2 wait 80 expect lamps 39 signal 6 1
+
+# Out by the door that lamp opens, and up the shaft on pale fire.
+walkto 50 72.5
+walkto 44.6 58.5
+walkto 52 58.5
+
+# Warm fire again, and down the long stair. Under its wooden steps Hob kept his
+# corner; over the hall the lamplighter had her walk.
+tap 1 wait 10 expect hue 0
+walk tally 10 wait 60
+walk tally 12 wait 60
+
+# Three lamps open the gate at the foot of the stair. Tam: his ice is fought, and
+# then he is warmed, with a fire that stays between his hands.
+walkto 80 77.5 walkto 78.5 81.5 walkto 86 89.5
+walkto 87.2 90.5 wait 240
+walk gate 0 wait 60
+walk gate 3 wait 60
+expect deaths 0
+# He is fought by somebody who knows him well, until the last of his ice is gone
+# (signal 61): from beside the braziers, with a lance for every piece of it. One
+# time in twenty that somebody loses, wakes up before his gate, and goes in again.
+try 4 signal61 1 ( walkto 95 90.5 tam 7 14000 wait 400 )
+
+# Without his ice he holds out his hands. Wick sits between them until he sleeps,
+# and a while longer: then his hand opens (signal 60), and the stone that he kept
+# in it rolls over to whoever sits there.
+walkto 104 90.5 wait 15 walkto 104 90.5
+await 60 1200
+wait 120 expect most 150
+walk hearth 0 wait 200 expect lamps 63
+state

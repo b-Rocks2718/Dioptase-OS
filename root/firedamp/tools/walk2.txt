@@ -1,0 +1,260 @@
+# Rootwell from the shaft to the lit hearth, walked through with the keys alone.
+#
+# Run it with
+#   python3 tools/play.py 2 "$(cat tools/walk2.txt)" -o build/play/walk2
+# (tools/check.py replays it). Every `atleast` must say yes, and the play then
+# ends with 0; a failed `signal` stops it at once. It shows that each passage
+# that the way needs, the three lamps, both hearts and the tags of Bram, Odd and
+# Jorun can be reached with what Wick has at that point, and that the Mother of
+# Moths can be beaten by play. Wick starts as he comes out of stratum 1:
+# copper, the jet and the dash. Nothing is set and nobody is made unhurtable; a
+# `goto` stands only at the start of a passage, where the one before it ended
+# or from where it could be walked to by a way already shown.
+#
+# The hands it uses play by what a player sees and with a player's keys: `walk`
+# and `walkto` find a way and go it, `steer` runs and leaps towards a place,
+# `guard` and `waves` spit at what comes near (for a while, or until the waves
+# of a shut room are over), `mother` fights the Mother (see boss_fight in
+# tools/host/play.c). Where a bomb must be laid or a dash aimed, the keys are
+# given as a player would press them.
+
+# 1. From the well onto the web over the trunk, down beside it to the orange
+# court, west past the snap, to the warm stone in the fig house: the first
+# heart. Wick has copper and the jet.
+wait 200
+steer 63 17.4 400
+steer 58.5 25.5 300
+steer 54 25.5 300
+walk heart 0
+atleast most 120
+
+# 2. Down through the gap in the fig house floor to the altar of strontium.
+goto 18 24.5
+wait 30
+walkto 10.5 36.5
+atleast salts 4
+
+# 3. Red fire through the crust, past the snaps of the glasshouse, up the fuse
+# into the bowl behind glass, and on to lamp 0.
+goto 26 37.5
+wait 40
+tap q
+tap 3
+steer 27.5 37.5 200
+brace+right+fire 60
+wait 20
+steer 33 39 300
+guard 400 130
+steer 39.5 40.7 200
+guard 400 130
+steer 42.2 40.7 200
+brace+up+right+fire 20
+wait 330
+steer 52.6 40.5 400
+wait 60
+atleast lamps 1
+
+# 4. Lamp 0's lever opens the way back into the trunk; red fire up the looms
+# fuse opens the looms door. A silk grub hangs in front of the fuse: burn it
+# first.
+goto 52.6 40.5
+wait 40
+tap q
+wait 40
+tap q
+tap 3
+walk lever 5
+tap use
+wait 100
+signal 5 1
+steer 59 40.7 300
+steer 67 40.7 300
+brace+up+right+fire 40
+wait 30
+brace+up+right+fire 40
+wait 30
+steer 68 40.7 100
+brace+up+right+fire 20
+wait 300
+steer 76 40.7 400
+
+# 5. The silk hall: the bars come down, and three waves of grubs and moths.
+goto 76 40.5
+wait 40
+tap q
+tap 3
+steer 83 40.7 200
+waves 3000 150
+steer 100 29.6 600
+
+# 6. Jorun's dye room: green fire into the green bowl and red fire into the red
+# one, each beside its sign on the door, open it. When the door is not in the
+# picture, the picture goes over to show what a bowl did to it, and the keys do
+# nothing meanwhile: so each bowl is tried until it burns, and the steer has the
+# time of that show as well.
+steer 94.5 40.7 300
+try 5 col 94 ( walkto 94.5 40.7 stand 94.5 )
+try 5 signal10 1 ( tap 2 brace+left+fire 20 wait 60 )
+try 5 signal11 1 ( tap 3 brace+right+fire 20 wait 60 )
+steer 105 39.7 600
+atleast tallies 64
+
+# 7. Out of the silk hall at the top, up the tunnel to the aqueduct, along it
+# over the chasm to the shelf on the far side, and down the chimney to the
+# bomb's shrine (the way that walkto finds); a leap takes the bomb from over it.
+# Whether the way ends close enough to take it already depends on the ticks
+# before: then the card of the bomb holds Wick, `stand` fails, and that is all.
+walkto 116.5 38.5
+wait 40
+try 2 forms 3 ( stand 116.5 up+jump 14 wait 60 )
+atleast forms 2
+
+# 8. The bomb: through the earth in the shrine's floor, down to the rolling
+# way, where a weevil charges, meets the first bank and lands on its back, soft
+# side up; Odd's tag under the crack that breathes sparks; then west down the
+# slope, a bomb laid at the foot of each of the two banks of earth across it,
+# to lamp 1. Copper from here on: of all fire only copper bites through a
+# weevil's shell. The slope is hard: with some dice he goes out on it, as many
+# will, wakes at lamp 0, and has another try.
+try 3 lamps 35 (
+wait 20
+goto 116.5 38.5
+wait 40
+tap q
+tap 2
+steer 110.5 38.7 200
+brace+down+special 4
+wait 70
+steer 110.5 45 300
+wait 60
+guard 900 140
+steer 114 46.5 200
+guard 300 160
+steer 121.5 48.2 300
+brace+down+special 4
+wait 70
+steer 121.5 52.7 300
+atleast tallies 32
+steer 121.5 47.5 300
+steer 112 47 300
+guard 300 140
+steer 108.5 49.5 200
+stand 104.5
+brace+down+special 4
+wait 80
+walkto 101 51
+guard 600 150
+walkto 90.6 55.7
+stand 90.4
+brace+down+special 4
+wait 80
+guard 400 140
+walk lamp 1
+wait 60
+)
+
+# 9. Lamp 1's lever opens the way into the lower trunk; from there west into
+# the stair where the moths ate the light, and down it to the warrens.
+wait 60
+tap q
+walk lever 6
+tap use
+wait 120
+signal 6 1
+guard 300 140
+walk tablet 4
+guard 300 140
+walkto 25 50.5
+
+# 10. The warrens: the grubs' hall shuts, and three waves come out of the
+# earth.
+steer 18 53.7 300
+waves 3000 140
+
+# 11. Out of the grubs' hall at the bottom and down the tunnel into the cave
+# of the burrow, which lies on its floor; sand runs in behind it and fills the
+# cave, so that the burrow is the way out, up through the sand. Then up the
+# hall's west wall, along its roof and round the lip into the tunnel to Bram's
+# tag, past a sleeping puffcap, and through the earth at the end of the tunnel,
+# where he left his pick, with a dash: the tag is his as soon as he is through.
+# Red fire again from here, as before weevils took copper: with copper the
+# fight at the puffcap goes otherwise, and in 2 of 16 seeds it left the step of
+# earth at the tunnel's end such that the dash went over the tag.
+tap 3
+steer 12 53.7 300
+steer 8 53.7 300
+steer 5 57 300
+guard 300 140
+walk gift 2
+atleast gifts 4
+wait 120
+tap q
+wait 30
+walkto 7 43.7
+guard 300 140
+wait 60
+tap use
+wait 20
+guard 300 140
+# What sleeps there may have pushed him down to the floor, and from there the dash goes by below the tag;
+# or what the fight there left of the step of earth holds him above it, and that one goes over it. So
+# each try dashes straight to the left and then down to the left. The way there may itself end in a dash, and
+# the next one needs a moment's rest before it.
+try 4 tag4 1 ( walkto 7 43.7 wait 20 left+dash 4 wait 10 steer 3 43.4 100 wait 20 walkto 7 43.7 wait 20 down+left+dash 4 wait 10 steer 3 43.4 100 wait 20 )
+wait 160
+
+# 12. Back on the stair (by the way of passage 10), where the second heart
+# shows under the floor in its case: a dash goes down through the floor, the
+# sand and the case's lid of glass.
+goto 36 58.5
+wait 40
+tap q
+guard 300 140
+steer 31.5 60.7 300
+down+dash 4
+wait 40
+atleast most 130
+
+# 13. Out of the case, and slanting down through the earth past its wall of
+# brick into the grub's hollow; the grub wakes there and is dealt with first,
+# because a dash spent on it leaves him in the hollow. Then on through the
+# earth and along under the stair to lamp 2; over the lamp's stand to its
+# lever, which opens the door out to the gate.
+wait 60
+tap q
+wait 30
+steer 34 60.7 300
+down+right+dash 4
+wait 30
+guard 300 140
+steer 40.8 65.2 200
+right+dash 4
+wait 30
+right+dash 4
+wait 30
+right+dash 4
+wait 30
+steer 48.4 67.5 300
+wait 60
+atleast lamps 7
+wait 60
+tap q
+walk lever 7
+tap use
+wait 120
+signal 7 1
+walkto 60 67.5
+
+# 14. Through gate 0, which the three lamps open, down the shaft into the hall
+# of lanterns; the Mother of Moths; out through gate 1 to the hearth. On the
+# way the picture goes over to show the cold hearth, and the keys do nothing
+# meanwhile, which the last steer has time for.
+tap 1
+steer 72 67.5 300
+walkto 78 88.5
+mother 12000
+atleast lamps 15
+steer 45 88.5 400
+steer 28 88 600
+wait 150
+atleast lamps 31

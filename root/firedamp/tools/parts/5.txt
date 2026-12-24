@@ -1,0 +1,28 @@
+# The Slag Foundry: riveted iron, brass, enamel signs, white heat. Machines with manners.
+kettle-body  34 30  16 28  a kettle that walks, from the side, spout to the right: dented copper, a small worried face in its reflection
+kettle-lid   20  9  10  8  its lid, which rattles
+kettle-leg    8 16   4  2  a thin iron leg with a cup for a foot, hanging down
+warden-body  38 48  19 46  a warden: a tall boiler in a painted waistcoat with buttons of brass; joint at its foot
+warden-head  28 26  14 24  its head: a dome like a bowler hat, one round lamp for an eye that glows, a grille like a moustache
+warden-arm   38 13   4  6  its arm, pointing right: pistons and leather
+warden-hand  24 23   3 11  its padded pincers, pointing right, gently open
+warden-wheel 26 26  13 13  its single wheel, solid rubber
+press-body   58 48  29 44  a steam hammer that has learnt to walk: a squat iron frame, a pressure gauge, a red hand painted on it; joint at its foot
+press-ram    42 40  21  2  the hammer that comes down from it: a block of steel, worn bright below
+press-leg    16 28   8  3  a leg, hanging down
+press-vent   18 18   9  9  the vent on its back, glowing between louvres: where it can be hurt
+snuffer      50 46  25  3  a candle snuffer as large as a church bell, brass, engraved; joint at its top
+ladle        42 30  21  2  a foundry ladle with a glowing rim; joint at the bail
+fore-torso  156 136 78 132 the Foreman's trunk from the front: a furnace with shoulders, iron ribs, gauges, an enamel sign that says IN; a dark opening in its middle, 60 x 52 at (48, 58), behind which the game shows fire
+fore-door    64 58   4 29  the barred door of that opening, hinged at its left
+fore-head    78 70  39 64  its head: a riveted helmet, two lamps for eyes, a small tie; severe, not wicked
+fore-jaw     56 22  28  4  its underjaw, a grate
+fore-joint   60 60  30 30  a shoulder: a flywheel in a casing
+fore-upper   90 38  12 19  its upper arm, pointing right
+fore-lower   94 36  12 18  its fore arm, pointing right
+fore-hammer  78 62  12 31  its left hand, a hammer, pointing right
+fore-claw-a  62 30   6 24  the upper finger of its right hand, a claw, pointing right
+fore-claw-b  62 30   6  6  the lower one
+fore-lamp    18 18   9  9  an eye, glowing
+fore-hot     56 22  28  4  the same grate glowing white through the bars when the boiler runs away
+fore-out     50 28  25 14  the enamel sign on its chest, turned over at the end of the shift: OUT, green, with a wire frame

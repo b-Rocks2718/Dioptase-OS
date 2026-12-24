@@ -1,0 +1,25 @@
+# Rootwell: roots, moss, silk, pink and cyan fungus light, pollen; warm browns and greens.
+moth-body    12 20   6  7  a moth from above, head up: furry thorax and abdomen, feathery feelers
+moth-wing    26 30   2 10  its right wings, spread, pointing right: dusty ochre and grey, an eye spot that glows faintly; joint at the shoulder. The game folds it by making it narrower
+grub-head    16 15   4  8  a silk grub's head, facing right: amber, small dark eyes, a wet mouth
+grub-link    16 16   8  8  a fat, pale, ringed piece of its body with two stubby legs
+grub-tail    14 13  11  7  its end, pointing left; joint at its right
+snap-upper   34 21   4 17  the upper jaw of a snapping plant, pointing right: red inside, thorn teeth, green outside; joint at the hinge
+snap-lower   32 17   4  3  its lower jaw
+snap-stalk   11 12   5  5  a piece of its thorny stalk
+snap-root    38 18  19 16  the bulb and leaves it grows from; joint: the middle, a little above the ground
+weevil-shell 46 30  23 26  a weevil's domed wing case from the side, facing right: oil-green metal gloss, moss in its grooves
+weevil-head  24 18   3  8  its head with a long snout, pointing right
+weevil-leg   18  9   2  3  a jointed leg, pointing right and bent
+weevil-belly 40 14  20  4  its soft pale belly, seen when it lies on its back
+puff-cap     40 24  20 22  the cap of a walking mushroom from the side: pink gills below that glow, pale spots
+puff-stem    18 24   9 22  its stem with a sleepy face; joint at its foot
+puff-foot    12  8   5  2  a stubby foot
+cocoon       24 38  12  2  a cocoon of silk, hanging; joint on top
+mother-body  52 104 26 34  the Mother of Moths from above, head up: huge furry thorax, striped abdomen, silk threads; joint at the shoulders
+mother-head  46 40  23 34  her head: great dark eyes that hold a light, a coiled tongue; joint at the neck
+mother-feel  58 44   4 40  her right feeler, like a comb, pointing right and up; joint at its root
+mother-wing 132 124  8 52  her right fore wing, spread, pointing right: velvet browns, a great eye spot whose ring glows; joint at the shoulder
+mother-hind 100 104  8 16  her right hind wing
+mother-burnt 132 124 8 52  the fore wing again, burnt to a lace of holes with glowing rims
+mother-leg   34 11   3  4  a leg, pointing right, bent
