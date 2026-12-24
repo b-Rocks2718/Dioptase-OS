@@ -201,8 +201,9 @@ static void frame(char* name, int dim){
 /* A number to the right of a picture on it, and what it would become (0: nothing else). */
 static void belt_number(int x, int now, int then){
   char* n = word_with("#", now);
-  hud_text(x / 4 + 4, BELT_ROW, INK_TEXT, n);
-  if (then && then != now) hud_text(x / 4 + 4 + hud_length(n), BELT_ROW, INK_GOLD, word_with(">#", then));
+  int col = (x + ICON_W / 2 + 3) / 4;                     /* the first one that the picture does not cover */
+  hud_text(col, BELT_ROW, INK_TEXT, n);
+  if (then && then != now) hud_text(col + hud_length(n), BELT_ROW, INK_GOLD, word_with(">#", then));
 }
 
 /* Show it. What is looked at would make so much flame (game_most) and such spits of what he has; 0: it changes nothing. */
@@ -1319,8 +1320,10 @@ static int kit_frame(int ticks){
   }
   kit_at = at;
   if (!kit_has(at)){
-    hud_text(13, 32, INK_DIM, deep_floor ? "Perhaps it hangs on the next landing." : "Not found yet. It must be somewhere in");
-    if (!deep_floor) hud_text(13, 34, INK_TEXT, word_stratum[kit_from[at]]);
+    /* Where it lies is told of a stratum that he has left behind him. What is still ahead is his to find. */
+    int missed = !deep_floor && saved.lamps[kit_from[at]] & LIT_HEARTH;
+    hud_text(13, 32, INK_DIM, deep_floor ? "Perhaps it hangs on the next landing." : missed ? "Not found yet. It must be somewhere in" : "Not found yet.");
+    if (missed) hud_text(13, 34, INK_TEXT, word_stratum[kit_from[at]]);
     return next;
   }
   int form = at - KIT_FORM;
@@ -2177,7 +2180,10 @@ static void draw_song(int y){
   scene_show(game_plate(name), (SCREEN_W - 300) / 2, y, num_clamp(128 - bright * 128 / SUNG_FADE, 0, 128));
 }
 
-#define TALE_LEAST 30                /* ticks that a picture is there in any case: a key pressed before was not meant for it */
+/* Ticks that a picture is there in any case: a key pressed before was not meant for it. One of the past comes unasked and
+ * only once, in the middle of the game, where he has his fingers on the keys. */
+#define TALE_LEAST 30
+#define TALE_SEEN 90
 /* A story: one picture after the other, each until its line has been spoken or a key
  * was pressed, and the names at the end. */
 static int tale_frame(int ticks){
@@ -2187,6 +2193,7 @@ static int tale_frame(int ticks){
   int next = SCREEN_TALE;
   struct Part* p = &parts[tale_at];
   int names = tale_at == part_count - 1;
+  int least = tale ? TALE_SEEN : TALE_LEAST;
   if (tale == 7) song += ticks;
   if (tale_age == 0){
     tale_length = p->until ? num_max(p->until - song, 200) : p->line >= 0 ? hud_length(script_text[p->line]) * 5 + 150 : 900;
@@ -2198,8 +2205,10 @@ static int tale_frame(int ticks){
   if (!tale_over) tale_age += ticks;
   int over = tale_age > tale_length && !sound_voice();
   while ((key = menu_key()) != 0){
-    if (tale_age > TALE_LEAST && !tale_over) pressed = 1;
-    if (key == DO_BACK) skipped = 1;
+    /* Whoever is still running when it comes has not asked for the next one. */
+    if (key != DO_PICK && key != DO_BACK) continue;
+    if (tale_age > least && !tale_over) pressed = 1;
+    if (key == DO_BACK && (!tale || tale_age > least)) skipped = 1;
   }
   if (names){
     /* They stay for as long as somebody looks. */
@@ -2223,7 +2232,7 @@ static int tale_frame(int ticks){
   } else if (p->line >= 0) hud_caption(56, 58, INK_TEXT, script_text[p->line], tale_age / 2);
   /* How to get on, as soon as that does something, and clearly at first. Over the song it would only be in the way. */
   int first = tale_at == tale_from;
-  if (tale_age > TALE_LEAST && !tale_over && (first || tale < 7)) hud_text_right(78, 1, first ? INK_GOLD : INK_DIM, tale_at < tale_end - 1 ? "Enter: go on   Backspace: past all of it" : "Enter: go on");
+  if (tale_age > least && !tale_over && (first || tale < 7)) hud_text_right(78, 1, first ? INK_GOLD : INK_DIM, tale_at < tale_end - 1 ? "Enter: go on   Backspace: past all of it" : "Enter: go on");
   if (tale_over || !over && !skipped) return next;
   sound_hush();
   /* The names at the very end are not passed over with the rest. */

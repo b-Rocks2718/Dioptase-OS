@@ -144,6 +144,10 @@ void thing_flame(int x, int y, int size, int hue, int seed);
  * the corner of the screen. It breathes, and lets a cold spark go now and then. */
 void thing_ghost(int x, int y, int seed);
 
+/* The eye that is on the bars of a room for as long as somebody has to be fought in there, for whatever else only opens when
+ * a fight is over. It is awake while one goes on. */
+void thing_lock(int x, int y, int seed);
+
 /* Here, and now: eight strokes in the colour of his fire close on a place, again and again, up to r cells from its
  * middle. For what a great one shows for a short while only, and what hurts it there. To be called for every picture
  * while that lasts. */

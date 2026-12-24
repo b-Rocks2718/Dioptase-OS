@@ -1078,11 +1078,14 @@ static void tick_plug(struct Device* d){
   }
 }
 
-/* The sign of the lever that opens it, if there is one, or all that has to burn for that in small. */
+/* What opens it: the sign of the lever that does, if there is one, or all that has to burn for that in small, or the eye of
+ * the fight. */
 static void draw_plug(struct Device* d){
   int x = d->x + d->w / 2;
   int y = d->y + TILE / 2;
-  if (d->more != HATCH_SIGNAL || d->state || !game_near(x << 8, y << 8, 20)) return;
+  if (d->state || !game_near(x << 8, y << 8, 20)) return;
+  if (d->more == HATCH_FIGHT) thing_lock(x << 8, y << 8, d->x);
+  if (d->more != HATCH_SIGNAL) return;
   thing_plate(d->value, x, y);
   candles_plate(d->value, x << 8, y << 8);
 }

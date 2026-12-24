@@ -479,6 +479,25 @@ static void show_hope(void){
   spark_add(SPARK_GLINT, wick.x + num_spread(300), wick.y + num_spread(300), dx * HOPE_SPEED / l, dy * HOPE_SPEED / l, num_clamp(l / HOPE_SPEED, 6, 40), fire_tone(saved.hue, 6), 2 + SPARK_ADD);
 }
 
+/* When the ember goes out within a hand's breadth of the fire that it was on its way to, that fire leaps over to it in the
+ * last moment, if nothing is in between but what burns itself. Returns 1 if it did. */
+#define HOPE_LEAPS 18                /* cells; what is warm warms him from 8 anyway */
+static int leaps_over(void){
+  look_for_fire();
+  if (!hope) return 0;
+  int dx = num_clamp((hope_x << 8) - wick.x, -30000, 30000);
+  int dy = num_clamp((hope_y << 8) - wick.y, -30000, 30000);
+  if (num_length(dx, dy) > HOPE_LEAPS << 8) return 0;
+  for (int i = 1; i < 4; i++){
+    int mat = CELL_MAT(world_at((wick.x + dx * i / 4) >> 8, (wick.y + dy * i / 4) >> 8));
+    if (IS_FIRM(mat) && !sim_burns[mat] && mat != BURNING && mat != COKE) return 0;
+  }
+  for (int i = 0; i < HOPE_LEAPS; i++)
+    spark_add(SPARK_GLINT, wick.x + dx * i / HOPE_LEAPS, wick.y + dy * i / HOPE_LEAPS, -dx / 24, -dy / 24, 8 + i, fire_tone(saved.hue, 6), 2 + SPARK_ADD);
+  revive(60);
+  return 1;
+}
+
 /* ---- Nova ---- */
 
 /* A ring of fire drives water away, and whatever is around. The bubble goes with
@@ -887,7 +906,7 @@ void flame_tick(struct Pad* pad, int hold, int now, int ax, int ay){
   keep_bubble();
   feel();
   shove(pad);
-  if (play.ember && --play.ember == 0){
+  if (play.ember && --play.ember == 0 && !leaps_over()){
     play.died = 1;
     teach_out();
     sound_sting(STING_OUT);

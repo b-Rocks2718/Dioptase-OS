@@ -581,15 +581,37 @@ static int owl_touches(struct Beast* b, int x, int y, int r){
   return dx < (OWL_WIDE << 8) + r && dy > -(OWL_HEAD << 8) - r && dy < ((OWL_TALL - OWL_HEAD) << 8) + r;
 }
 
+/* Three sparks go round over the head of one that has lost its senses, whose middle
+ * is (x, y). */
+#define DAZE_WIDE 11                 /* cells from the middle of their way, */
+#define DAZE_FLAT 3                  /* and up and down on it */
+#define DAZE_UP 15                   /* cells above the head */
+static void draw_daze(int age, int x, int y){
+  for (int i = 0; i < 3; i++){
+    int a = age * 16 + i * TURN / 3;
+    int sx = x + (num_cos(a) * DAZE_WIDE >> 4);
+    int sy = y - (DAZE_UP << 8) + (num_sin(a) * DAZE_FLAT >> 4);
+    skin_dot(sx, sy, SKIN_WHITE);
+    if (num_sin(a) < 0) continue;                         /* small behind the head, a cross before it */
+    skin_dot(sx - 256, sy, SKIN_WHITE);
+    skin_dot(sx + 256, sy, SKIN_WHITE);
+    skin_dot(sx, sy - 256, SKIN_WHITE);
+    skin_dot(sx, sy + 256, SKIN_WHITE);
+  }
+}
+
 /* Its painted move for what it does; stunned or frozen it tumbles with folded
- * wings and lies on its side. */
+ * wings and lies on its side, after a bell with its eyes shut. */
 static void owl_draw(struct Beast* b){
   int left = b->state <= OWL_LOOKS ? b->facing < 0 : b->vx < 0;
   skin_open();
   if (b->stun > 0 || frozen(b)){
     /* Wings folded: it tumbles, and lies on its side. */
     int lies = frozen(b) || grip_firm(b->x, b->y + OWL_ROUND + 400);
-    act_draw(owl_dives, OWL_POISE + 3, b->x, b->y, lies ? TURN / 4 : b->age * 50, left, 256);
+    if (lies && !frozen(b)){
+      act_draw(owl_sleeps, b->age, b->x, b->y, TURN / 4, left, 256);
+      draw_daze(b->age, b->x + (OWL_HEAD << 7), b->y);
+    } else act_draw(owl_dives, OWL_POISE + 3, b->x, b->y, lies ? TURN / 4 : b->age * 50, left, 256);
   } else if (b->state == OWL_SLEEPS) act_draw(owl_sleeps, b->age, b->x, b->y, 0, 0, 256);
   else if (b->state == OWL_LOOKS) act_draw(owl_looks, b->timer, b->x, b->y, 0, left, 256);
   else if (b->state == OWL_POISES) act_draw(owl_dives, b->timer, b->x, b->y, 0, left, 256);
@@ -597,7 +619,7 @@ static void owl_draw(struct Beast* b){
   else act_draw(owl_flies, b->age, b->x, b->y, num_clamp(b->vx >> 4, -40, 40), left, 256);
   skin_close(b->flash);
   /* Two pale eyes in the dark. */
-  if (b->state != OWL_SLEEPS && !frozen(b)) fire_lamp(b->x, b->y - 1800, 5, HUE_CRYOLITE, 360);
+  if (b->state != OWL_SLEEPS && !frozen(b) && b->stun <= 0) fire_lamp(b->x, b->y - 1800, 5, HUE_CRYOLITE, 360);
 }
 
 /* Feathers and snow. */

@@ -1473,8 +1473,9 @@ int thing_left(void){ return brawl_left; }
 #define READS_AFTER 140              /* ticks of play.fight, which is 120 at the most while an enemy sees him */
 static int offer_far;                /* how far away that is */
 static int offer_waits;              /* it cannot be used for as long as somebody fights here */
-static int offer_hides;              /* it is a tablet, and an enemy sees him: hardly anybody reads then, and no key hangs over it.
-                                      * It is read all the same if the key is pressed, or a lamp beside it would take that */
+static int offer_hides;              /* it is a tablet, and an enemy sees him: hardly anybody reads then, and no key hangs over it
+                                      * unless he stands still beside it. It is read all the same if the key is pressed, or a
+                                      * lamp beside it would take that */
 /* Has he heard or read it already? */
 static int is_old_news(struct Prop* p){ return (p->kind == PROP_TUBE && heard(p->value)) || (p->kind == PROP_TABLET && game_done(p->thing)); }
 
@@ -1511,7 +1512,7 @@ static struct Prop* offered(void){
     least = far;
   }
   offer_far = least;
-  offer_hides = best && best->kind == PROP_TABLET && play.fight < READS_AFTER;
+  offer_hides = best && best->kind == PROP_TABLET && play.fight < READS_AFTER && play.still < THING_PONDERS;
   return best;
 }
 
@@ -1758,6 +1759,14 @@ static void draw_lock(int x, int y, int size, int wakes, int seed){
   skin_layer = 7;
   if (wakes) draw_eye(x, y, 1700 * size >> 8, seed);
   else skin_limb(x - 1100, y, 170, x + 1100, y, 170, SKIN_IRON);
+}
+
+void thing_lock(int x, int y, int seed){
+  int wakes = thing_signal(SIGNAL_FIGHT);
+  skin_open();
+  draw_lock(x, y, 190, wakes, seed);
+  skin_close(0);
+  if (wakes) fire_lamp(x, y, 12, HUE_STRONTIUM, 420);
 }
 
 /* The bars that have come down: three rods of black iron with points, thorns on both sides, so that nobody takes them for

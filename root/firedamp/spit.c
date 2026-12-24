@@ -498,6 +498,8 @@ static int enter(struct Spit* s, int cx, int cy, int mat){
     }
     scene_edit(EDIT_FIRE, cx, cy, 2, hue, 256);
     if (hue == HUE_MAGNESIUM && (s->life -= 6) > 0) return 0;
+    /* A puff of steam: that it is the fire which goes out in there, and not the key that does nothing. */
+    if (s->power && !s->jet) spark_cloud(s->x, s->y, s->vx / 12, -240, 1500, 26, SKIN_STEAM);
     sound_play(SFX_SPLASH, 90, 380);
     return 1;
   }

@@ -732,17 +732,36 @@ static void draw_row(void){
   hud_text((BOARD_X + x) / 4 + 1, 3, row_of ? INK_GOLD : fire_ink(now), row_of ? word_form[now] : word_hue[now]);
 }
 
+/* In a room whose picture stands still he can climb up to where his lantern hangs, or the lamps of the stratum. What is there
+ * makes room then, and only the bar stays. Is he behind it: left of `right` and right of `left`, above `low`, all in screen
+ * pixels? `was` is the last answer. */
+#define ASIDE_NEAR 20                /* so many around it as well, */
+#define ASIDE_FAR 40                 /* and so many until it comes back */
+static int is_behind(int left, int right, int low, int was){
+  int x = ((wick.x >> 8) - scene->view.x) * 2;
+  int y = ((wick.y >> 8) - scene->view.y) * 2;
+  int more = was ? ASIDE_FAR : ASIDE_NEAR;
+  return x > left - more && x < right + more && y < low + more;
+}
+
 /* The lantern with Wick's flame in it, how much of it there is, what burns, and for a
  * while after a change also what can be changed. */
+#define KIT_RIGHT 200                /* screen pixels: about as far as the smaller icons and their number reach */
 static void draw_status(void){
+  static int aside;                  /* he is behind the lantern or what is beside it, */
+  static int lamps_aside;            /* or behind the lamps */
   int full = num_max(game_most(), 1);
   int long_ = num_min(full >> 4, 240);
   int part = play.flame * long_ / full;
   int ink = play.flame * 4 < full && play.time & 16 ? INK_BAD : fire_ink(saved.hue);
-  hud_icon(PLACE_FLAME, icon_blank, LANTERN_X, LANTERN_Y + LANTERN_WICK);
-  hud_icon(PLACE_LANTERN, icon_lantern[0], LANTERN_X, LANTERN_Y);
-  hud_icon(PLACE_LANTERN + 1, icon_lantern[1], LANTERN_X, LANTERN_Y + ICON_W);
-  draw_lantern();
+  aside = is_behind(0, LANTERN_X + ICON_W, LANTERN_Y + ICON_W * 2, aside) || is_behind(0, KIT_RIGHT, KIT_ICONS_Y + ICON_W, aside);
+  lamps_aside = is_behind(LAMPS_X, LAMPS_X + LAMPS_STEP * 3, LANTERN_Y + ICON_W, lamps_aside);
+  if (!aside){
+    hud_icon(PLACE_FLAME, icon_blank, LANTERN_X, LANTERN_Y + LANTERN_WICK);
+    hud_icon(PLACE_LANTERN, icon_lantern[0], LANTERN_X, LANTERN_Y);
+    hud_icon(PLACE_LANTERN + 1, icon_lantern[1], LANTERN_X, LANTERN_Y + ICON_W);
+    draw_lantern();
+  }
   if (play.ember){
     /* How long there still is. */
     ink = play.time & 16 ? INK_BAD : INK_TEXT;
@@ -769,7 +788,7 @@ static void draw_status(void){
   shown_form = saved.form;
   /* The caps of keys that he is shown just now have the places of two of these. */
   int caps = teach_shows();
-  int clear = !play.ember && caps != TEACH_OVER;
+  int clear = !play.ember && caps != TEACH_OVER && !aside;
   int shows = kit_time > 0 && clear && !caps;
   int x = 48;
   if (shows) kit_time--;
@@ -798,6 +817,7 @@ static void draw_status(void){
     if (lit > shown_lamps && play.time > 2) lamp_time = LAMP_FLICKERS;
     shown_lamps = lit;
     if (lamp_time > 0) lamp_time--;
+    if (lamps_aside) return;
     for (int i = 0; i < 3; i++) hud_icon(PLACE_LAMPS + i, icon_lamp[i < lit && !(i == lit - 1 && lamp_time & 8)], LAMPS_X + i * LAMPS_STEP, LANTERN_Y);
     if (strata[play.stratum].status) strata[play.stratum].status(LAMPS_X - LAMPS_STEP, LANTERN_Y);
   }
@@ -1376,6 +1396,7 @@ void game_rest(void){
   thing_enter();
   sound_play(SFX_REVIVE, 150, 200);
   game_save();
+  banner = NULL;                     /* that a lamp burns has been read by then, and need not be said again afterwards */
   screen = SCREEN_LAMP;
   screen_open(screen);
 }

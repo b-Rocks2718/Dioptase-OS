@@ -172,7 +172,7 @@ static char* tablets[48] = {
   "Day 260. The moths have eaten the lamps on the lower stair. Not the glass. The light.",
   "She only wants a flame to lay her eggs around. We gave her one, once. It was warm that winter.",
 
-  "PUMP HOUSE. A wheel for every mark on the glass. A gate shows the marks at which it opens.",
+  "PUMP HOUSE. One wheel for each mark on the glass. Ask before you turn. There may be somebody downstairs.",
   "The faces were my idea. The ears were his. We do not speak of the noses.",
   "Water at the fourth step. Water at the ninth step. I have stopped counting steps.",
   "SODIUM STORE. KEEP DRY. I mean it. KEEP DRY.",
