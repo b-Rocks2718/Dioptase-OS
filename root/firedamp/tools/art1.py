@@ -329,15 +329,16 @@ def windows(p):
 
 
 def supports(p):
-    """Coursed piers with iron fillets behind the timber pit props."""
+    """Coursed piers of stone, and the timber pit props."""
     for part, h in [('top', 16), ('mid', 32), ('foot', 12)]:
         a, f = Relief(28, h), Relief(24, h, 'wood')
-        a.box((4, 0, 23, h-1), EARTH)
+        # Long blocks and pairs of short ones by turns, up to the very edge: with a fillet of iron down either side the
+        # courses were rungs, and it was taken for a ladder.
+        a.box((3, 0, 24, h-1), EARTH)
         for j in range(0, h, 8):
-            a.box((5, j, 22, j+6), ASH if j%16 else STONE, 3)
-        for x in (6, 19):
-            a.box((x, 0, x+2, h-1), TIN, 4)
-            a.box((x+1, 0, x+1, h-1), ASH, 5)
+            for x0, x1, c in ((3, 11, STONE), (13, 24, ASH)) if j%16 else ((3, 24, STONE),):
+                a.box((x0, j, x1, j+6), c, 3)
+                a.box((x0, j, x1, j), CHALK, 4)
         f.box((6, 0, 17, h-1), BARK, 2)
         for x, c in ((7, OAK), (10, PINE), (12, OAK), (15, OAK)):
             f.box((x, 0, x+1, h-1), c, 3)

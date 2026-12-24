@@ -27,7 +27,7 @@ ordinary user program on Dioptase-OS.
 | | |
 | --- | --- |
 | ![The title: eight iron letters on chains over seven dark hearths, each letter burning in the colour of another salt](../../docs/firedamp/title.png) | ![Old Hundredweight, a mine train, steams through its hall, and Wick's fire is green with copper](../../docs/firedamp/hundredweight.png) |
-| ![The Mother of Moths rises over Wick with eyes on her wings](../../docs/firedamp/mother.png) | ![The Weir, an eel as long as its hall, opens its jaws in deep water](../../docs/firedamp/weir.png) |
+| ![The Mother of Moths rises over Wick with eyes on her wings](../../docs/firedamp/mother.png) | ![The Weir, an eel as long as its hall, rears up out of the water before Wick, who spits into its open jaws](../../docs/firedamp/weir.png) |
 | ![Tam, a giant under a crust of ice, blows his cold breath at a burning brazier; Wick is on the hearth above it](../../docs/firedamp/tam.png) | ![The Foreman, a machine with wheels for shoulders and the word IN on its chest over an open furnace; Wick hangs on a ladder](../../docs/firedamp/foreman.png) |
 | ![The Choir, giants of salt in robes, sing in a hall that is red with their light; Wick leaps below a ring of sound](../../docs/firedamp/choir.png) | ![The crucible: a volcano under a glass, with lava in its heart and trees on its slopes, and Wick looking in](../../docs/firedamp/crucible.png) |
 

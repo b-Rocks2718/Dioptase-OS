@@ -416,7 +416,7 @@ def great_bell(p):
     a = Relief(232, 194)
     for x, s in centres(232):
         u = x+s*24
-        a.line([(u, 11), (u, 169)], PINE, 2, 13)
+        a.line([(u, 11), (u, 146)], PINE, 2, 13)
         a.line([(u, 110), (x+s*85, 12)], PINE, 3, 10)
         a.line([(u, 110), (x+s*85, 12)], GILT, 4, 2)
         chain(a, x+s*46, 0, 114, PEWTER)
@@ -437,16 +437,26 @@ def great_bell(p):
     medal(a, 116, 156, 10, [PINE, GILT, OAK], 13)
     fringe(a, 50, 101, 144, 26, 406, 12)
     rng = np.random.default_rng(433)
+
+    def under(x):
+        """The lower side of the shelf. It hangs in the open chasm: it is thin at both ends, and ragged."""
+        return int(174-26*((x-116)/104)**2+3*sin(x*.19)+2*sin(x*.53))
+
+    for x in range(20, 214, 5):                             # what has run down there hangs from it, behind its edge
+        h = int(rng.uniform(.2, 1)*(9+10*(1-abs(x-116)/104)))
+        a.poly([(x-3, under(x)-4), (x+3, under(x)-4), (x-1, under(x)+h)], ICE, 11)
+        a.line([(x, under(x)-2), (x-1, under(x)+2*h//3)], FROST, 12)
     for i in range(3):
-        path = [(x, min(191, 145+i*15+max(0, 37-abs(x-117))+int(9*sin(x*.041+i*.6)+rng.normal()*4)))
-                for x in range(0, 233, 8)]
-        a.poly([(0, 193)]+path+[(231, 193)], [BLUE, IRIS, DUSK][i], 12+i)
+        path = [(x, min(under(x)-1, 145+i*13+max(0, 37-abs(x-117))//(i+1)+int(9*sin(x*.041+i*.6)+rng.normal()*4)))
+                for x in range(16, 213, 8)]
+        a.poly(path+[(x, under(x)) for x in range(208, 15, -4)], [BLUE, IRIS, DUSK][i], 12+i)
         a.line(path, ICE, 13+i, 2)
-    for x, y, w in [(18, 91, 13), (32, 125, 10), (187, 111, 11), (214, 67, 15)]:
-        a.poly([(x-w, 177), (x, y), (x+w, 127), (x+w+8, 169)], BLUE, 14)
-        a.poly([(x, y), (x+2, 161), (x+w, 127)], ICE, 15)
-        a.line([(x-w, 177), (x, y)], IRIS, 15, 2)
-    for x, y, r in [(161, 157, 21), (46, 144, 14), (70, 177, 12), (201, 135, 9)]:
+    for x, y, w in [(28, 91, 12), (44, 125, 10), (187, 111, 11), (203, 72, 13)]:
+        foot = under(x)-3
+        a.poly([(x-w, foot), (x, y), (x+w, 127), (x+w-3, foot)], BLUE, 14)
+        a.poly([(x, y), (x+2, foot-9), (x+w, 127)], ICE, 15)
+        a.line([(x-w, foot), (x, y)], IRIS, 15, 2)
+    for x, y, r in [(161, 151, 19), (54, 143, 13), (84, 163, 10), (199, 133, 8)]:
         flower(a, x, y, r, FROST, 16)
     stamp(p, 'landmark-a', a)
 

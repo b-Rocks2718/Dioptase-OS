@@ -45,7 +45,12 @@ def materials(p):
     p.texture('other', *plating(345, CLAY, BRONZE, LIME))
     p.texture('wall', *flow(345, DEEP, '4a7274', 4, -1, wet=.86))
     p.texture('wall2', *flow(361, '404155', '556675', 6, 0, depth=.74, wet=.85))
-    p.texture('wall3', *courses(355, DEEP, '467677', glazed=True, wall=True))
+    # Reserve horizontal bonds for solid brick. On the far wall, water
+    # streaks down tall glazed tiles whose joints break at different heights.
+    c, z, strength = courses(355, '475570', '538897', glazed=True, wall=True)
+    streak = clip(.48 + .46*noise(357, 32, 3))
+    glaze = blend('425676', '589397', streak)
+    p.texture('wall3', blend(c.transpose(1, 0, 2), glaze, .34), z.T, strength*.68)
     p.texture('wall4', *planks(376, SOOT, '786755', upright=True, wall=True))
     c, z, strength = courses(349, SEA, '4d7371', wall=True)
     deposit = clip(3-np.abs(Y-138-2*noise(323, 10))*.46+noise(352, 26, 4))

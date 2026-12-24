@@ -192,6 +192,22 @@ class Pack:
         self.pictures = []          # albedo, lean x, lean y, use mask, weight
         self.textures, self.stamps, self.fixed, self.clear = {}, [], [], None
         self.vista = None
+        self.wall_repaints = {}
+
+    def repaint_wall(self, name, wall, height, mask, glows):
+        """Replace a wall relief after fitting the palette, keeping other pictures byte-identical."""
+        for i, (key, cells, back) in enumerate(self.stamps):
+            if key != name:
+                continue
+            if back is None:
+                raise ValueError(f"Cannot repaint {name} because it has no wall relief")
+            n, _, holes, _, shape = back
+            if n is None or mask.shape != shape or wall.shape != (*shape, 3) or height.shape != shape or (holes is not None and np.any(holes & mask)):
+                raise ValueError(f'{name} needs a painted wall of size {shape} with its openings clear')
+            self.wall_repaints[n] = (wall, *leans(height, .5))
+            self.stamps[i] = (key, cells, (n, mask, holes, glows, shape))
+            return
+        raise ValueError(f'Cannot repaint missing wall stamp {name}')
 
     def _add(self, albedo, height, strength, mask=None, weight=1.0):
         albedo = np.asarray(albedo, float)
@@ -281,6 +297,15 @@ class Pack:
             lx[OWN + i], ly[OWN + i] = np.clip(np.rint(centres[i, 3:] / relief), -7, 7)
         for n, (tone_, gives_) in enumerate(self.fixed):
             t[COLOURS - 1 - n], g[COLOURS - 1 - n] = tone_, gives_
+
+        # Match the new relief to ordinary pigments only. Clear colours carry
+        # physical properties of their own and belong to the glass texture.
+        for n, (wall, dx, dy) in self.wall_repaints.items():
+            start, shape = spans[n]
+            logs = np.log2(np.clip(wall, DARKEST, 1)) * 16
+            paint = np.concatenate([logs, np.stack([dx, dy], -1) * relief], -1).reshape(-1, 5)
+            ordinary = centres[:-CLEAR] if self.clear else centres
+            index[start:start + len(paint)] = nearest(paint.astype(np.float32), ordinary) + OWN
 
         def picture(n):
             start, shape = spans[n]

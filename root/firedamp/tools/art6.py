@@ -437,9 +437,17 @@ def features(p):
     stamp(p, 'feature-c', a)
 
 
-def organ(p, g):
+def organ(g, towers):
     """A full fan of flues growing from the salt, with a single surviving stop."""
     a = Relief(236, 200)
+    if towers:
+        # The crossing's pillars end eight pixels inside the organ stamp.
+        # Carry their feet on paired pipe towers behind the fan of shorter flues.
+        for x in (44, 191):
+            for offset in (-8, 0, 8):
+                flue(a, x+offset, 11, 144, 4, ROSE if offset else BLUSH, 1)
+            band(a, 8, x-14, x+14, [PLUM, GOLD, COPPER, FIG], 6)
+            band(a, 14, x-12, x+12, [COPPER, GOLD, FIG], 6)
     for x, s in centres(236):
         for j in range(5):
             u = x+s*(15+j*17)
@@ -473,7 +481,7 @@ def organ(p, g):
     for x, s in centres(236):
         spire(a, x+s*8, 192, x+s*6, 98, 6, POOL, z=20)
         rose(a, x+s*17, 141, 11, MILK, 22)
-    stamp(p, 'landmark-a', a)
+    return a
 
 
 def main():
@@ -489,7 +497,11 @@ def main():
     hangs(p, g)
     traces(p, g)
     features(p)
-    organ(p, g)
+    # Fit the original colours first. Re-clustering the whole cathedral
+    # with the extra pipes changes the recorded walk in the crypt.
+    stamp(p, 'landmark-a', organ(g, False))
+    c, z, m, glow = organ(g, True).cast()
+    p.repaint_wall('landmark-a', c, z, m > 0, glow)
     door(p, 6)
     save(p, 6)
 
