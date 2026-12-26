@@ -1,0 +1,393 @@
+# Let the first seed see the lamp before stepping out.
+hold - .8
+shot uw_start
+walk 52 58 188
+at 53.5 60 189.5
+tap e
+expect lamp 1
+hold - 1.5
+walk 71 58 190
+at 72.5 59.5 193.5
+shot uw_shed
+hold l 0.6
+at 71.5 59.5 193.5
+hold l 0.6
+at 73.5 59.5 193.5
+hold l 0.9
+go 74.5 181.9
+at 74.5 58 180.5
+expect block 83 58 176 93
+shot uw_lift
+tap p
+hold w 0.3
+hold - 2.8
+expect over 70
+face 270 0
+hold w 1
+# The portcullis starts up as the descent passes its rear landing.
+walk 80 58 169
+expect flag 64
+face 69 10
+hold - 2
+expect block 83 62 176 0
+shot uw_return
+walk 83 58 180
+expect near 83 58 180 1
+walk 80 58 169
+walk 90 50 170
+at 90.5 52 168.5
+tap e
+expect lamp 2
+# Into the earth in the middle of the stump, under the hanging end of the old root.
+walk 91 50 163
+at 91.5 51 160.6
+shot uw_feeder
+tap p
+hold - 3
+expect sun 1
+expect block 119 33 126 28
+expect block 120 33 126 29
+hold - 3
+face 270 25
+shot uw_sun
+expect flag 128
+walk 91 30 126
+at 90.5 31.5 126.5
+tap e
+expect lamp 3
+# A bare-handed climb from the arch. Leave enough on the tray for a return.
+walk 64 27 68
+expect near 64 27 68 2
+walk 65 28 65
+walk 59 32 64
+walk 57 36 58
+walk 62 40 55
+walk 67 46 61
+expect near 67 46 61 2
+walk 63 50 66
+face 99 -15
+shot uw_bracket
+expect block 63 50 68 148
+expect block 65 49 66 150
+cut 63 50 68
+cut 64 50 68
+cut 65 49 66
+walk 58 53 64
+walk 57 56 60
+walk 62 61 55
+walk 65 65 60
+expect near 65 65 60 1
+# Come back round the same turns. Take the old way to the same perch.
+walk 62 61 55
+walk 57 56 60
+walk 63 50 66
+walk 67 46 61
+walk 62 40 55
+walk 57 36 58
+walk 59 32 64
+walk 64 27 68
+expect near 64 27 68 2
+walk 51 28 112
+at 50.5 29.5 112.5
+tap e
+expect lamp 4
+walk 69 35 112
+expect near 69 35 112 2
+# Take the two rows on the seed tray.
+hold - .3
+at 67.5 35.5 110.5
+shot ubed
+hold l .62
+at 68.5 35.5 110.5
+hold l .62
+at 69.5 35.5 110.5
+hold l .62
+at 70.5 35.5 110.5
+hold l .62
+# Stand on the side shelves to see the end grain on each tongue.
+walk 75 35 114
+hold - .35
+expect near 75 35 114 2
+at 74.99 35.52 112.23
+shot ucap0
+tap p
+hold - 2.8
+expect block 75 35 112 148
+walk 75 36 112
+walk 89 41 106
+hold - .35
+expect near 89 41 106 2
+at 87.23 41.52 107.01
+shot ucap1
+tap p
+hold - 2.8
+expect block 87 41 106 148
+walk 87 42 106
+walk 89 46 91
+hold - .35
+expect near 89 46 91 2
+at 87.23 46.52 92.01
+shot ucap2
+tap p
+hold - 2.8
+expect block 87 46 91 148
+walk 87 47 91
+walk 89 51 71
+hold - .35
+expect near 89 51 71 2
+at 87.23 51.52 72.01
+shot ucap3
+tap p
+hold - 2.8
+expect block 87 51 71 148
+walk 87 52 71
+walk 81 58 62
+hold - .35
+expect near 81 58 62 2
+at 82.01 58.52 60.23
+shot ucap4
+tap p
+hold - 2.8
+expect block 81 58 60 148
+walk 81 59 60
+walk 65 65 60
+expect near 65 65 60 2
+# The light above draws the root on until it has reached it. The second pod is put a little
+# beside the stump on purpose, and the root bends over.
+shot uw_king
+slot 1
+at 62.5 65.0 63.5
+tap p
+hold - 4
+expect block 62 65 63 148
+face 180 50
+until sun 2 1
+expect sun 2
+expect block 120 33 126 28
+expect block 121 33 126 29
+shot uw_canopy
+walk 136 30 83
+at 136.5 31 83.5
+tap e
+expect lamp 7
+walk 174 41 103
+at 174.5 42 103.5
+tap e
+expect lamp 8
+# Knock on the old brick, then stand aside.
+walk 190 44 126
+at 188.5 45.5 126.5
+shot ugnaw
+hold l 1.1
+walk 191 44 124
+hold - 20
+shot ugnaw2
+walk 185 44 126
+expect near 185 45 126 2
+walk 184 45 126
+hold - .4
+at 181.5 46.5 123.5
+shot usilo
+hold l .32
+at 182.5 46.5 123.5
+hold l .32
+at 183.5 46.5 123.5
+hold l .32
+at 184.5 46.5 123.5
+hold l .32
+walk 186 44 126
+hold - .4
+slot 2
+at 185.5 43.99 127.5
+tap p
+slot 1
+at 183.5 44.99 126.5
+tap p
+hold - 3
+expect block 183 45 126 148
+go 184.4 126.5 2
+face 180 10
+hold w 3.95
+expect over 56
+at 183.7 58 126.5
+tap p
+hold - 3
+face 180 10
+hold w 4.33
+expect over 69
+at 183.7 71 126.5
+tap p
+hold - 3
+face 180 10
+hold w 4.33
+expect over 82
+shot uw_flue
+at 183.7 84 126.5
+tap p
+hold - 4
+expect sun 3
+expect block 121 33 126 28
+hold c 14.5
+face 0 0
+hold w .35
+hold - 1.8
+walk 190 44 126
+walk 166 59 151
+tap e
+expect lamp 9
+# Ride each root above the opposite landing, then step across.
+walk 120 28 139
+tap e
+expect lamp 10
+walk 120 28 128
+at 120.5 31 125.5
+shot udoor
+expect block 120 28 125 0
+walk 119 28 120
+hold - .4
+at 116.5 28.5 117.5
+hold l .31
+at 117.5 28.5 117.5
+hold l .31
+at 118.5 28.5 117.5
+hold l .31
+at 119.5 28.5 117.5
+hold l .31
+walk 118 28 119
+at 116.5 28.5 116.5
+hold l .31
+at 117.5 28.5 116.5
+hold l .31
+at 118.5 28.5 116.5
+hold l .31
+at 119.5 28.5 116.5
+hold l .31
+slot 1
+walk 119 28 120
+hold - .3
+at 121.5 27.99 120.5
+tap p
+face 0 0
+hold w .5
+hold - 3
+go 117.5 120.5 2
+expect near 117 37 120 2
+hold - .3
+at 119.5 36.99 120.5
+tap p
+face 0 0
+hold w .5
+hold - 3
+go 123.5 120.5 2
+expect near 123 46 120 2
+hold - .3
+at 121.5 45.99 120.5
+tap p
+face 180 0
+hold w .5
+hold - 3
+go 117.5 120.5 2
+expect near 117 55 120 2
+hold - .3
+at 119.5 54.99 120.5
+tap p
+face 0 0
+hold w .5
+hold - 3
+# Whoever saves up here finds the root under their feet again.
+expect block 119 60 120 149
+save
+load
+expect block 119 60 120 149
+hold - .5
+expect over 63
+go 123.5 120.5 2
+expect near 123 64 120 2
+hold - .3
+at 121.5 63.99 120.5
+tap p
+face 180 0
+hold w .5
+hold - 3
+walk 117 73 121
+at 117.5 74 121.5
+shot uw_stair
+tap e
+expect lamp 11
+walk 120 80 131
+save
+load
+expect sun 1
+expect block 119 33 126 28
+expect sun 2
+expect block 120 33 126 28
+expect sun 3
+expect block 121 33 126 28
+expect block 83 58 176 0
+expect flag 128
+# Take three lights and three pods from the rear bed. Three times a light is put down as bait,
+# and the pod beside it when she sits on it and drinks (thing 22 is the queen, state 3 her meal).
+hold - 1
+walk 116 80 133
+hold - .35
+cut 115 80 131
+cut 116 80 131
+cut 117 80 131
+cut 116 80 130
+cut 115 80 130
+cut 117 80 130
+walk 112 80 126
+hold - .35
+slot 2
+lay 115 80 125 150
+until thing 22 3 60
+slot 1
+lay 114 80 125 148
+until flag 4 5
+expect flag 4
+shot uw_flight
+hold - 2.5
+# The first of the three stars over the window burns, also after loading.
+expect block 119 85 122 28
+expect block 120 85 122 29
+save
+load
+expect flag 4
+expect block 119 85 122 28
+expect block 120 85 122 29
+walk 109 80 121
+hold - .35
+slot 2
+lay 112 80 120 150
+until thing 22 3 60
+slot 1
+lay 111 80 120 148
+# Two catches set bit 8 alone. Only the third can set bit 4 again.
+until flag 8 5
+expect flag 8
+walk 112 80 117
+hold - .35
+slot 2
+lay 115 80 115 150
+until thing 22 3 60
+slot 1
+lay 114 80 115 148
+until flag 4 5
+expect flag 4
+expect flag 8
+until flag 1
+expect flag 1
+# The crystal has opened by itself.
+expect block 121 85 122 28
+expect block 120 81 122 0
+walk 120 80 123
+walk 120 80 122
+at 120.5 81 120.5
+tap e
+expect sun 0
+expect pick 2
+save
+load
+expect flag 1
+expect sun 0
+expect pick 2

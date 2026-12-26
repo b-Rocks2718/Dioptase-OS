@@ -1,0 +1,51 @@
+# From an empty belt in the Works, supply the materials at the loading point.
+# The remainder uses ordinary inputs. The last tell should report wire_on.
+place 175.5 36 115.5 270
+hold - 0.3
+give wire 2
+give stone 4
+slot 1
+# Set the brake and fit the broken lead.
+at 173.5 36.5 113.5
+tap e
+hold - 3.5
+expect block 173 36 113 165
+at 175.5 35.8 113.5
+tap p
+hold - 3.5
+expect block 178 35 113 34
+slot 2
+# Release the brake. Feed a billet after the head retracts on each stroke.
+at 173.5 36.5 113.5
+tap e
+expect block 173 36 113 164
+at 178.5 35.8 113.5
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+expect block 184 35 113 34
+walk 184 36 113
+expect near 184 36 113 1.5
+hold - 0.4
+# Place the conductor from the tip and operate the contact switch.
+slot 1
+at 188 36.48 113.5
+tap p
+at 187.5 36.9 112.5
+tap e
+hold - 0.4
+at 187.5 36.6 113.5
+tell

@@ -1,0 +1,203 @@
+# Tour of the Hush: sound-driven exploration from arrival through Gallery,
+# Nave, Reeds, and Choir to the heart and GIFT_BELL.
+hear 1
+# Arrival: descend to the first bell, ring it, and touch Lamp 1.
+walk 41 34 117 1
+at 43.5 35.5 117.5
+tap e
+hold - 0.35
+shot hush_01_first_bell
+walk 41 34 122 1
+at 40.5 35 123.5
+tap e
+expect lamp 1
+
+# Region 1 (Gallery): light Lamp 2, clap to reveal the third-turn still one,
+# dig bell2 over the felt floor, light Lamp 3, and wake Sun 1 at the well.
+walk 58 34 86 1
+at 58.5 35 87.5
+tap e
+expect lamp 2
+walk 68 34 85 1
+face 0 0
+tap e
+hold - 0.35
+shot hush_02_still_one
+walk 66 34 98 1
+at 65.5 36.5 98.5
+hold l 1.2
+walk 86 34 118 1
+at 87.5 35 118.5
+tap e
+expect lamp 3
+# Stand at the well bridge, clap to freeze any nearby still one, place and ring bell2.
+walk 78 35 129 0
+face 180 0
+tap e
+walk 78 35 126 0
+slot 1
+at 78.5 35.95 123.5
+tap p
+at 78.5 36.5 123.5
+tap e
+until sun 1 3
+expect sun 1
+hold - 0.5
+shot hush_03_sun1
+
+# Region 2 (Nave): light Lamp 4, shatter all four brittle crystal walls along
+# the stair, light Lamps 5 and 6, carry the four bell5s to the sounding boards,
+# and relay the call from the top bell5 down to Sun 2.
+walk 87 34 71 1
+at 86.5 35 71.5
+tap e
+expect lamp 4
+walk 90 34 45 1
+at 91.5 36.5 46.5
+tap e
+hold - 0.5
+shot hush_04_nave_wall
+walk 105 38 43 1
+at 105.5 39 42.5
+tap e
+expect lamp 5
+walk 105 38 45 1
+at 106.5 40.5 46.5
+tap e
+hold - 0.4
+walk 118 41 45 1
+at 119.5 43.5 46.5
+tap e
+hold - 0.4
+walk 133 45 45 1
+at 134.5 47.5 46.5
+tap e
+hold - 0.4
+walk 147 47 45 1
+at 147.5 48 46.5
+tap e
+expect lamp 6
+walk 149 47 42 0
+at 149.5 48.5 41.5
+hold l 1.2
+walk 150 47 42 0
+at 150.5 48.5 41.5
+hold l 1.2
+walk 151 47 42 0
+at 151.5 48.5 41.5
+hold l 1.2
+walk 152 47 42 0
+at 152.5 48.5 41.5
+hold l 1.2
+slot 1
+walk 138 46 45 0
+at 137.5 46.95 46.5
+tap p
+walk 124 42 45 0
+at 123.5 42.95 46.5
+tap p
+walk 110 39 45 0
+at 109.5 39.95 46.5
+tap p
+walk 96 35 45 0
+at 95.5 35.95 46.5
+tap p
+walk 149 47 44 1
+at 151.5 48.5 44.5
+tap e
+until sun 2 5
+expect sun 2
+hold - 0.5
+shot hush_05_sun2
+
+# Region 3 (Reeds): take the quiet western approach around the well to Lamp 9,
+# then slip into the Reeds to light Lamps 7 and 8, dig bell6, and wake Sun 3.
+walk 85 34 152 1
+walk 116 34 151 1
+at 116.5 35 150.5
+tap e
+expect lamp 9
+walk 157 34 163 1
+at 157.5 35 164.5
+tap e
+expect lamp 7
+face 180 0
+tap e
+hold - 0.35
+shot hush_06_reeds
+walk 122 34 178 1
+at 122.5 35 179.5
+tap e
+expect lamp 8
+walk 120 34 179 0
+at 120.5 35.5 181.5
+hold l 1.2
+walk 150 34 191 0
+slot 1
+at 150.5 34.95 193.5
+tap p
+at 150.5 35.5 193.5
+tap e
+until sun 3 3
+expect sun 3
+hold - 3.5
+expect flag 1
+
+# Choir: enter through the south gate, play the eight-note melody (0..7)
+# around the Listener, calm it, and wake the heart.
+walk 120 34 134 1
+at 120.5 36 120.5
+tap e
+hold - 0.35
+shot hush_07_choir_pearls
+walk 125 34 115 1
+at 126.5 36.5 114.5
+tap e
+walk 125 34 125 1
+at 126.5 36.5 126.5
+tap e
+walk 115 34 125 1
+at 114.5 36.5 126.5
+tap e
+hold - 1.1
+shot hush_08_choir_echo
+walk 120 34 113 1
+at 120.5 36.5 111.5
+tap e
+walk 115 34 115 1
+at 114.5 36.5 114.5
+tap e
+walk 120 34 127 1
+at 120.5 36.5 129.5
+tap e
+walk 127 34 120 1
+at 129.5 36.5 120.5
+tap e
+walk 113 34 120 1
+at 111.5 36.5 120.5
+tap e
+expect flag 2
+hold - 1.5
+shot hush_09_listener_calm
+
+# Wake the heart: break the glass pane, step inside, wake the heart (daylight
+# returns and GIFT_BELL is granted), then ring one's own bell.
+walk 120 34 123 0
+go 120.5 123.5 1
+at 120.5 34.5 123.0
+hold l 1.2
+at 120.5 35.5 123.0
+hold l 1.2
+go 120.5 121.8 2
+at 120.5 35.2 120.5
+tap e
+until sun 0 3
+expect sun 0
+hold - 1.5
+shot hush_10_heart_awake
+walk 120 34 126 0
+at 123.5 35.5 120.5
+tap e
+hold - 0.2
+shot hush_11_own_bell
+tell

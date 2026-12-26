@@ -1,0 +1,40 @@
+# The ways down from the island. Whoever cuts one stone of a lid brings all of it down;
+# whoever comes back up has the ladder before them, and it leads out on to the deck.
+hold - 5
+set pick 2
+place 57.5 32 160.8 90
+hold - 0.5
+at 58.5 32 164.3
+hold - 0.1
+hold l 1.3
+hold - 1
+expect block 57 31 163 0
+expect block 59 31 165 0
+expect block 61 31 167 0
+expect block 56 31 162 90
+place 59.5 32 169.5 270
+face 270 -60
+hold - 0.2
+hold w 1.2
+until world 2 10
+expect world 2
+hold - 1
+place 120.5 46 200 0
+hold - 1
+place 130.5 65 222.5 0
+until world 0 10
+expect world 0
+hold - 0.5
+expect near 59.5 17 165.5 1
+hold w 5.6
+expect over 31.9
+expect ground
+# The same with the door in the cave: it opens as wide as somebody needs it, and no wider.
+place 176.5 34 120.5 0
+hold - 1
+at 180 35.6 120.5
+hold l 1.1
+hold - 1
+expect block 180 34 120 0
+expect block 181 37 118 0
+expect block 180 39 120 116

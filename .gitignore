@@ -79,3 +79,10 @@ tests/firedamp_sound.dir/firedamp/
 # CLEAVE 2 save file, and what its guest test takes from root/cleave2
 root/cleave2/save.dat
 tests/cleave2_guest.dir/cleave2/
+
+# GEODE 2: saved game, changed blocks of each world, settings; what its guest tests take
+# from root/geode2
+root/geode2/save.dat
+root/geode2/world*.dat
+root/geode2/settings.dat
+tests/geode2_guest.dir/geode2/

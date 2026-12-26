@@ -1,0 +1,537 @@
+# Complete player-only tour of the Drift from Arrival to the Heart.
+# The player brings the second pick from earlier worlds (same convention as works.txt).
+set pick 2
+
+# ---- Region 1: Arrival, Rope Bridge, Stepping Rocks, Tethered Lift, Sun 1 & Meadow ----
+hold - 0.5
+face 4 -6
+shot drift_01_arrival
+
+# Light Lamp 1 on the Arrival ledge.
+walk 33 74 119
+at 33.5 75.0 118.5
+tap e
+expect lamp 1
+
+# Cross the rope bridge (3 gaps: 1, 2, 2 with 4 boards between) to Lamp 11 on the first rock.
+walk 38 73 122
+face 0 -4
+hold wj 0.6
+hold w 0.3
+walk 43 73 122
+face 0 -4
+hold wj 0.6
+hold w 0.4
+walk 49 73 122
+face 0 -4
+hold wj 0.6
+hold w 0.4
+walk 59 74 125 1
+at 60.5 75.0 125.5
+tap e
+expect lamp 11
+walk 63 72 129 1
+
+# Descend the lit stepping rocks (R1-C1 -> R1-C2 -> R1-D Lift Staging Rock).
+walk 64 71 130 1
+face 90 -10
+hold wj 0.7
+hold w 0.4
+walk 64 69 139 1
+face 90 -10
+hold wj 0.6
+hold w 0.4
+walk 72 66 148
+face 35 -10
+hold wj 0.7
+hold w 0.4
+walk 78 63 156
+at 77.5 64.0 157.5
+tap e
+expect lamp 2
+# Touch Shard 6 right before the Lift on the paved court.
+walk 82 63 156
+at 83.5 64.5 155.5
+tap e
+face 310 10
+shot drift_02_lift
+
+# Cut the west rope at eye height from the quay (watching the lift lurch and lean),
+# then climb the guarded east boarding stair onto the raft, cut the east rope, and ride up!
+walk 87 63 149
+cut 87 64 147
+walk 93 63 151
+walk 93 68 145
+face 180 -8
+hold wj 0.45
+face 150 -8
+hold w 0.15
+at 90.5 66.5 147.5
+hold l 0.6
+until over 73 12
+hold - 0.5
+# Step west from the stopped lift onto Sun 1 Court landing shelf and light Lamp 12.
+face 180 -6
+hold w 0.8
+hold wj 0.6
+hold - 0.3
+walk 82 75 143
+at 81.5 76.0 143.5
+tap e
+expect lamp 12
+walk 82 75 135
+face 305 18
+shot drift_03_sun1_tied
+
+# One stroke at one of Sun 1's three ropes is enough: the others cannot hold it, and it
+# rises into its bone ring!
+walk 83 75 134
+at 83.5 76.5 132.5
+hold l 0.6
+hold - 1
+shot drift_03_sun1_gives
+until sun 1 12
+expect sun 1
+walk 85 75 127
+face 260 22
+shot drift_04_sun1_lit
+
+# Cross east to the Meadow of Wind Flowers and light Lamp 3.
+walk 101 74 148
+at 102.5 75.0 148.5
+tap e
+expect lamp 3
+face 80 -10
+shot drift_05_meadow
+
+# ---- Region 2: North Steps, High Garden, Spilling Pool, Orchard, Workshop & Sun 2 ----
+walk 84 75 120
+face 270 -4
+hold rw 0.35
+hold rwj 0.65
+hold w 0.3
+walk 84 76 110
+face 270 -4
+hold rw 0.35
+hold rwj 0.65
+hold w 0.3
+walk 84 77 99
+face 270 -4
+hold rw 0.3
+hold rwj 0.6
+hold w 0.3
+hold wj 0.5
+hold w 0.3
+walk 84 78 89
+at 84.5 79.0 88.5
+tap e
+expect lamp 4
+face 235 8
+shot drift_06_garden
+
+# Climb the floating air stairs north-west to the Spilling Pool and light Lamp 13.
+walk 76 78 79
+face 225 -4
+hold w 0.6
+walk 70 83 71 1
+at 68.5 84.5 69.5
+tap e
+expect lamp 13
+walk 66 83 65
+face 225 -6
+shot drift_07_pool
+
+# Cross the north stepping-stone arc east to the Blossom Orchard (Lamp 5).
+walk 72 83 52
+face 345 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 79 82 50
+face 0 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 86 83 50
+face 15 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 91 82 52
+face 10 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 105 83 55
+at 106.5 84.0 55.5
+tap e
+expect lamp 5
+
+# Cross east to the Fan Workshop (Lamp 6) and view the block-mural diagram.
+walk 122 83 55
+face 0 -6
+hold rw 0.25
+hold rwj 0.65
+hold w 0.2
+walk 129 82 55
+face 0 -6
+hold rw 0.25
+hold rwj 0.65
+hold w 0.2
+walk 145 78 62
+at 145.5 79.0 63.5
+tap e
+expect lamp 6
+walk 146 78 55
+face 270 6
+shot drift_08_workshop
+
+# Mine 6 float blocks from the eastern bluff (the fan is already mounted on Sun 2's rock).
+walk 155 78 62
+cut 156 79 62
+cut 156 78 62
+walk 154 78 65
+cut 155 78 65
+cut 155 78 66
+cut 156 78 65
+cut 156 78 66
+
+# Walk onto Sun 2's rock across its stone neck and fill the 6 empty rim cradles.
+walk 147 78 68
+face 60 15
+shot drift_09_sun2_before
+walk 147 78 72
+slot 2
+walk 150 78 73
+lay 150 78 72 154
+walk 150 78 75
+lay 151 78 75 154
+walk 150 78 77
+lay 151 78 77 154
+walk 148 78 77
+lay 148 78 78 154
+walk 147 78 72
+walk 145 78 73
+lay 145 78 72 154
+walk 144 78 74
+lay 143 78 74 154
+hold - 0.3
+
+# Step back to the Workshop edge: the neck cannot hold what pulls at it, and Sun 2 flies home.
+walk 147 78 68
+face 35 28
+hold - 8
+# The rising rock leaves an empty berth even when saved in flight.
+expect block 147 79 75 0
+save
+load
+expect block 147 79 75 0
+until sun 2 25
+expect sun 2
+# Dawn itself saves both the stone in the ring and the empty berth.
+load
+expect block 147 79 75 0
+expect block 160 102 75 28
+shot drift_10_sun2_lit
+
+# ---- Return to Region 1/3 Hub and Cross Dock Approach to Lamp 7 ----
+walk 137 78 55
+walk 134 81 55
+face 180 -4
+hold rw 0.15
+hold rwj 0.65
+hold w 0.2
+walk 128 82 55
+face 180 -4
+hold rw 0.25
+hold rwj 0.65
+hold w 0.2
+walk 122 83 55
+walk 96 83 52
+face 185 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 90 82 51
+face 200 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 84 83 50
+face 180 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 77 82 50
+face 165 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 70 83 52
+walk 69 83 71
+face 45 -6
+hold w 0.8
+walk 84 78 89
+walk 84 78 90
+face 90 -8
+hold w 0.6
+walk 84 77 94
+face 90 -8
+hold rw 0.2
+hold rwj 0.6
+hold w 0.2
+walk 84 77 103
+face 90 -8
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 84 76 114
+face 90 -8
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 104 74 149
+# Drop safely south-east onto South Mast Overlook (y=62), light Lamp 14, and cross the Dock Approach stones!
+face 50 -10
+hold rwj 0.7
+until ground 5
+walk 116 62 155
+at 115.5 63.0 155.5
+tap e
+expect lamp 14
+walk 120 62 155
+face 0 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 130 63 155
+face 0 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 140 62 154
+face 0 -6
+hold rw 0.25
+hold rwj 0.6
+hold w 0.2
+walk 151 63 152
+at 150.5 64.0 152.5
+tap e
+expect lamp 7
+face 35 -4
+shot drift_11_dock
+
+# Test mid-world save & load at Lamp 7: verify nothing lost or doubled!
+save
+load
+expect lamp 7
+expect sun 1
+expect sun 2
+
+# ---- Region 3B: Board the Old Ship and Sail to the Net Loft (Lamp 8 & Keepsake 3) ----
+walk 165 63 153
+walk 165 63 154
+face 90 -8
+hold wj 0.5
+hold w 0.6
+face 0 -4
+hold w 0.4
+helm 1
+# Rise slightly and sail east straight to the Net Loft quay (x=201, y=65, z=162).
+sail 198.5 65.5 163
+helm 0
+face 0 -6
+hold wj 0.6
+hold w 0.6
+walk 202 65 162
+at 201.5 66.0 162.5
+tap e
+expect lamp 8
+face 8 4
+shot drift_12_netloft
+walk 210 66 163 2
+tap e
+# Re-board the Old Ship moored at the Net Loft quay (bow helm at x=199.5, z=163) and sail north to meet the Whale!
+walk 201 65 163
+face 180 -6
+hold wj 0.45
+until ground
+hold - 0.2
+helm 1
+# Sail north through the Gate and lie beside the Whale's way, where the wave before its nose takes
+# a ship: it swims past right before the bow. Let go of the helm, run, and leap on to its back.
+sail 200 73 150
+hold - 16
+sail 200 73.5 114
+sail 181.5 73.5 101
+until whale_at 14 14 7.5 14.5
+helm 0
+at_whale 18 14 7.5
+hold wr 0.3
+hold wrj 0.85
+until whale
+expect whale
+ride 14.5 14.0 7.5
+tell
+
+# ---- Region 3C: Ride the Whale of Stone & Cut All 8 Ballast Weights ----
+# Closed-loop walk and carve on the moving whale, automatically bracing on calls.
+face 191.7 -5
+shot drift_13_whale_aboard
+
+# Walk along the grassy spine and cut the two back weights.
+ride 15.5 14.0 7.0
+carve 15 14 5
+ride 20.5 13.5 7.5
+carve 21 14 8
+
+# Descend the north cheek stair to the rib gallery and cut both north flank weights.
+ride 14.0 14.0 7.0
+ride 8.5 14.0 7.0
+ride 8.5 13.5 5.0
+ride 8.5 13.0 2.5
+ride 13.5 9.0 2.5
+ride 15.0 9.0 2.4
+carve 15 9 0
+ride 21.5 9.0 2.4
+carve 22 9 0
+
+# Climb back onto the whale's crown and test mid-ride save & load with 4 weights left.
+ride 13.5 9.0 2.5
+ride 8.5 13.0 2.5
+ride 8.5 13.0 7.0
+save
+load
+brace 2.2
+
+# Cross to the south cheek stair and cut both south flank weights under the rib canopy.
+ride 8.5 13.5 9.5
+ride 8.5 13.0 12.5
+ride 13.5 9.0 12.5
+ride 15.0 9.0 12.6
+carve 15 9 14
+ride 21.5 9.0 12.6
+carve 22 9 14
+
+# Return to the crown, open the 2x2 crystal skylight, and drop into the glowing church cave.
+ride 13.5 9.0 12.5
+ride 8.5 13.0 12.5
+ride 9.0 13.5 10.2
+ride 11.2 14.0 8.6
+ride 11.2 14.0 7.5
+carve 12 13 7
+carve 13 13 7
+carve 12 13 8
+carve 13 13 8
+brace
+ride 13.0 4.0 8.0
+shot drift_14_whale_cave
+
+# Cut the two belly weights inside the church cave to free the Whale!
+ride 11.9 4.0 7.5
+carve 11 2 7
+ride 12.8 4.0 9.4
+ride 22.0 4.0 9.4
+ride 22.6 4.0 7.5
+carve 23 2 7
+
+# All 8 weights are gone: ride inside the glowing church cave as the freed Whale
+# breaches cleanly through the Gate arch and wakes Sun 3!
+hold - 52
+until sun 3
+expect sun 3
+hold - 1.0
+turn 180 72
+shot drift_15_sun3_lit
+turn 180 -72
+
+# Step down through the aft belly well to return to Lamp 8 (Net Loft), where the
+# empty Old Ship automatically glides back to the west quay for us!
+ride 23.5 1.0 7.5
+until near 202 65 162 6
+# Board the recalled Old Ship at the Net Loft quay (195.5, 63, 163.5) and sail to the Nest porch!
+walk 201 65 163
+face 180 -6
+hold wj 0.65
+until ground
+hold - 0.2
+helm 1
+# Sail north-west clear of the Dock, then straight west until right beside the Nest porch!
+sail 178 70.5 136
+sail 121.5 67 135.5
+helm 0
+
+# ---- Region 4: The Nest (Lamp 10), Open Trapdoor, Spiral Stair & The Heart ----
+# Step north off the Ship's open gangway onto the Nest porch (120, 55, 132).
+face 270 -8
+hold wj 0.8
+hold w 0.5
+walk 122 55 132
+at 122.5 56.0 131.5
+tap e
+expect lamp 10
+face 270 4
+shot drift_16_nest_open
+
+# Walk through the opened doorway, cleanly around the open 3x2 trapdoor on its
+# timber beam walkway, and into the base of the Spiral Stair.
+walk 118 55 127
+walk 120 55 117
+face 0 10
+shot drift_17_nest_inside
+
+# Climb the Spiral Stair inside the Mast all the way up to the panoramic Heart Room!
+walk 120 94 114 2
+walk 120 94 130
+at 120.5 98.0 120.5
+shot drift_18_heart_before
+walk 120 95 125
+at 120.5 97.0 120.5
+tap e
+until sun 0
+expect sun 0
+walk 120 94 130
+at 120.5 98.0 120.5
+hold - 1.0
+shot drift_19_heart_lit
+
+# Final save & load in the lit Heart Room to confirm full persistence!
+save
+load
+expect sun 0
+expect sun 1
+expect sun 2
+expect sun 3
+expect lamp 10
+tell
+
+# Two rafts of the largest size that anything loose can have: both are still there after
+# loading, and so is the whale. (A stroke of the pick is what makes them loose.)
+fill 95 4 33 142 4 33 palewood
+fill 95 4 80 142 4 80 palewood
+fill 95 4 33 95 4 80 float
+fill 142 4 33 142 4 80 palewood
+fill 95 4 56 142 4 56 palewood
+fill 95 4 33 95 27 33 palewood
+block 115 5 56 moss
+place 113.5 5.05 56.5 0
+hold - .4
+cut 115 5 56
+hold - .3
+expect bodies 1 48
+fill 156 6 62 203 6 62 palewood
+fill 156 6 109 203 6 109 palewood
+fill 156 6 62 156 6 109 float
+fill 203 6 62 203 6 109 palewood
+fill 156 6 85 203 6 85 palewood
+fill 156 6 62 156 29 62 palewood
+block 176 7 85 moss
+place 174.5 7.05 85.5 0
+hold - .4
+cut 176 7 85
+hold - .3
+expect bodies 2 48
+save
+load
+hold - .5
+expect bodies 2 48

@@ -1,0 +1,93 @@
+# Tour of the Nursery: pure player actions only.
+# Light Lamp 1, gather all 8 coloured cloth blocks from the room, climb the bed
+# and headboard shelf, place them in mobile order on signal 60..67 to wake the
+# bedside night-light sun, light Lamps 2 & 3, and wake the heart in the rocking chair.
+shot nursery_01_door
+walk 125 21 152 1
+at 125.5 22 152.5
+tap e
+expect lamp 1
+# Gather all 8 coloured cloth blocks from the giant building blocks & rug.
+walk 99 21 141 1
+at 99.5 22.5 139.5
+hold l 0.6
+walk 105 21 142 1
+at 105.5 22.5 140.5
+hold l 0.6
+walk 105 21 112 1
+at 105.5 20.5 109.5
+hold l 0.6
+walk 112 21 117 1
+at 112.5 20.5 115.5
+hold l 0.6
+walk 136 21 132 1
+at 136.5 22.5 130.5
+hold l 0.6
+walk 131 21 137 1
+at 131.5 22.5 135.5
+hold l 0.6
+walk 124 21 108 1
+at 124.5 22.5 106.5
+hold l 0.6
+walk 130 21 108 1
+at 130.5 22.5 106.5
+hold l 0.6
+# Climb onto the bed via the hanging blanket hem, light Lamp 2, and look at shelf & mobile.
+walk 113 21 104 1
+walk 104 40 106 1
+at 104.5 41 106.5
+tap e
+expect lamp 2
+walk 85 41 96 2
+face 270 28
+shot nursery_02_shelf
+# Climb the headboard ropework onto the shelf (y=49) and place the 8 colours in mobile order.
+walk 78 49 85 1
+at 78.5 48.95 84.5
+slot 1
+tap p
+walk 80 49 85 1
+at 80.5 48.95 84.5
+slot 2
+tap p
+walk 82 49 85 1
+at 82.5 48.95 84.5
+slot 3
+tap p
+walk 84 49 85 1
+at 84.5 48.95 84.5
+slot 4
+tap p
+walk 86 49 85 1
+at 86.5 48.95 84.5
+slot 5
+tap p
+walk 88 49 85 1
+at 88.5 48.95 84.5
+slot 6
+tap p
+walk 90 49 85 1
+at 90.5 48.95 84.5
+slot 7
+tap p
+walk 92 49 85 1
+at 92.5 48.95 84.5
+slot 8
+tap p
+until sun 1 3
+expect sun 1
+hold - 2
+face 0 4
+shot nursery_03_dawn
+# Cross the bedside table to Lamp 3 on the chest of drawers, then to the rocking chair heart.
+walk 148 50 88 1
+at 148.5 51 88.5
+tap e
+expect lamp 3
+walk 154 35 111 1
+at 154.5 37 115.5
+shot nursery_04_heart
+tap e
+until sun 0 3
+expect sun 0
+tell

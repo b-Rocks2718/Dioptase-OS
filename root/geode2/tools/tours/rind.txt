@@ -1,0 +1,56 @@
+# Tour of the Rind: walk the 160-block uphill agate waves, light all 3 lamps,
+# crest the last ridge before the 24-high Ninth Lamp, light it until the figure
+# before it gives way, then follow him to the scratched patch behind the
+# plaza and dig out through the 14-long filled tunnel to the world's edge.
+shot rind_01_start
+walk 30 35 120 1
+at 30.5 36 120.5
+tap e
+expect lamp 1
+walk 82 46 118 1
+at 82.5 47 118.5
+tap e
+expect lamp 2
+walk 134 58 122 1
+at 134.5 59 122.5
+tap e
+expect lamp 3
+# Crest the last ridge and look upon the Ninth Lamp.
+walk 144 61 120 1
+face 0 10
+shot rind_02_ridge
+# Climb the steps to the round place and light the great lamp: twice he puts it out, the
+# third time he gives way and goes to the wall behind.
+walk 173 67 120 1
+at 175.5 68 120.5
+shot rind_03_plaza
+tap e
+hold - 1
+shot rind_03a_kindled
+hold - 1
+shot rind_03b_put_out
+hold - 2
+tap e
+hold - 4
+tap e
+hold - 5
+shot rind_03c_he_leaves
+# Now nobody puts it out; but it does not catch when one walks away from it.
+at 175.5 68 120.5
+tap e
+hold - 1
+face 180 0
+hold wr 2
+expect world 10
+hold - 2
+# Walk 30 blocks behind the lamp in the dark to the scratched patch and ladder.
+walk 220 59 120 1
+face 0 4
+shot rind_04_wall
+# Dig straight into the scratched patch even with pick 1.
+face 0 0
+hold l 1.5
+hold w 0.8
+hold l 1.5
+expect near 222 59 120 3
+tell
