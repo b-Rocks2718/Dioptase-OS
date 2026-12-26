@@ -1,0 +1,63 @@
+"""What is said in the three rooms where two of the four find one another: first
+each to themselves, on their own side of the glass; then on the bench, together
+(ev=1 and on). See script.py."""
+
+SAY = [
+    # ---- YIELD and SPIN
+    ("b_rose", "ENTER", "YIELD", "There is a light behind the glass. ~ It won't keep still. ~ I hope it isn't because of me."),
+    ("b_rose", "ENTER", "SPIN", "It's the polite one! It's the polite one! ~ It leaves! ~ Every time I look!"),
+    ("b_rose", 1, "YIELD", "I could hear you. ~ All this time. ~ I thought it was the pipes."),
+    ("b_rose", 1, "SPIN", "I could hear you! ~ In the gaps! ~ I don't have gaps. ~ I thought they were mine."),
+    ("b_rose", 2, "YIELD", "Would you like to begin?"),
+    ("b_rose", 2, "SPIN", "I can't begin! ~ I only just stopped!"),
+    ("b_rose", 3, "YIELD", "I can't begin either. ~ I wait until everybody has finished."),
+    ("b_rose", 3, "SPIN", "I never finish."),
+    ("b_rose", 3, "YIELD", "Oh. ~ ~ Oh dear."),
+    ("b_rose", 4, "SPIN", "So I go round,"),
+    ("b_rose", 4, "YIELD", "and I come in where you breathe."),
+    ("b_rose", 5, "SPIN", "I don't breathe."),
+    ("b_rose", 5, "YIELD", "You do. ~ Right there. ~ Very politely."),
+    ("b_rose", 6, "SPIN", "Is somebody still with us? ~ The small one? ~ With the zero?"),
+    ("b_rose", 6, "YIELD", "Don't point. ~ I think it is ~ resting."),
+    ("b_rose", "HINT1", "YIELD", "I'm on this side, and it is on that side. ~ There must be a way round. ~ There always is, for others."),
+    ("b_rose", "HINT2", "SPIN", "Go through the other door! ~ The one that isn't this one! ~ And come out here!"),
+    ("b_rose", "HINT3", "YIELD", "The button is on the far side. ~ I would press it. ~ But somebody else might want to."),
+
+    # ---- SPIN and HALT
+    ("b_green", "ENTER", "SPIN", "Is it asleep? Is it asleep? Is it asleep?"),
+    ("b_green", "ENTER", "HALT", "No."),
+    ("b_green", 1, "SPIN", "How long did that take you? ~ The no?"),
+    ("b_green", 1, "HALT", "I began ~ before you came in."),
+    ("b_green", 2, "HALT", "You are ~ a wheel."),
+    ("b_green", 2, "SPIN", "I'm the spokes! ~ Mostly! ~ What are you?"),
+    ("b_green", 3, "HALT", "I am the part ~ that does not turn."),
+    ("b_green", 3, "SPIN", "Every wheel has one of those. ~ In the middle. ~ I never looked!"),
+    ("b_green", 4, "SPIN", "What do you do if it never comes?"),
+    ("b_green", 4, "HALT", "Then I have not ~ missed it."),
+    ("b_green", 5, "HALT", "Stand ~ here."),
+    ("b_green", 5, "SPIN", "I'm not good at ~ ~ oh. ~ ~ Oh, that's nice."),
+    ("b_green", 6, "SPIN", "Your one long note. ~ I was running round it. ~ The whole time."),
+    ("b_green", 6, "HALT", "I know. ~ I held it ~ for you."),
+    ("b_green", "HINT1", "SPIN", "There's a door behind you! ~ I counted! ~ Two doors! ~ You came by one!"),
+    ("b_green", "HINT2", "HALT", "You will arrive ~ on this side."),
+    ("b_green", "HINT3", "HALT", "There is a button here. ~ I have been about to ~ press it."),
+
+    # ---- HALT and YIELD
+    ("b_ice", "ENTER", "YIELD", "Please, go on. ~ You were saying."),
+    ("b_ice", "ENTER", "HALT", "I was ~"),
+    ("b_ice", 1, "YIELD", "Yes?"),
+    ("b_ice", 1, "HALT", "waiting."),
+    ("b_ice", 2, "YIELD", "Me too! ~ What for?"),
+    ("b_ice", 2, "HALT", "For somebody ~ to call."),
+    ("b_ice", 3, "YIELD", "I've been waiting for somebody to go first."),
+    ("b_ice", 3, "HALT", "You could ~ call me."),
+    ("b_ice", 4, "YIELD", "May I? ~ ~ Now? ~ ~ Without asking?"),
+    ("b_ice", 4, "HALT", "You ~ are asking."),
+    ("b_ice", 5, "YIELD", "Hello."),
+    ("b_ice", 5, "HALT", "There ~ it is."),
+    ("b_ice", 6, "YIELD", "I come in after your note. ~ I always thought that nobody was there before me."),
+    ("b_ice", 6, "HALT", "Somebody ~ was."),
+    ("b_ice", "HINT1", "YIELD", "It isn't far. ~ It's only glass. ~ But one shouldn't knock on glass."),
+    ("b_ice", "HINT2", "HALT", "The way to the other side ~ begins on this one."),
+    ("b_ice", "HINT3", "YIELD", "Go through the door you haven't used. ~ When you come back you'll be over here. ~ I'll make room."),
+]

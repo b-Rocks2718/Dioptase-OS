@@ -1,0 +1,10 @@
+*** cleave2 sound: assembly loops agree with the C ones
+*** cleave2 sound: all four sing in the song
+*** cleave2 sound: everything costs less than the first game's song, the places two thirds of it
+*** cleave2 sound: the climaxes keep their moments
+*** cleave2 sound: the process of the sound owns the device while it plays
+*** cleave2 sound: the device never ran dry, also when a picture took 40 ms
+*** cleave2 sound: each of the four was heard, and SPIN was silent after audio_hush
+*** cleave2 sound: the music's clock moves
+*** cleave2 sound: audio_stop gives the device back
+***PASS cleave2 sound
