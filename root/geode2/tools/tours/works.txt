@@ -1,0 +1,443 @@
+# The island path to the Works already requires the second pick.
+set pick 2
+hold - 1
+face 248 4
+shot works_01
+walk 117 30 215
+tap e
+expect lamp 1
+# Weigh the sill down so the gate stays open while we step off.
+walk 114 30 216
+at 111.5 30.5 214.5
+hold l .27
+at 114.5 29.95 214.5
+tap p
+hold - .3
+expect block 114 30 210 0
+walk 114 30 208
+face 261 13
+shot works_gap
+walk 114 30 207
+at 116.5 31.5 205.5
+shot works_02
+hold l 0.5
+expect block 116 31 205 0
+at 114.5 30.99 203.5
+tap p
+hold - .3
+expect block 110 31 203 173
+# Lights go up from the lamp first; the sun wakes when they are there.
+until sun 1 1
+expect sun 1
+hold - .1
+expect block 120 30 199 0
+expect block 120 30 198 0
+expect block 114 39 211 28
+walk 120 30 205
+face 270 9
+shot works_shutter
+expect block 120 30 150 124
+expect block 114 42 152 28
+face 270 12
+walk 120 30 196
+face 270 12
+hold - 1
+expect block 114 43 153 183
+shot works_dawn
+walk 120 30 164
+face 270 25
+shot works_crown
+face 270 2
+tap e
+hold - 5
+shot works_scene9
+hold - 18
+walk 120 30 155
+face 180 7
+shot works_west
+walk 121 30 156
+tap e
+expect lamp 10
+# Return along the road to try the optional switches and short cut.
+walk 120 30 196
+walk 105 30 196
+at 106.5 31.5 194.5
+shot works_03
+expect block 105 30 193 0
+walk 105 30 191
+expect near 105 30 191 2
+walk 97 30 188
+tap e
+expect lamp 2
+walk 96 30 188
+at 96.5 31.5 186.5
+hold l .5
+expect block 96 31 186 0
+at 96.5 30.5 187.5
+hold l .25
+walk 93 30 188
+at 93.5 29.95 185.5
+slot 2
+tap p
+hold - .2
+expect block 93 30 181 0
+walk 93 30 175
+expect near 93 30 175 2
+walk 91 30 175
+face 277 0
+tap e
+hold - 4
+shot works_scene8
+hold - 19
+walk 98 30 173
+walk 98 39 171
+expect near 98 39 171 2
+at 96.5 39.5 171.5
+tap e
+hold - .2
+expect block 98 39 170 0
+walk 98 39 168
+# Splice all three breaks with the wire lying beside them.
+slot 1
+at 95.5 39.5 168.5
+hold l .5
+walk 94 39 168
+at 94.5 38.99 166.5
+tap p
+hold - .2
+expect block 94 39 166 163
+walk 92 39 168
+at 90.5 39.5 168.5
+hold l .5
+walk 89 39 168
+at 89.5 38.99 166.5
+tap p
+hold - .2
+expect block 89 39 166 163
+walk 88 39 168
+at 85.5 39.5 168.5
+hold l .5
+walk 84 39 168
+at 84.5 38.99 166.5
+tap p
+hold - .2
+expect block 84 39 166 163
+walk 78 39 168
+at 74.5 41.5 164.5
+expect block 74 39 164 0
+expect block 74 43 166 173
+shot works_04
+walk 86 39 172
+tap e
+expect lamp 3
+walk 65 30 140
+expect near 65 30 140 2
+tap e
+expect lamp 4
+walk 58 30 136
+face 265 34
+shot works_well
+walk 45 30 112
+tap e
+expect lamp 5
+# The red shutter needs a weight.
+walk 50 30 113
+hold - .4
+at 49.5 30.5 112.5
+hold l .25
+slot 2
+at 50.5 29.98 110.5
+tap p
+hold - .3
+expect block 50 60 99 0
+expect block 50 61 100 173
+face 270 41
+shot works_red
+# A clerk previews the green line. The second crate holds it.
+walk 55 40 112
+hold - .4
+at 54.5 40.5 112.5
+hold l .25
+at 55.5 39.98 110.5
+tap p
+hold - .3
+expect block 55 60 99 0
+expect block 55 61 100 173
+face 270 31
+shot works_05
+# The low railing holds whoever walks or runs against it.
+walk 60 50 112
+face 0 0
+hold wr 1.2
+expect near 61 50 112 1.2
+# The third crate is already in place. Unload it and check the inversion.
+walk 60 50 112
+hold - .4
+expect block 60 49 109 163
+expect block 60 61 100 172
+at 60.5 50.5 110.5
+shot works_violet
+hold l .25
+hold - .4
+expect block 60 60 99 0
+expect block 60 61 100 173
+expect block 60 49 109 162
+at 61.5 49.98 111.5
+tap p
+walk 43 60 96
+tap e
+expect lamp 6
+walk 47 60 94
+face 0 0
+shot works_06
+walk 68 60 98
+hold - .35
+slot 1
+at 70.5 61.5 96.5
+hold l .5
+expect block 70 61 96 0
+at 68.5 60.99 94.5
+shot works_office
+tap p
+# Even a pulse sends the lights up. Take back the splice before saving.
+hold - .15
+cut 68 61 94
+hold - .15
+expect block 65 61 94 162
+save
+load
+until sun 2 1
+expect sun 2
+at 68.5 60.99 94.5
+tap p
+hold - .3
+expect block 64 61 94 173
+expect block 90 30 120 124
+expect block 120 42 152 28
+expect block 79 37 155 28
+walk 120 30 155
+face 0 8
+shot works_east
+walk 154 30 149
+tap e
+expect lamp 9
+walk 171 30 135
+face 305 24
+shot works_crane
+walk 171 30 128
+tap e
+expect lamp 7
+walk 168 36 117
+tap e
+expect lamp 8
+# Both leads and the billets are within arm's reach of the gap.
+walk 175 36 115
+hold - .4
+at 175.5 35.8 113.5
+shot works_07
+at 174.5 36.5 115.5
+hold l .5
+at 177.5 36.5 116.5
+hold l .5
+expect block 174 36 115 0
+expect block 177 36 116 0
+at 174.5 37.5 118.5
+hold l .5
+at 175.5 37.5 118.5
+hold l .5
+at 176.5 37.5 118.5
+hold l .5
+at 177.5 37.5 118.5
+hold l .5
+slot 1
+# The row grows on the beat. No need to touch the brake.
+at 175.5 35.8 113.5
+tap p
+slot 2
+at 178.5 35.8 113.5
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+until block 178 35 113 0
+hold - 1.2
+tap p
+expect block 178 35 113 34
+expect block 184 35 113 34
+shot works_cast
+walk 184 36 113
+expect near 184 36 113 1.5
+hold - 0.4
+# From its tip the conductor closes the gap between source and cable.
+at 187.5 36 113.5
+shot works_gap
+slot 1
+at 188 36.48 113.5
+tap p
+until sun 3 1
+expect sun 3
+expect block 171 39 137 28
+expect block 161 37 155 28
+expect block 126 42 152 28
+expect block 150 30 120 0
+# The drill opens the tap of the pot, and the stock of billets fills up again.
+walk 188 30 100
+at 186.5 32.5 97
+tap e
+until block 186 31 90 3
+hold - 1
+face 262 0
+shot works_tap
+until block 177 37 118 34
+walk 153 30 122
+# Stay outside the east entrance and look in through the front doors.
+walk 154 30 155
+expect near 154 30 155 2
+walk 119 30 160
+expect block 120 30 145 134
+expect block 124 32 145 0
+walk 120 30 152
+face 282 16
+shot works_load
+hold - 2.6
+expect block 120 30 145 0
+expect block 124 32 145 0
+hold - .66
+shot works_carry
+hold - 2.54
+expect block 124 32 145 134
+shot works_stack
+walk 120 30 147
+expect near 120 30 147 2
+face 270 12
+shot works_08
+hold - .25
+# Draw the first blow toward the stairs, then unpack the stack.
+walk 114 30 146
+hold - .35
+walk 110 30 146
+walk 114 30 146
+hold - .3
+at 113.5 31.6 148.5
+hold l .5
+at 114.5 31.6 148.5
+hold l .5
+at 115.5 31.6 148.5
+hold l .5
+at 116.5 31.6 148.5
+hold l .5
+at 113.5 30.45 148.5
+hold l .25
+at 114.5 30.45 148.5
+hold l .25
+at 115.5 30.45 148.5
+hold l .25
+at 116.5 30.45 148.5
+hold l .25
+# Stack a fresh pile beside the gaps before going down the stair.
+slot 2
+at 110.5 29.99 145.5
+tap p
+at 110.5 29.99 146.5
+tap p
+at 110.5 29.99 147.5
+tap p
+at 111.5 29.99 145.5
+tap p
+at 111.5 29.99 146.5
+tap p
+at 111.5 29.99 147.5
+tap p
+at 112.5 29.99 145.5
+tap p
+at 112.5 29.99 146.5
+tap p
+at 112.5 29.99 147.5
+tap p
+at 113.5 29.99 145.5
+tap p
+at 113.5 29.99 146.5
+tap p
+at 113.5 29.99 147.5
+tap p
+at 113.5 30.99 146.5
+tap p
+# The maintenance walk reaches all three cages from the inside.
+walk 120 21 141
+expect near 120 21 141 2
+at 120.5 22.5 144.5
+shot works_09
+hold l 1.5
+expect block 120 22 144 0
+hold - .3
+expect block 117 26 143 100
+expect block 117 42 140 183
+hold - .8
+expect block 100 42 134 100
+expect block 100 42 133 183
+expect block 140 42 133 100
+expect block 140 42 132 183
+walk 100 21 107
+expect near 100 21 107 2
+# The iron cap and wire come out while the spark is still in place.
+# Both arms go dark and the neighbouring feeder stays on.
+at 100.5 24.25 104.5
+hold l 2.55
+expect block 100 22 104 161
+expect block 100 24 104 0
+expect block 100 25 104 100
+expect block 100 42 133 100
+expect block 119 42 100 100
+expect block 120 42 100 183
+expect block 114 27 129 29
+expect block 120 27 129 28
+expect block 126 27 129 29
+at 100.5 22.5 104.5
+hold l 1.5
+expect block 100 22 104 0
+walk 140 21 107
+expect near 140 21 107 2
+at 140.5 22.5 104.5
+hold l 1.5
+expect block 140 22 104 0
+expect flag 1
+hold - 1
+expect block 100 42 133 100
+expect block 140 42 132 100
+walk 120 10 123
+# The last feed releases the south pane without a blow.
+expect block 120 27 129 29
+expect block 119 11 122 0
+expect block 120 10 122 0
+expect block 121 13 122 0
+expect block 120 9 122 123
+walk 120 10 122
+at 120.5 11 120.5
+tap e
+expect sun 0
+expect pick 3
+shot works_10
+save
+load
+expect sun 0
+expect block 120 30 198 0
+expect block 79 37 155 28
+expect block 161 37 155 28
+expect flag 1
+expect pick 3
+expect block 120 30 150 0
+expect block 90 30 120 0
+expect block 150 30 120 0
+expect block 120 22 144 0
+expect block 100 22 104 0
+expect block 140 22 104 0
+expect block 120 10 122 0
+expect block 120 27 129 29

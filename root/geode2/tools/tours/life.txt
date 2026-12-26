@@ -1,0 +1,116 @@
+# Tour of small ambient life across all six worlds.
+# Verifies that the Island starts quiet, then lights each world (set suns 15),
+# waits while facing away so creatures spawn out of sight within 40 blocks, and
+# turns to photograph every ecosystem before returning to the awakened Island.
+
+# 0. Island at the beginning: nothing at all.
+enter island
+place 120 38 130 270
+hold - 2.5
+face 90 -8
+shot 00_island_quiet
+
+# 1. Underwood lit: leaf deer herds, frogs by the garden pool, lamp moths,
+# fireflies at shaded edges, and giant snails on root/moss ledges.
+enter underwood
+set suns 15
+set lamps 1023
+enter underwood
+# Stand west of the garden pool (92..94, 39, 142..144), wait facing west, then look east.
+place 82 40 143 180
+hold - 5.0
+face 0 -8
+shot 01_underwood_pool
+# Open terrace overlooking the garden and lamp posts.
+place 56 50 176 140
+hold - 5.0
+face 320 -6
+shot 01_underwood_terrace
+# Giant mushroom wood floor for deer, snails, and shaded-edge fireflies.
+place 78 30 92 180
+hold - 5.0
+face 0 -4
+shot 01_underwood_caps
+
+# 2. Still Sea lit: crabs on the pale sand shoals, school of 9 fish and
+# glowing jellyfish in open deep water.
+enter still_sea
+set suns 15
+set lamps 1023
+set gifts 1
+enter still_sea
+# Pale sand flat at (82, 45, 185): face west while spawning, then look east across the sand.
+place 72 45 185 180
+hold - 5.0
+face 0 -10
+shot 02_still_sea_crabs
+# Open sunlit deep water above the sunken town.
+place 115 36 105 90
+hold j 0.3
+hold - 5.0
+face 270 -4
+shot 02_still_sea_under_a
+face 180 -4
+shot 02_still_sea_under_b
+
+# 3. Drift lit: loose V of long-tailed birds circling overhead and white birds
+# perched on rock edges.
+enter drift
+set suns 15
+set lamps 1023
+set gifts 2
+enter drift
+face 180 0
+hold - 5.0
+face 0 14
+shot 03_drift_birds_v
+face 90 10
+shot 03_drift_sky
+face 270 4
+shot 03_drift_ledge
+
+# 4. Works lit: dust bots sweeping along open floors in straight lines.
+enter works
+set suns 15
+set lamps 1023
+enter works
+place 114 30 202 90
+hold - 5.5
+face 270 -8
+shot 04_works_yard
+place 60 34 120 270
+hold - 5.5
+face 90 -8
+shot 04_works_counting
+
+# 5. Hush lit (heart shines): a few lantern moths whose light comes and goes.
+enter hush
+set suns 15
+set lamps 1023
+enter hush
+place 120 32 134 90
+hold - 5.0
+face 270 4
+shot 05_hush_choir_a
+face 230 4
+shot 05_hush_choir_b
+
+# 6. Island after all five worlds are lit: dust bot before the house, lamp
+# moths, white birds, lantern moths, deer in the wood, fish & crabs at lagoon.
+enter island
+place 120 38 128 270
+hold - 5.5
+face 90 -8
+shot 06_island_house
+face 220 -4
+shot 06_island_wood
+place 50 26 154 270
+set gifts 1
+hold - 5.0
+face 90 -4
+shot 06_island_lagoon_fish
+place 42 31 165 180
+hold - 5.0
+face 0 -10
+shot 06_island_lagoon_crab
+quit

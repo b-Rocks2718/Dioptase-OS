@@ -1,0 +1,612 @@
+/* Models: everything in the world that is not a block, made of small voxels
+ * (tools/vox.py). A model is drawn into the fan after the blocks of the same piece of
+ * work, with the depth of every pixel to tell what is in front.
+ *
+ * It is a small world of its own, and drawn like one: the ray of a column of the fan is
+ * turned into the model's grid and goes from column of voxels to column of voxels. In
+ * each, the runs of voxels meet the rows: their sides where the ray enters, their tops
+ * or undersides until it leaves. From front to back nothing is drawn twice, for the
+ * rows that are already covered are kept as one stretch, and a figure that is solid
+ * inside has covered everything after its first few voxels.
+ *
+ * Light: one brightness for the whole thing, from the air it stands in and the lamp of
+ * the player, and a share of it for every side by where it looks. */
+#include "geo.h"
+#include "plat.h"
+#include "frame.h"
+#include "body.h"
+#include "assets.h"
+
+#define MODEL_MAGIC 0x324C444D
+/* What models.dat says of a model: eight words. */
+struct ModelHead {
+  int at;                            /* where its data begin in the file */
+  int w;                             /* voxels along x, z, y */
+  int d;
+  int h;
+  int scale;                         /* voxels to the metre: 4, 8 or 16 */
+  int anchor_x;                      /* the point that stands on its place, in 1/16 voxels */
+  int anchor_z;
+  int poses;
+};
+static struct ModelHead* heads;
+static unsigned char* file;
+static int model_count;
+
+/* A model that this picture may show. */
+struct Seen {
+  unsigned short* pose;
+  int w;
+  int d;
+  int h;
+  int sin;                           /* of its turn, 16.16 times voxels to the metre */
+  int cos;
+  int scale;
+  int eye_x;                         /* the eye in its grid, in 16.16 voxels */
+  int eye_z;
+  int eye_y;                         /* and over its ground */
+  int forward;                       /* its place before the camera, 16.16 blocks */
+  int right;
+  int radius;
+  int fog;
+  unsigned short* shade[10];         /* for top, bottom and the four sides two rows each, by the pixel's row */
+  unsigned short* under[2];
+};
+static struct Seen* seen;
+static int seen_count;
+static int cam_forward_x;
+static int cam_forward_z;
+
+int models_load(char* path){
+  int bytes = 0;
+  file = (unsigned char*)plat_map_file(path, &bytes);
+  int* head = (int*)file;
+  if (!file || bytes < 8 || head[0] != MODEL_MAGIC){
+    int args[1];
+    args[0] = (int)path;
+    plat_log("geode2: %s is missing or not a file of models (run tools/gen_models.py)\n", args);
+    return -1;
+  }
+  model_count = head[1];
+  heads = (struct ModelHead*)(head + 2);
+  seen = (struct Seen*)plat_alloc(DRAWN_MODELS * sizeof(struct Seen));
+  return seen ? 0 : -1;
+}
+
+/* The light at a place in the world, 0..255, and its hue. */
+static int light_there(int x, int y, int z, int* hue){
+  int bx = x >> FIX_SHIFT;
+  int by = y >> FIX_SHIFT;
+  int bz = z >> FIX_SHIFT;
+  *hue = HUE_WARM;
+  if (bx < 0 || by < 0 || bz < 0 || bx >= WORLD_W || by >= WORLD_H || bz >= WORLD_W) return 0;
+  int cell = CELL(bx, bz);
+  int lite = g_lite[(cell << COLUMN_SHIFT) + by];
+  if (lite & LITE_BLOCKED) return 0;
+  int glow = g_lighting->glow[LITE_GLOW(lite) * 2];
+  int sun = g_lighting->sun[LITE_SUN(lite)] * g_day[cell] >> 8;
+  if (sun > glow){
+    *hue = g_lighting->sun_hue;
+    return fx_min(sun + (glow >> 1), 255);
+  }
+  *hue = LITE_HUE(lite);
+  return fx_min(glow + (sun >> 1), 255);
+}
+
+/* Two shade rows, for even and odd rows of the picture, that together come to a
+ * brightness of 0..255. */
+static void two_rows(unsigned short** to, unsigned short* slot, int bright){
+  int level = fx_clamp(bright, 0, 247);
+  to[0] = slot + ((level >> 3) << 8);
+  to[1] = slot + (((level + 4) >> 3) << 8);
+}
+
+/* Prepare one model for the picture, if it can be in it. */
+static void see(struct Camera* cam, struct ModelDraw* m){
+  struct Seen* s = &seen[seen_count];
+  if (m->model < 0 || m->model >= model_count) return;
+  struct ModelHead* h = &heads[m->model];
+  int dx = m->x - cam->x;
+  int dz = m->z - cam->z;
+  if (fx_abs(dx) > g_lighting->view_dist || fx_abs(dz) > g_lighting->view_dist) return;
+  int shift = h->scale == 16 ? 4 : h->scale == 8 ? 3 : 2;
+  s->forward = FXMUL(dx, cam_forward_x) + FXMUL(dz, cam_forward_z);
+  s->right = FXMUL(dz, cam_forward_x) - FXMUL(dx, cam_forward_z);
+  s->radius = (fx_max(h->w, h->d) << FIX_SHIFT) * 3 / 4 >> shift;
+  if (s->forward < -s->radius || fx_abs(s->right) > s->forward + s->radius * 2 + FIX_ONE) return;
+  s->w = h->w;
+  s->d = h->d;
+  s->h = h->h;
+  s->scale = shift;
+  s->sin = fx_sin(m->yaw);
+  s->cos = fx_cos(m->yaw);
+  /* From the world into the grid: the model looks along its z, and its x goes to its
+   * left. */
+  int ex = -dx;
+  int ez = -dz;
+  s->eye_x = ((FXMUL(ex, s->sin) - FXMUL(ez, s->cos)) << shift) + (h->anchor_x << 12);
+  s->eye_z = ((FXMUL(ex, s->cos) + FXMUL(ez, s->sin)) << shift) + (h->anchor_z << 12);
+  s->eye_y = (cam->y - m->y) << shift;
+  unsigned char* data = file + h->at;
+  int pose = m->pose >= 0 && m->pose < h->poses ? m->pose : 0;
+  s->pose = (unsigned short*)(data + ((int*)data)[pose]);
+
+  /* Light. The middle of the thing is where it is measured. */
+  int hue = 0;
+  int middle = m->y + ((h->h << (FIX_SHIFT - 1)) >> shift);
+  int bright = light_there(m->x, middle, m->z, &hue);
+  if (bright == 0) bright = light_there(m->x, m->y + FIX_ONE / 4, m->z, &hue);
+  if (m->hue != HUE_OWN) hue = m->hue;
+  bright = fx_max(bright, m->bright);
+  int away = fx_near_hypot(fx_near_hypot(dx, dz), middle - cam->y);
+  int index = (away >> 13) * g_lighting->lamp_scale >> 8;
+  int lamp = index > 255 ? 0 : g_lighting->lamp[index];
+  int mix = lamp * 5 < bright ? 0 : lamp < bright ? 1 : lamp < bright * 5 ? 2 : 3;
+  int sum = fx_min(bright > lamp ? bright + (lamp >> 1) : lamp + (bright >> 1), 255);
+  unsigned short* slot = g_shade + ((mix * HUES + hue) << 13);
+  two_rows(&s->shade[0], slot, sum);
+  two_rows(s->under, slot, sum >> 1);
+  for (int side = 0; side < 4; ++side){
+    /* The sides look along -x, +x, -z, +z of the grid; in the world that is this
+     * angle, and light comes a little from the north-west. */
+    int turn = side == 0 ? 1024 : side == 1 ? -1024 : side == 2 ? 2048 : 0;
+    int toward = fx_cos(m->yaw + turn - 2560);
+    two_rows(&s->shade[2 + side * 2], slot, sum * (170 + (toward * 45 >> FIX_SHIFT)) >> 8);
+  }
+  s->fog = fx_clamp((away - g_lighting->tex_dist) >> g_lighting->fog_shift, 0, FOG_LEVELS - 1);
+  seen_count += 1;
+}
+
+static void see_bodies(struct Frame* f);
+
+void models_begin(struct Frame* f){
+  seen_count = 0;
+  cam_forward_x = fx_cos(f->cam.yaw);
+  cam_forward_z = fx_sin(f->cam.yaw);
+  for (int i = 0; i < f->models; ++i) see(&f->cam, &f->model[i]);
+  see_bodies(f);
+}
+
+/* What stays the same for one column of one model. */
+static int row_top;                  /* rows of the piece of work */
+static int row_end;
+static int band_forward;
+static unsigned short* out;
+static unsigned short* deep;
+/* The rows this model has covered in this column: [cover_top, cover_end). */
+static int cover_top;
+static int cover_end;
+
+/* The first row whose ray is below a height `rise` over the eye (16.16 voxels) at the
+ * distance d (16.16 voxels, in the band's units). */
+static int row_at(int rise, int d){
+  /* In 1/128 voxels, so that the products with 2.14 sines fit. */
+  int up = rise >> 9;
+  int depth = FXMUL(d, band_forward) >> 9;
+  int over = depth * (g_view->cos_pitch >> 2) + up * (g_view->sin_pitch >> 2);
+  if (over <= 0) return g_view->sin_pitch < 0 ? row_top : row_end;
+  int side = up * (g_view->cos_pitch >> 2) - depth * (g_view->sin_pitch >> 2);
+  int scale = over / FOCAL;
+  int r = VIEW_H / 2 - side / (scale == 0 ? 1 : scale);
+  return r < row_top ? row_top : r > row_end ? row_end : r;
+}
+
+/* Visible row slices left after clipping against the column's covered span. */
+static int part_top[2];
+static int part_end[2];
+
+/* Clip [top, end) against [cover_top, cover_end), merging adjacent coverage, and return 0..2 visible slices in part_top/part_end. */
+static int uncovered(int top, int end){
+  int n = 0;
+  if (top >= end) return 0;
+  if (cover_top >= cover_end){
+    cover_top = top;
+    cover_end = end;
+    part_top[0] = top;
+    part_end[0] = end;
+    return 1;
+  }
+  if (top < cover_top){
+    part_top[n] = top;
+    part_end[n] = fx_min(end, cover_top);
+    n += 1;
+  }
+  if (end > cover_end){
+    part_top[n] = fx_max(top, cover_end);
+    part_end[n] = end;
+    n += 1;
+  }
+  /* Only what touches the stretch becomes part of it. */
+  if (top <= cover_end && end >= cover_top){
+    cover_top = fx_min(cover_top, top);
+    cover_end = fx_max(cover_end, end);
+  }
+  return n;
+}
+
+/* The colour of a voxel in shade, seen through the air between. */
+#define MIST(s, pixel) ((s)->fog ? g_fog[((s)->fog << 12) + ((pixel) & 0xFFF)] : (pixel))
+
+/* One colour in the rows [top, end), at a depth. */
+static void flat_part(struct Seen* s, unsigned short** shade, int texel, int top, int end, int depth){
+  int n = uncovered(top, end);
+  for (int i = 0; i < n; ++i){
+    for (int r = part_top[i]; r < part_end[i]; ++r){
+      if (deep[r] <= depth) continue;
+      int pixel = shade[r & 1][texel];
+      out[r] = (unsigned short)MIST(s, pixel);
+      deep[r] = (unsigned short)depth;
+    }
+  }
+}
+
+/* The side of a run of voxels, whose colours begin at `colours` for height y0. */
+static void side_part(struct Seen* s, unsigned short** shade, unsigned char* colours, int y0, int y1, int top, int end, int d, int depth){
+  int n = uncovered(top, end);
+  int d3 = d << 2;                   /* as in render.c, wall: << 3, but for the voxels' larger numbers */
+  for (int i = 0; i < n; ++i){
+    for (int r = part_top[i]; r < part_end[i]; ++r){
+      if (deep[r] <= depth) continue;
+      int y = (s->eye_y + (MULH(d3, g_view->tau[r]) << 1)) >> FIX_SHIFT;
+      if (y < y0) y = y0;
+      if (y >= y1) y = y1 - 1;
+      int pixel = shade[r & 1][colours[y - y0]];
+      out[r] = (unsigned short)MIST(s, pixel);
+      deep[r] = (unsigned short)depth;
+    }
+  }
+}
+
+/* One model in one column of the fan, whose ray goes along (rx, rz). */
+static void column(struct Seen* s, int rx, int rz){
+  /* The ray in the grid, in voxels per unit of distance. */
+  int gx = FXMUL(rx, s->sin) - FXMUL(rz, s->cos);
+  int gz = FXMUL(rx, s->cos) + FXMUL(rz, s->sin);
+  int ox = s->eye_x >> s->scale;     /* the eye in blocks, like the ray */
+  int oz = s->eye_z >> s->scale;
+  int side_w = (s->w << FIX_SHIFT) >> s->scale;
+  int side_d = (s->d << FIX_SHIFT) >> s->scale;
+  int ax = fx_abs(gx);
+  int az = fx_abs(gz);
+  int d_in = 64;
+  int d_out = FX_RECIP_MAX;
+  int entered = -1;
+  /* Where it is inside the box. */
+  int inv_x = ax < 64 ? 0 : fx_recip(ax);
+  int inv_z = az < 64 ? 0 : fx_recip(az);
+  if (inv_x){
+    int near = fx_mul(gx > 0 ? -ox : ox - side_w, inv_x);
+    int far = fx_mul(gx > 0 ? side_w - ox : ox, inv_x);
+    if (near > d_in){ d_in = near; entered = gx > 0 ? 0 : 1; }
+    if (far < d_out) d_out = far;
+  } else if (ox < 0 || ox >= side_w) return;
+  if (inv_z){
+    int near = fx_mul(gz > 0 ? -oz : oz - side_d, inv_z);
+    int far = fx_mul(gz > 0 ? side_d - oz : oz, inv_z);
+    if (near > d_in){ d_in = near; entered = gz > 0 ? 2 : 3; }
+    if (far < d_out) d_out = far;
+  } else if (oz < 0 || oz >= side_d) return;
+  if (d_in >= d_out) return;
+
+  /* The first voxel column, and the way to the next borders. */
+  int px = (ox + fx_mul(d_in, gx)) << s->scale;
+  int pz = (oz + fx_mul(d_in, gz)) << s->scale;
+  int x = fx_clamp(px >> FIX_SHIFT, 0, s->w - 1);
+  int z = fx_clamp(pz >> FIX_SHIFT, 0, s->d - 1);
+  if (entered == 0) x = 0;
+  if (entered == 1) x = s->w - 1;
+  if (entered == 2) z = 0;
+  if (entered == 3) z = s->d - 1;
+  int step_x = gx > 0 ? 1 : -1;
+  int step_z = gz > 0 ? 1 : -1;
+  int delta_x = inv_x ? inv_x >> s->scale : FX_RECIP_MAX;
+  int delta_z = inv_z ? inv_z >> s->scale : FX_RECIP_MAX;
+  int next_x = inv_x ? fx_mul(((gx > 0 ? x + 1 : x) << (FIX_SHIFT - s->scale)) - ox, gx > 0 ? inv_x : -inv_x) : FX_RECIP_MAX;
+  int next_z = inv_z ? fx_mul(((gz > 0 ? z + 1 : z) << (FIX_SHIFT - s->scale)) - oz, gz > 0 ? inv_z : -inv_z) : FX_RECIP_MAX;
+  int eye = s->eye_y >> FIX_SHIFT;
+  cover_top = 0;
+  cover_end = 0;
+  /* All rows the model can have in this column: when they are covered, it is done. */
+  int first = fx_min(row_at((s->h << FIX_SHIFT) - s->eye_y, d_in << s->scale), row_at((s->h << FIX_SHIFT) - s->eye_y, d_out << s->scale));
+  int last = fx_max(row_at(-s->eye_y, d_in << s->scale), row_at(-s->eye_y, d_out << s->scale));
+  if (first >= last) return;
+  for (;;){
+    int d_next = next_x < next_z ? next_x : next_z;
+    if (d_next > d_out) d_next = d_out;
+    int at = s->pose[z * s->w + x];
+    if (at){
+      unsigned short* p = s->pose + at;
+      int count = *p++;
+      int near = d_in << s->scale;
+      int far = d_next << s->scale;
+      int depth = d_in >> DEPTH_SHIFT;
+      for (; count > 0; --count){
+        int y0 = *p & 255;
+        int y1 = *p >> 8;
+        unsigned char* colours = (unsigned char*)(p + 1);
+        p += 1 + ((y1 - y0 + 1) >> 1);
+        int high = (y1 << FIX_SHIFT) - s->eye_y;
+        int low = (y0 << FIX_SHIFT) - s->eye_y;
+        int side_top = row_at(high, near);
+        int side_end = row_at(low, near);
+        if (entered >= 0) side_part(s, &s->shade[2 + entered * 2], colours, y0, y1, side_top, side_end, near, depth);
+        if (y1 <= eye) flat_part(s, s->shade, colours[y1 - y0 - 1], row_at(high, far), side_top, depth);
+        if (y0 > eye) flat_part(s, s->under, colours[0], side_end, row_at(low, far), depth);
+      }
+      if (cover_top <= first && cover_end >= last) return;
+    }
+    if (d_next >= d_out) return;
+    d_in = d_next;
+    if (next_x < next_z){
+      next_x += delta_x;
+      x += step_x;
+      entered = step_x > 0 ? 0 : 1;
+      if (x < 0 || x >= s->w) return;
+    } else {
+      next_z += delta_z;
+      z += step_z;
+      entered = step_z > 0 ? 2 : 3;
+      if (z < 0 || z >= s->d) return;
+    }
+  }
+}
+
+/* ---- bodies made of blocks ----
+ *
+ * The same march, a voxel being a block; but blocks have pictures, and they are large on
+ * the screen, so a side finds its texel for every row, and a top or an underside the
+ * place where the row's ray meets it, by the reciprocal of the distance, which runs
+ * evenly from row to row. */
+struct SeenBody {
+  int w;
+  int d;
+  unsigned char* vox;
+  unsigned char* runs;
+  unsigned char single;              /* private copy from this frame's draw list */
+  int sin;                           /* of its heading, 16.16 */
+  int cos;
+  int eye_x;                         /* the eye in its blocks, 16.16 */
+  int eye_y;
+  int eye_z;
+  int forward;
+  int right;
+  int radius;
+  int hue;
+  int bright;
+  int share[6];                      /* of the light for each side, in 1/256 */
+};
+static struct SeenBody seen_bodies[DRAWN_BODIES];
+static int seen_body_count;
+
+/* A loose cube has one occupied interval and a terminator. Each worker
+ * takes its type from the frame, never from a mutable physics slot. */
+static unsigned char cube_runs[4] = {0, 1, 0, 0};
+
+/* Both kinds of drawing share the same texture, depth and rotation path. */
+static void see_bodies(struct Frame* f){
+  seen_body_count = 0;
+  for (int i = 0; i < f->bodies; ++i){
+    struct BodyDraw* d = &f->body[i];
+    struct SeenBody* s = &seen_bodies[seen_body_count];
+    int h = 1;
+    if (d->which < 0){
+      s->w = 1;
+      s->d = 1;
+      s->single = (unsigned char)-d->which;
+      s->vox = &s->single;
+      s->runs = cube_runs;
+    } else {
+      struct Body* b = &bodies[d->which];
+      s->w = b->w;
+      s->d = b->d;
+      h = b->h;
+      s->vox = b->vox;
+      s->runs = b->runs;
+    }
+    int dx = f->cam.x - d->x;
+    int dz = f->cam.z - d->z;
+    s->sin = fx_sin(d->yaw);
+    s->cos = fx_cos(d->yaw);
+    s->eye_x = FXMUL(dx, s->cos) + FXMUL(dz, s->sin) + (s->w << FIX_SHIFT) / 2;
+    s->eye_z = FXMUL(dz, s->cos) - FXMUL(dx, s->sin) + (s->d << FIX_SHIFT) / 2;
+    s->eye_y = f->cam.y - d->y;
+    s->forward = -(FXMUL(dx, cam_forward_x) + FXMUL(dz, cam_forward_z));
+    s->right = -(FXMUL(dz, cam_forward_x) - FXMUL(dx, cam_forward_z));
+    s->radius = (s->w + s->d) << (FIX_SHIFT - 1);
+    if (s->forward < -s->radius || s->forward > g_lighting->view_dist + s->radius || fx_abs(s->right) > s->forward + s->radius * 2 + FIX_ONE) continue;
+    s->bright = light_there(d->x, d->y + ((h + 2) << FIX_SHIFT), d->z, &s->hue);
+    if (d->which < 0) s->bright = fx_max(s->bright, 166);
+    for (int side = 0; side < 4; ++side){
+      int toward = fx_cos(d->yaw + (side == 0 ? 2048 : side == 1 ? 0 : side == 2 ? -1024 : 1024) - 2560);
+      s->share[side] = 178 + (toward * 40 >> FIX_SHIFT);
+    }
+    s->share[4] = 256;
+    s->share[5] = 130;
+    seen_body_count += 1;
+  }
+}
+
+/* Shade rows and fog level shared across pixels of the current body face. */
+static unsigned short* face_shade[2];
+static int face_fog;
+
+/* Populate face_shade and face_fog for one side of a body at ray distance d, combining ambient light, the player's lamp, and face orientation. */
+static void face_light(struct SeenBody* s, int side, int d, int length){
+  int away = FXMUL(d, length);
+  int index = (away >> 13) * g_lighting->lamp_scale >> 8;
+  int lamp = index > 255 ? 0 : g_lighting->lamp[index];
+  int bright = s->bright;
+  int mix = lamp * 5 < bright ? 0 : lamp < bright ? 1 : lamp < bright * 5 ? 2 : 3;
+  int sum = fx_min(bright > lamp ? bright + (lamp >> 1) : lamp + (bright >> 1), 255);
+  two_rows(face_shade, g_shade + ((mix * HUES + s->hue) << 13), sum * s->share[side] >> 8);
+  face_fog = fx_clamp((away - g_lighting->tex_dist) >> g_lighting->fog_shift, 0, FOG_LEVELS - 1);
+}
+
+/* Write a pixel of a body if nothing is nearer. */
+#define BODY_PIXEL(r, depth, texel) \
+  if (deep[r] > (depth) && (texel)){ \
+    int pixel = face_shade[(r) & 1][texel]; \
+    out[r] = (unsigned short)(face_fog ? g_fog[(face_fog << 12) + (pixel & 0xFFF)] : pixel); \
+    deep[r] = (unsigned short)(depth); \
+  }
+
+/* One body in one column of the fan. */
+static void body_column(struct SeenBody* s, int rx, int rz){
+  int gx = FXMUL(rx, s->cos) + FXMUL(rz, s->sin);
+  int gz = FXMUL(rz, s->cos) - FXMUL(rx, s->sin);
+  int length = fx_hypot(rx, rz);
+  int side_w = s->w << FIX_SHIFT;
+  int side_d = s->d << FIX_SHIFT;
+  int ax = fx_abs(gx);
+  int az = fx_abs(gz);
+  int inv_x = ax < 64 ? 0 : fx_recip(ax);
+  int inv_z = az < 64 ? 0 : fx_recip(az);
+  int d_in = 64;
+  int d_out = FX_RECIP_MAX;
+  int entered = -1;
+  if (inv_x){
+    int near = fx_mul(gx > 0 ? -s->eye_x : s->eye_x - side_w, inv_x);
+    int far = fx_mul(gx > 0 ? side_w - s->eye_x : s->eye_x, inv_x);
+    if (near > d_in){ d_in = near; entered = gx > 0 ? 0 : 1; }
+    if (far < d_out) d_out = far;
+  } else if (s->eye_x < 0 || s->eye_x >= side_w) return;
+  if (inv_z){
+    int near = fx_mul(gz > 0 ? -s->eye_z : s->eye_z - side_d, inv_z);
+    int far = fx_mul(gz > 0 ? side_d - s->eye_z : s->eye_z, inv_z);
+    if (near > d_in){ d_in = near; entered = gz > 0 ? 2 : 3; }
+    if (far < d_out) d_out = far;
+  } else if (s->eye_z < 0 || s->eye_z >= side_d) return;
+  if (d_in >= d_out) return;
+  int x = fx_clamp((s->eye_x + fx_mul(d_in, gx)) >> FIX_SHIFT, 0, s->w - 1);
+  int z = fx_clamp((s->eye_z + fx_mul(d_in, gz)) >> FIX_SHIFT, 0, s->d - 1);
+  if (entered == 0) x = 0;
+  if (entered == 1) x = s->w - 1;
+  if (entered == 2) z = 0;
+  if (entered == 3) z = s->d - 1;
+  int step_x = gx > 0 ? 1 : -1;
+  int step_z = gz > 0 ? 1 : -1;
+  int next_x = inv_x ? fx_mul(((gx > 0 ? x + 1 : x) << FIX_SHIFT) - s->eye_x, gx > 0 ? inv_x : -inv_x) : FX_RECIP_MAX;
+  int next_z = inv_z ? fx_mul(((gz > 0 ? z + 1 : z) << FIX_SHIFT) - s->eye_z, gz > 0 ? inv_z : -inv_z) : FX_RECIP_MAX;
+  int eye = s->eye_y >> FIX_SHIFT;
+  cover_top = 0;
+  cover_end = 0;
+  for (;;){
+    int d_next = next_x < next_z ? next_x : next_z;
+    if (d_next > d_out) d_next = d_out;
+    unsigned char* runs = s->runs + (z * BODY_W + x) * 8;
+    unsigned char* col = s->vox + (z * BODY_W + x) * BODY_H;
+    int depth = d_in >> DEPTH_SHIFT;
+    for (int k = 0; k < 4 && runs[k * 2 + 1]; ++k){
+      int y0 = runs[k * 2];
+      int y1 = runs[k * 2 + 1];
+      int high = (y1 << FIX_SHIFT) - s->eye_y;
+      int low = (y0 << FIX_SHIFT) - s->eye_y;
+      int side_top = row_at(high, d_in);
+      int side_end = row_at(low, d_in);
+      if (entered >= 0 && side_top < side_end){
+        int hit = entered < 2 ? s->eye_z + fx_mul(d_in, gz) : s->eye_x + fx_mul(d_in, gx);
+        int u = (hit >> 12) & 15;
+        int odd = (entered < 2 ? z : x) & 1;
+        if (entered == 1 || entered == 2){
+          u = 15 - u;
+          odd ^= 1;
+        }
+        int d3 = d_in << 3;
+        face_light(s, entered, d_in, length);
+        int parts = uncovered(side_top, side_end);
+        for (int i = 0; i < parts; ++i){
+          int shown = -1;
+          unsigned char* texels = 0;
+          for (int r = part_end[i] - 1; r >= part_top[i]; --r){
+            int h = s->eye_y + MULH(d3, g_view->tau[r]);
+            int y = fx_clamp(h >> FIX_SHIFT, y0, y1 - 1);
+            if (y != shown){
+              struct Block* block = &g_blocks[col[y]];
+              shown = y;
+              texels = g_textures + (block->tile[1] + (block->many & 2 ? odd + 2 * ((y & 1) ^ 1) : 0)) * 256 + u * 16;
+            }
+            int texel = texels[15 - ((h >> 12) & 15)];
+            BODY_PIXEL(r, depth, texel)
+          }
+        }
+      }
+      /* The top, or the underside: rows between where the ray comes in and goes out. */
+      int up = y1 <= eye;
+      if (!up && y0 <= eye) continue;
+      int plane = up ? high : low;
+      int first = up ? row_at(plane, d_next) : side_end;
+      int last = up ? side_top : row_at(plane, d_next);
+      if (first >= last) continue;
+      struct Block* block = &g_blocks[col[up ? y1 - 1 : y0]];
+      int part = (x & 1) + (z & 1) * 2;
+      unsigned char* texels = g_textures + (block->tile[up ? 0 : 2] + (block->many & (up ? 1 : 4) ? part : 0)) * 256;
+      face_light(s, up ? 4 : 5, d_in, length);
+      int parts = uncovered(first, last);
+      for (int i = 0; i < parts; ++i){
+        for (int r = part_top[i]; r < part_end[i]; ++r){
+          /* distance = rise over slope; the slope has 29 fraction bits. */
+          int slope = g_view->tau[r] >> 11;
+          int d = slope ? fx_clamp(fx_div(plane << 2, slope), d_in, d_next) : d_in;
+          int px = (s->eye_x + FXMUL(d, gx)) >> 12;
+          int pz = (s->eye_z + FXMUL(d, gz)) >> 12;
+          int texel = texels[(px & 15) * 16 + (pz & 15)];
+          BODY_PIXEL(r, d >> DEPTH_SHIFT, texel)
+        }
+      }
+    }
+    if (d_next >= d_out) return;
+    d_in = d_next;
+    if (next_x < next_z){
+      next_x += inv_x;
+      x += step_x;
+      entered = step_x > 0 ? 0 : 1;
+      if (x < 0 || x >= s->w) return;
+    } else {
+      next_z += inv_z;
+      z += step_z;
+      entered = step_z > 0 ? 2 : 3;
+      if (z < 0 || z >= s->d) return;
+    }
+  }
+}
+
+/* The columns of a piece of work, [*col, *end), in which something at a place before the
+ * camera can be seen: a point `right` beside and `forward` before it is in column
+ * half + FOCAL * F * right / forward. */
+static void find_columns(int forward, int right, int radius, int half, int* col, int* end){
+  if (forward <= radius + FIX_ONE / 2) return;
+  int near = forward - radius;
+  int wide = fx_mul(FOCAL << 8, band_forward);
+  int from = right - radius;
+  int to = right + radius;
+  *col = fx_max(*col, half + (fx_mul(fx_div(from, from < 0 ? near : forward + radius), wide) >> 8) - 1);
+  *end = fx_min(*end, half + (fx_mul(fx_div(to, to > 0 ? near : forward + radius), wide) >> 8) + 2);
+}
+
+void models_item(int index){
+  struct Item* item = &g_view->item[index];
+  struct Band* band = &g_view->band[item->band];
+  int half = band->cols / 2;
+  int step_x = -cam_forward_z / FOCAL;
+  int step_z = cam_forward_x / FOCAL;
+  row_top = item->row0;
+  row_end = item->row1;
+  band_forward = band->forward;
+  for (int i = 0; i < seen_body_count + seen_count; ++i){
+    struct SeenBody* sb = i < seen_body_count ? &seen_bodies[i] : NULL;
+    struct Seen* s = sb ? NULL : &seen[i - seen_body_count];
+    int col = item->chunk * 8;
+    int end = col + 8;
+    if (sb) find_columns(sb->forward, sb->right, sb->radius, half, &col, &end);
+    else find_columns(s->forward, s->right, s->radius, half, &col, &end);
+    for (; col < end; ++col){
+      int off = col - half;
+      int rx = fx_mul(cam_forward_x, band->forward) + step_x * off + step_x / 2;
+      int rz = fx_mul(cam_forward_z, band->forward) + step_z * off + step_z / 2;
+      out = g_fan + FAN_AT(col, 0);
+      deep = g_depth + FAN_AT(col, 0);
+      if (sb) body_column(sb, rx, rz);
+      else column(s, rx, rz);
+    }
+  }
+}

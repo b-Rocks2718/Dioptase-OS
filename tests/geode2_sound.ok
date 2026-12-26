@@ -1,0 +1,8 @@
+*** geode2 sound: assembly loops agree with the C ones
+*** geode2 sound: ordinary play and worst moment stay within budget
+*** geode2 sound: moments begin immediately and the sun swell blooms
+*** geode2 sound: the sound process owns the device while playing
+*** geode2 sound: the device never ran dry, even with 40 ms frames
+*** geode2 sound: the music clock moves
+*** geode2 sound: audio_stop gives the device back
+***PASS geode2 sound

@@ -1,0 +1,295 @@
+# Bring the second pick from the Underwood.
+# Follow the first spark across the pier. Use the spillways after the town.
+set pick 2
+hold - 1
+shot ss_pier
+walk 122 46 197
+tap e
+expect lamp 1
+expect block 117 41 177 120
+expect block 179 101 121 152
+expect block 179 101 138 0
+# Open the chalk stop. The tower still needs two more streams.
+walk 120 46 197
+hold - .4
+face 270 0
+expect block 118 45 189 0
+shot ss_stop
+hold l .54
+hold - .5
+expect block 120 46 193 0
+expect block 122 48 193 0
+until sun 1
+expect sun 1
+expect block 118 45 189 1
+expect block 120 40 135 124
+hold - .3
+expect block 117 41 177 123
+expect block 117 41 147 120
+face 270 0
+shot ss_dawn
+expect block 114 55 133 28
+# Water stays in the gutters. The three middle planks stay dry.
+expect block 120 45 193 128
+expect block 120 47 193 0
+walk 120 46 191
+expect near 120.5 46 191.5 1.3
+# Swim off the north end to pass the boat moored west of the pier.
+walk 121 44 183
+walk 78 45 181
+tap e
+expect lamp 2
+expect block 117 41 54 123
+walk 83 45 181
+face 63 -2
+tap e
+hold - 4
+shot ss_scene4
+hold - 12
+# Carry the spring up to the broken aqueduct.
+walk 67 49 165
+at 66.5 49.5 164.5
+shot ss_pool
+hold l .51
+walk 85 45 137
+tap e
+expect lamp 3
+walk 85 59 121
+slot 2
+at 86.5 57.99 120.5
+tap p
+expect block 86 58 120 152
+walk 73 56 121
+at 71.5 55.5 120.5
+hold l .51
+at 71.5 55.5 119.5
+hold l .51
+walk 66 55 121
+at 64.5 53 120.5
+shot ss_gap
+# Take the spare chalk and lay two rows from the lower staging.
+walk 69 55 122
+hold - .3
+at 67.5 56.5 123.5
+hold l .51
+at 68.5 56.5 123.5
+hold l .51
+at 69.5 56.5 123.5
+hold l .51
+at 70.5 56.5 123.5
+hold l .51
+at 67.5 55.5 123.5
+hold l .51
+at 68.5 55.5 123.5
+hold l .51
+at 69.5 55.5 123.5
+hold l .51
+at 70.5 55.5 123.5
+hold l .51
+walk 64 52 122
+slot 1
+expect near 64 52 122 2
+hold - .35
+at 65.5 53.5 118.99
+tap p
+expect block 65 53 119 64
+at 64.5 53.5 118.99
+tap p
+expect block 64 53 119 64
+at 63.5 53.5 118.99
+tap p
+expect block 63 53 119 64
+at 65.5 53.5 119.99
+tap p
+expect block 65 53 120 64
+at 64.5 53.5 119.99
+tap p
+expect block 64 53 120 64
+at 63.5 53.5 119.99
+tap p
+expect block 63 53 120 64
+shot ss_repaired
+hold - 1.8
+expect block 60 45 124 1
+walk 60 45 121
+expect near 60.5 45 121.5 1.5
+save
+load
+hold - .5
+expect block 60 45 124 1
+expect block 120 47 193 0
+expect block 118 45 189 1
+walk 60 45 127
+expect near 60 45 127 2
+expect block 61 46 125 173
+expect sun 1
+# Find the same chalk stop at the top of the dome.
+walk 106 45 112
+tap e
+expect lamp 4
+expect block 99 41 125 123
+expect block 133 41 47 120
+walk 120 44 48
+face 270 -61
+shot ss_town
+hold c 2.25
+at 120.5 35.85 45.5
+expect block 120 35 45 64
+shot ss_dome
+hold l .54
+until sun 2
+expect sun 2
+expect block 179 101 138 152
+expect block 120 40 135 124
+hold j 3.2
+walk 177 45 128
+tap e
+expect lamp 7
+expect block 174 41 124 123
+# Follow both pale flights and take the north fall to the middle gallery.
+walk 184 45 135
+face 90 20
+shot ss_stairs
+walk 184 51 141
+expect near 184 51 141 2
+walk 184 45 135
+walk 184 51 119
+expect near 184 51 119 2
+face 130 19
+shot ss_rope
+walk 181 51 119
+face 115 29
+shot ss_fall
+walk 181 51 121
+go 180.5 121.5 2
+hold j 6.15
+face 0 6
+hold wj .8
+hold - .5
+walk 187 69 130
+hold - .3
+expect near 187 69 130 2
+face 2 55
+shot ss_gallery
+walk 181 69 122
+hold - .3
+go 180.5 122.5 2
+hold j 11
+expect over 98
+face 0 12
+hold wj .62
+expect near 182 99 122 1.5
+# Another stop holds the water back at the lip of the high channel.
+walk 191 99 128
+hold - .3
+expect block 193 99 130 1
+expect block 194 99 130 64
+expect block 195 99 130 0
+at 194.5 99.5 130.5
+shot ss_sluice
+cut 194 99 130
+until sun 3
+expect sun 3
+walk 181 99 123
+face 180 0
+hold wr 2.5
+hold - 3
+walk 121 45 140
+tap e
+expect lamp 10
+# Cross the glazed edge of the inspection well to the stage.
+walk 118 45 136
+hold - .4
+expect near 118.5 45 136.5 1
+at 118.5 45.9 136.5
+tap e
+face 80 -3
+hold - 4
+shot ss_scene5
+expect ground
+hold - 12
+expect block 125 46 135 1
+# Enter under the quay. Get into air after each dive.
+expect block 120 40 135 1
+walk 120 45 143
+face 90 -10
+hold w .9
+hold c .85
+face 270 5
+hold w 7
+shot ss_pass
+hold w 2
+shot ss_well
+at 120.5 35 109.5
+hold w 3.2
+hold - .35
+at 120.5 34.8 108.5
+shot ss_p1
+hold l .78
+expect flag 4
+expect block 119 10 122 120
+expect block 120 10 122 123
+hold - 6.5
+go 120.5 109.5 1
+hold j .36
+expect near 120 35 109 2
+at 134.5 26 120.5
+hold w 5.8
+hold c .5
+hold - .28
+at 135.5 24.98 120.5
+shot ss_p2
+hold l .52
+at 135.5 24.98 120.5
+hold l .78
+expect flag 8
+hold - 2
+save
+load
+expect flag 4
+expect flag 8
+expect block 120 10 122 120
+expect block 121 10 122 123
+hold - 3
+# Wait on the lit rim until the second fall has settled and the lamp recovers.
+hold - 2.4
+go 134.5 120.5 1.5
+at 103.5 15 120.5
+hold w 7
+at 102.5 15 120.5
+hold w 3
+hold - .2
+at 102.5 14.99 120.5
+shot ss_p3
+hold l 1.35
+expect flag 16
+expect block 121 10 122 120
+hold - 6.6
+expect flag 1
+go 104.5 120.5 2
+at 114.5 11.5 124.5
+hold w 3.6
+at 120.5 7 124.5
+hold w 2
+hold c 1.5
+hold - .3
+at 120.5 7.5 122.95
+hold l .54
+at 120.5 6.5 122.95
+hold l .54
+go 120.5 121.5 2
+expect near 120.5 6 121.5 1.3
+tap e
+hold - 1.65
+shot ss_rise
+until sun 0
+expect sun 0
+expect block 120 8 118 1
+save
+load
+expect sun 0
+expect block 120 8 118 1
+expect flag 1
+# A restored gate must not start a fresh flow down the dry climb.
+expect block 122 36 128 0
+expect block 122 23 128 0

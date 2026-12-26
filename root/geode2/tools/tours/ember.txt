@@ -1,0 +1,68 @@
+# Tour of the Ember: pure player actions only.
+# Light Lamp 1, ride all three live steam columns up the volcanic pipe
+# (y 50 -> 63 -> 77 -> 91), dig a real ember block on Ledge 5, place it against
+# the garnet sun, wait for the smithy grating (signal 1) to open, descend to
+# the smithy over the lava lake, light Lamp 3, and wake the heart inside.
+shot ember_01_arrival
+walk 104 51 117 1
+at 104.5 52 117.5
+tap e
+expect lamp 1
+# Ride 2x2 Steam Basin 1 at (104..105, 49, 110..111) up onto Ledge 3 (y 63).
+walk 105 51 113 1
+go 105 111.5 3
+hold s 0.2
+until over 64 5
+face 270 0
+hold w 0.9
+until ground 3
+expect near 105 64 107 4
+walk 110 64 104 1
+at 110.5 65 104.5
+tap e
+expect lamp 2
+shot ember_02_spring
+# Ride 2x2 Steam Basin 2 at (122..123, 62, 104..105) up onto Ledge 4 (y 77).
+walk 120 64 105 1
+go 122.5 105 3
+hold s 0.2
+until over 78 5
+face 0 0
+hold w 0.9
+until ground 3
+expect near 126 78 105 4
+# Walk Ledge 4 to 2x2 Steam Basin 3 at (135..136, 76, 125..126) and ride up onto Ledge 5 (y 91).
+walk 135 78 123 1
+go 135.5 125.5 3
+hold s 0.2
+until over 92 5
+face 135 0
+hold w 1.1
+until ground 3
+expect near 132 92 129 5
+# Dig a real ember block from the spare vein on Ledge 5 (pick 1 digs stone/ember).
+walk 116 92 132 1
+at 116.5 92.5 133.5
+hold l 1.5
+# Walk the sun bridge and place the ember touching the garnet sun.
+walk 118 94 122 1
+shot ember_03_sun
+slot 1
+at 120.5 95.5 120.5
+tap p
+until sun 1 3
+expect sun 1
+# Wait for the smithy grating door (signal 1) to open after the sun wakes.
+hold - 2.5
+# Descend to the smithy quay, light Lamp 3, walk through the opened grating to the heart.
+walk 115 21 130 1
+at 115.5 22 130.5
+tap e
+expect lamp 3
+walk 120 22 142 1
+at 120.5 24 146.5
+shot ember_04_smithy
+tap e
+until sun 0 3
+expect sun 0
+tell
