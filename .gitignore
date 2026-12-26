@@ -75,3 +75,7 @@ root/firedamp/vessel
 root/firedamp/vessel[123]
 tests/firedamp_guest.dir/firedamp/
 tests/firedamp_sound.dir/firedamp/
+
+# CLEAVE 2 save file, and what its guest test takes from root/cleave2
+root/cleave2/save.dat
+tests/cleave2_guest.dir/cleave2/

@@ -974,7 +974,46 @@ walls_found:
   mul  r4, r4, r6
   add  r4, r4, r7
   mulh r4, r4, r8
+  # Column r17 lies behind the true crossing. A third wall can be in front of both
+  # there and all the way back from it, and yet not in column r17, if r2 is steep.
+  # So the column before is looked at, too, unless it is the first one.
+  add  r17, r17, -1
+  cmp  r17, r16
+  ble  walls_alone
+  mov  r12, r0
+  add  r1, r23, NODE_INV
+  mov  r15, r26
+walls_before:
+  lwa  r5, [r15], 4
+  lwa  r6, [r15], 4
+  mul  r6, r6, r17
+  add  r5, r5, r6
+  lwa  r6, [r1], 4
+  mulh r6, r5, r6
+  cmp  r6, r4
+  bg   walls_ahead_c
+walls_c:
+  lwa  r6, [r1], 4
+  mulh r6, r5, r6
+  cmp  r6, r4
+  bg   walls_ahead_d
+walls_d:
+  cmp  r15, r24
+  bnz  walls_before
+  mov  r1, r11
+  cmp  r12, r0
+  bz   walls_alone
+  mov  r2, r12
+  br   walls_try
+walls_alone:
+  mov  r17, r25
   br   wall
+walls_ahead_c:
+  adpc ra, walls_c
+  br   walls_ahead
+walls_ahead_d:
+  adpc ra, walls_d
+  br   walls_ahead
 walls_next:
   mov  r16, r25
   lwa  r11, [sp, W_NEXT]

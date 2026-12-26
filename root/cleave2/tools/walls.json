@@ -1,0 +1,770 @@
+{
+ "none": {
+  "number": 0,
+  "mean": [
+   0.5,
+   0.0,
+   0.5
+  ]
+ },
+ "fine": {
+  "number": 1,
+  "mean": [
+   0.8447,
+   0.8493,
+   0.8401
+  ]
+ },
+ "plain": {
+  "number": 2,
+  "mean": [
+   0.8457,
+   0.8503,
+   0.8411
+  ]
+ },
+ "coarse": {
+  "number": 3,
+  "mean": [
+   0.8614,
+   0.8661,
+   0.8566
+  ]
+ },
+ "great": {
+  "number": 4,
+  "mean": [
+   0.8728,
+   0.8776,
+   0.868
+  ]
+ },
+ "floor": {
+  "number": 5,
+  "mean": [
+   0.6835,
+   0.6958,
+   0.6903
+  ]
+ },
+ "basalt": {
+  "number": 6,
+  "mean": [
+   0.2097,
+   0.2208,
+   0.2441
+  ]
+ },
+ "steel": {
+  "number": 7,
+  "mean": [
+   0.3904,
+   0.4095,
+   0.4333
+  ]
+ },
+ "lamp": {
+  "number": 8,
+  "mean": [
+   0.9085,
+   0.9092,
+   0.9099
+  ]
+ },
+ "amber": {
+  "number": 9,
+  "mean": [
+   0.9099,
+   0.7673,
+   0.4412
+  ]
+ },
+ "crystal": {
+  "number": 10,
+  "mean": [
+   0.2713,
+   0.6583,
+   0.5609
+  ]
+ },
+ "void": {
+  "number": 11,
+  "mean": [
+   0.0195,
+   0.0923,
+   0.0905
+  ]
+ },
+ "hazard": {
+  "number": 12,
+  "mean": [
+   0.4829,
+   0.356,
+   0.1262
+  ]
+ },
+ "grate": {
+  "number": 13,
+  "mean": [
+   0.1575,
+   0.1676,
+   0.1778
+  ]
+ },
+ "pipes": {
+  "number": 14,
+  "mean": [
+   0.2966,
+   0.2825,
+   0.2613
+  ]
+ },
+ "ivy": {
+  "number": 15,
+  "mean": [
+   0.1953,
+   0.3038,
+   0.1997
+  ]
+ },
+ "idle_mended": {
+  "number": 16,
+  "mean": [
+   0.8129,
+   0.8026,
+   0.7381
+  ]
+ },
+ "hotel_fine": {
+  "number": 17,
+  "mean": [
+   0.8859,
+   0.8404,
+   0.7548
+  ]
+ },
+ "hotel_plain": {
+  "number": 18,
+  "mean": [
+   0.8532,
+   0.7994,
+   0.7095
+  ]
+ },
+ "hotel_coarse": {
+  "number": 19,
+  "mean": [
+   0.8671,
+   0.8099,
+   0.7129
+  ]
+ },
+ "hotel_great": {
+  "number": 20,
+  "mean": [
+   0.8722,
+   0.8161,
+   0.7179
+  ]
+ },
+ "hotel_green": {
+  "number": 21,
+  "mean": [
+   0.2156,
+   0.339,
+   0.2564
+  ]
+ },
+ "hotel_walnut": {
+  "number": 22,
+  "mean": [
+   0.4129,
+   0.2338,
+   0.1435
+  ]
+ },
+ "hotel_parquet": {
+  "number": 23,
+  "mean": [
+   0.6476,
+   0.3942,
+   0.1999
+  ]
+ },
+ "hotel_wallpaper": {
+  "number": 24,
+  "mean": [
+   0.7388,
+   0.6121,
+   0.4307
+  ]
+ },
+ "hotel_sage": {
+  "number": 25,
+  "mean": [
+   0.4773,
+   0.6123,
+   0.4923
+  ]
+ },
+ "hotel_brass": {
+  "number": 26,
+  "mean": [
+   0.7705,
+   0.5345,
+   0.2325
+  ]
+ },
+ "hotel_curtain": {
+  "number": 27,
+  "mean": [
+   0.5004,
+   0.1029,
+   0.1431
+  ]
+ },
+ "hotel_ceiling": {
+  "number": 28,
+  "mean": [
+   0.8095,
+   0.7506,
+   0.6395
+  ]
+ },
+ "hotel_carpet": {
+  "number": 29,
+  "mean": [
+   0.6261,
+   0.2444,
+   0.1702
+  ]
+ },
+ "hotel_runner": {
+  "number": 30,
+  "mean": [
+   0.6069,
+   0.2124,
+   0.1604
+  ]
+ },
+ "hotel_lamp": {
+  "number": 31,
+  "mean": [
+   0.8248,
+   0.6634,
+   0.4385
+  ]
+ },
+ "hotel_porter": {
+  "number": 32,
+  "mean": [
+   0.5221,
+   0.386,
+   0.2203
+  ]
+ },
+ "hotel_queue": {
+  "number": 33,
+  "mean": [
+   0.735,
+   0.538,
+   0.2678
+  ]
+ },
+ "wheel_grass": {
+  "number": 34,
+  "mean": [
+   0.317,
+   0.5485,
+   0.1974
+  ]
+ },
+ "wheel_soil": {
+  "number": 35,
+  "mean": [
+   0.3563,
+   0.2414,
+   0.1411
+  ]
+ },
+ "wheel_vegetables": {
+  "number": 36,
+  "mean": [
+   0.4066,
+   0.3398,
+   0.1707
+  ]
+ },
+ "wheel_beans": {
+  "number": 37,
+  "mean": [
+   0.2182,
+   0.3781,
+   0.23
+  ]
+ },
+ "wheel_fine": {
+  "number": 38,
+  "mean": [
+   0.8087,
+   0.8681,
+   0.8367
+  ]
+ },
+ "wheel_plain": {
+  "number": 39,
+  "mean": [
+   0.6336,
+   0.7717,
+   0.7003
+  ]
+ },
+ "wheel_coarse": {
+  "number": 40,
+  "mean": [
+   0.6931,
+   0.8046,
+   0.7465
+  ]
+ },
+ "wheel_great": {
+  "number": 41,
+  "mean": [
+   0.7441,
+   0.8351,
+   0.7859
+  ]
+ },
+ "wheel_hull": {
+  "number": 42,
+  "mean": [
+   0.3407,
+   0.4365,
+   0.4733
+  ]
+ },
+ "wheel_padding": {
+  "number": 43,
+  "mean": [
+   0.8471,
+   0.3501,
+   0.1137
+  ]
+ },
+ "wheel_planks": {
+  "number": 44,
+  "mean": [
+   0.8067,
+   0.6749,
+   0.4748
+  ]
+ },
+ "wheel_kitchen": {
+  "number": 45,
+  "mean": [
+   0.3361,
+   0.7058,
+   0.5831
+  ]
+ },
+ "wheel_lamp": {
+  "number": 46,
+  "mean": [
+   0.5627,
+   0.6479,
+   0.6542
+  ]
+ },
+ "wheel_grate": {
+  "number": 47,
+  "mean": [
+   0.2441,
+   0.3174,
+   0.3477
+  ]
+ },
+ "wheel_hazard": {
+  "number": 48,
+  "mean": [
+   0.4581,
+   0.3665,
+   0.1869
+  ]
+ },
+ "station_fine": {
+  "number": 49,
+  "mean": [
+   0.7829,
+   0.8413,
+   0.8742
+  ]
+ },
+ "station_plain": {
+  "number": 50,
+  "mean": [
+   0.7552,
+   0.818,
+   0.8542
+  ]
+ },
+ "station_coarse": {
+  "number": 51,
+  "mean": [
+   0.7619,
+   0.8206,
+   0.8542
+  ]
+ },
+ "station_great": {
+  "number": 52,
+  "mean": [
+   0.7811,
+   0.8352,
+   0.8654
+  ]
+ },
+ "station_brick": {
+  "number": 53,
+  "mean": [
+   0.3171,
+   0.2005,
+   0.1981
+  ]
+ },
+ "station_iron": {
+  "number": 54,
+  "mean": [
+   0.1518,
+   0.3625,
+   0.3287
+  ]
+ },
+ "station_snow": {
+  "number": 55,
+  "mean": [
+   0.6036,
+   0.7092,
+   0.8089
+  ]
+ },
+ "station_cobbles": {
+  "number": 56,
+  "mean": [
+   0.4758,
+   0.5498,
+   0.6253
+  ]
+ },
+ "station_ice": {
+  "number": 57,
+  "mean": [
+   0.5139,
+   0.7425,
+   0.8367
+  ]
+ },
+ "station_ice_wall": {
+  "number": 58,
+  "mean": [
+   0.3856,
+   0.6414,
+   0.7379
+  ]
+ },
+ "station_planks": {
+  "number": 59,
+  "mean": [
+   0.4672,
+   0.3213,
+   0.2231
+  ]
+ },
+ "station_window": {
+  "number": 60,
+  "mean": [
+   0.5813,
+   0.5261,
+   0.4056
+  ]
+ },
+ "station_lamp": {
+  "number": 61,
+  "mean": [
+   0.5665,
+   0.4506,
+   0.2698
+  ]
+ },
+ "station_rails": {
+  "number": 62,
+  "mean": [
+   0.399,
+   0.3836,
+   0.3865
+  ]
+ },
+ "station_board": {
+  "number": 63,
+  "mean": [
+   0.2482,
+   0.2411,
+   0.2023
+  ]
+ },
+ "station_sign": {
+  "number": 64,
+  "mean": [
+   0.1915,
+   0.2735,
+   0.3485
+  ]
+ },
+ "kernel_fine": {
+  "number": 65,
+  "mean": [
+   0.831,
+   0.8185,
+   0.7752
+  ]
+ },
+ "kernel_plain": {
+  "number": 66,
+  "mean": [
+   0.7861,
+   0.7742,
+   0.7332
+  ]
+ },
+ "kernel_coarse": {
+  "number": 67,
+  "mean": [
+   0.7949,
+   0.783,
+   0.742
+  ]
+ },
+ "kernel_great": {
+  "number": 68,
+  "mean": [
+   0.8076,
+   0.7958,
+   0.7546
+  ]
+ },
+ "kernel_concrete": {
+  "number": 69,
+  "mean": [
+   0.4251,
+   0.4144,
+   0.3813
+  ]
+ },
+ "kernel_lino": {
+  "number": 70,
+  "mean": [
+   0.327,
+   0.4486,
+   0.428
+  ]
+ },
+ "kernel_raised": {
+  "number": 71,
+  "mean": [
+   0.3345,
+   0.3674,
+   0.3674
+  ]
+ },
+ "kernel_cables": {
+  "number": 72,
+  "mean": [
+   0.3109,
+   0.3005,
+   0.2661
+  ]
+ },
+ "kernel_channel": {
+  "number": 73,
+  "mean": [
+   0.2407,
+   0.2434,
+   0.2235
+  ]
+ },
+ "kernel_wood": {
+  "number": 74,
+  "mean": [
+   0.5242,
+   0.321,
+   0.1808
+  ]
+ },
+ "kernel_cork": {
+  "number": 75,
+  "mean": [
+   0.606,
+   0.4734,
+   0.3466
+  ]
+ },
+ "kernel_listing": {
+  "number": 76,
+  "mean": [
+   0.6383,
+   0.696,
+   0.5454
+  ]
+ },
+ "kernel_books": {
+  "number": 77,
+  "mean": [
+   0.2886,
+   0.2152,
+   0.16
+  ]
+ },
+ "kernel_rack": {
+  "number": 78,
+  "mean": [
+   0.233,
+   0.2406,
+   0.2172
+  ]
+ },
+ "kernel_monitor": {
+  "number": 79,
+  "mean": [
+   0.2156,
+   0.3212,
+   0.2266
+  ]
+ },
+ "kernel_lamp": {
+  "number": 80,
+  "mean": [
+   0.4156,
+   0.4812,
+   0.2837
+  ]
+ },
+ "kernel_window": {
+  "number": 81,
+  "mean": [
+   0.1303,
+   0.1412,
+   0.1857
+  ]
+ },
+ "hub_glass": {
+  "number": 82,
+  "mean": [
+   0.0116,
+   0.0139,
+   0.0164
+  ]
+ },
+ "hub_stone": {
+  "number": 83,
+  "mean": [
+   0.1267,
+   0.1375,
+   0.1698
+  ]
+ },
+ "hub_teal": {
+  "number": 84,
+  "mean": [
+   0.1697,
+   0.5281,
+   0.4729
+  ]
+ },
+ "hub_rose": {
+  "number": 85,
+  "mean": [
+   0.603,
+   0.3506,
+   0.2675
+  ]
+ },
+ "hub_green": {
+  "number": 86,
+  "mean": [
+   0.3427,
+   0.5204,
+   0.2291
+  ]
+ },
+ "hub_ice": {
+  "number": 87,
+  "mean": [
+   0.3477,
+   0.4672,
+   0.5809
+  ]
+ },
+ "hub_line": {
+  "number": 88,
+  "mean": [
+   0.2756,
+   0.2149,
+   0.131
+  ]
+ },
+ "hub_ashlar": {
+  "number": 89,
+  "mean": [
+   0.2647,
+   0.2853,
+   0.3207
+  ]
+ },
+ "station_cove": {
+  "number": 90,
+  "mean": [
+   0.4654,
+   0.5592,
+   0.522
+  ]
+ },
+ "station_summit": {
+  "number": 91,
+  "mean": [
+   0.4351,
+   0.4882,
+   0.5263
+  ]
+ },
+ "wheel_care": {
+  "number": 92,
+  "mean": [
+   0.8066,
+   0.7398,
+   0.5911
+  ]
+ },
+ "wheel_drawing": {
+  "number": 93,
+  "mean": [
+   0.8525,
+   0.7245,
+   0.5414
+  ]
+ },
+ "hotel_umbrella": {
+  "number": 94,
+  "mean": [
+   0.6117,
+   0.381,
+   0.1969
+  ]
+ },
+ "kernel_snapshot": {
+  "number": 95,
+  "mean": [
+   0.4162,
+   0.4045,
+   0.4125
+  ]
+ }
+}
