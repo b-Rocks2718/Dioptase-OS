@@ -846,14 +846,13 @@ def hose_reel():
 def rotor(m, x, z, span, color, speed):
     """Three paddles on a horizontal spindle, just clear of its mounting."""
     for angle in (0, 120, 240):
-        blade = m.group((x, 0, z), yaw=90, pitch=angle+17, move="roll %g" % speed)
+        blade = m.group((x, 0, z), yaw=90, pitch=angle+17, move="roll %g" % speed if speed else None)
         box(blade, 0, 0, span*.13, span*.22, 3, span*.47, color)
         box(blade, span*.08, 0, span*.46, span*.53, 4, span*.46, color)
     box(m, x+1, 0, z-span*.21, 10, span*.42, span*.42, PINE, front=SUN)
 
 
-@model
-def wall_fan():
+def extractor(speed):
     """The wheel's extractor with a deep orange surround."""
     m = Model()
     box(m, 5, 0, 0, 10, 94, 94, PINE)
@@ -861,8 +860,14 @@ def wall_fan():
     for s in PAIRS:
         box(m, 14, s*45, 0, 13, 6, 94, SUN)
         box(m, 14, 0, 44+44*s, 13, 84, 6, SUN)
-    rotor(m, 15, 47, 40, "#bee", 156)
+    rotor(m, 15, 47, 40, "#bee", speed)
     return m
+
+
+@model
+def wall_fan():
+    """It turns, whatever happens."""
+    return extractor(156)
 
 
 @model
@@ -4264,6 +4269,12 @@ def gallery_workshop():
     box(m, 16, 191, -797, 6, 11, 839, None, front="*fa4")
     box(near, -142, 191, 43, 311, 10, 3, None, top="*fc6", right="*fb6")
     return m
+
+
+@model
+def still_fan():
+    """The same extractor while there is no air to move."""
+    return extractor(0)
 
 
 def main():

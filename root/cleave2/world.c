@@ -426,18 +426,22 @@ int world_safe(void){
     struct Player* p = &you[k];
     int half = sized(BODY_HALF, p->size) - 64;
     if (!p->grounded || p->ground != ON_WALL || p->burn || p->dead || p->held || p->bench) return 0;
-    /* Nor is a wall a place to come back to if a plumb that is drawn in for now
-     * will take whoever stands there off it: that may be the very next tick. */
+    /* Nor is a wall a place to come back to if a plumb will take whoever stands
+     * there off it: one that is drawn in for now, or the one whose space they have
+     * just walked into. */
     int eye[3];
     you_eye(p, eye);
-    struct Thing* drawn = plumb_at(world, eye, 0);
-    if (drawn && drawn->up != p->up) return 0;
+    for (int on = 0; on < 2; on++){
+      struct Thing* plumb = plumb_at(world, eye, on);
+      if (plumb && plumb->up != p->up) return 0;
+    }
     for (int i = 0; i < 4; i++){
       int below[3];
       for (int a = 0; a < 3; a++) below[a] = p->pos[a];
       below[up_axes[p->up][0]] += (i & 1) ? half : -half;
       below[up_axes[p->up][1]] += (i & 2) ? half : -half;
       if (over_void(below, p->up)) return 0;     /* a pit may lie level with the stone beside it */
+      if (cleft_at(below, p->up ^ 1)) return 0;  /* the rim of an end draws in who stands there */
       step_along(below, p->up, -64);
       if (body_in_room(below)) return 0;
     }
@@ -1016,8 +1020,14 @@ static void run_join(struct Thing* t){
   }
   int open = nyou > 1 && driven(t->def);
   if (open){
-    you_extent(&you[t->def->p[0] ? 1 : 0], lo, hi);
+    struct Player* p = &you[t->def->p[0] ? 1 : 0];
+    you_extent(p, lo, hi);
     t->on = touching(t->lo, t->hi, lo, hi);
+    /* An arch for small people is too low for larger ones. */
+    if (t->on && t->def->p[0] && p->size > t->size){
+      if (world->time % 50 == 0) cue(CUE_DENIED, t);
+      t->on = 0;
+    }
   }
   /* Whoever is to leave through it hears that it is open now. */
   if (t->def->p[0] && open && !t->timer) cue(CUE_ARCH, t);

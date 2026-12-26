@@ -1,13 +1,15 @@
 /* roam: let the restless player (../restless.h) loose in the regions.
  *
- *   roam [-s SEED] [-n TICKS] [-d EVERY] [-t TOOLS] [-p FROM TO DIR] [-c] LEVEL...
+ *   roam [-s SEED] [-n TICKS] [-d EVERY] [-t TOOLS] [-p FROM TO DIR] [-c] [-b] LEVEL...
  *
  * In every region it plays TICKS ticks and draws what is seen every EVERY ticks,
  * since strange places are also places to see something strange from. TOOLS are
  * the ends it can open wherever it is (default 3, both). What goes wrong is
  * reported with the tick and the place. -p writes the pictures of ticks FROM to
  * TO to DIR and tells where the player is and where they are going. -c counts
- * what the player got into: sizes, ways that were up, passages.
+ * what the player got into: sizes, ways that were up, passages. -b tries out every
+ * place that the game would put somebody back to who dies: whoever is put there and
+ * does nothing has to stay alive.
  *
  * The guest test cleave2_guest does the same and must end with the same sum. For
  * a search, take more ticks and other seeds, and a build with the compiler's own
@@ -23,6 +25,7 @@
 #include "stage.h"
 
 static int counting;
+static int backs;                    /* -b */
 
 static double metres(int v){ return v / 65536.0; }
 
@@ -37,10 +40,28 @@ static void where(void){
   printf("\n");
 }
 
+#define SAFE_TICKS 30                /* as in game.c */
+#define BACK_TICKS 180
+
+/* Put them back where they stand, as after a death, and wait: true if somebody
+ * dies there. Afterwards all is as it was, but nobody moves. */
+static int deadly(void){
+  struct Input none = {0, 0, 0};
+  int died = 0;
+  world_store();
+  world_recall();
+  for (int i = 0; i < BACK_TICKS && !died; i++){
+    world_tick(&none);
+    died = you[0].dead;
+  }
+  world_recall();
+  return died;
+}
+
 /* Returns how much went wrong. */
 static int roam(char* level, int seed, int clefts, int ticks, int every, int from, int to, const char* dir){
   int troubles = 0;
-  int sizes[5] = {0}, ups[6] = {0}, held = 0, two = 0, deaths = 0, passed = 0, last = 0;
+  int sizes[5] = {0}, ups[6] = {0}, held = 0, two = 0, deaths = 0, passed = 0, last = 0, safe = 0;
   if (stage_load(level)){
     printf("roam: cannot load %s\n", level);
     return 1;
@@ -52,6 +73,15 @@ static int roam(char* level, int seed, int clefts, int ticks, int every, int fro
       troubles++;
       printf("  %s seed %d tick %d: %s", level, seed, t, what);
       where();
+    }
+    safe = backs && world_safe() ? safe + 1 : 0;
+    if (safe == SAFE_TICKS){
+      safe = 0;
+      if (deadly()){
+        troubles++;
+        printf("  %s seed %d tick %d: whoever is put back here dies", level, seed, t);
+        where();
+      }
     }
     for (int i = 0; i < nyou; i++){
       sizes[you[i].size + 2]++;
@@ -90,6 +120,7 @@ int main(int argc, char** argv){
   if (stage_init(1)) return 2;
   for (int i = 1; i < argc; i++){
     if (!strcmp(argv[i], "-c")) counting = 1;
+    else if (!strcmp(argv[i], "-b")) backs = 1;
     else if (!strcmp(argv[i], "-s") && i + 1 < argc) seed = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-n") && i + 1 < argc) ticks = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-d") && i + 1 < argc) every = fx_max(atoi(argv[++i]), 1);

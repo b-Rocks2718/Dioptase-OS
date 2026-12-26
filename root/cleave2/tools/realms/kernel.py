@@ -1650,7 +1650,10 @@ def half_scale():
     walks its catwalk north and east: found when the simulation was asked.)
     The only walls that set how far north one is of the other are the two
     south walls, so at full size the two are always level, and the arch is six
-    metres short of the plate."""
+    metres short of the plate. But the north wall of the small hall holds up
+    somebody who jumps against it, over the pit, while the first jumps on: two
+    jumps, and nobody had shrunk (found the same way). So the arch, which is
+    half as high as others, takes only people who are half as large."""
     c = Place("HALF SCALE", 19, 33, 12, rock=CONCRETE, exposure=1.58, ambient=(.071, .103, .163))
     c.room(4, 7, 2, 7, 9, 5, floor="kernel_lino", ceil=CONCRETE, walls=CONCRETE)
     c.side(5, 7, 2, 6, 9, 5, "down", "kernel_channel")
@@ -1720,7 +1723,7 @@ def half_scale():
 fork at=5.5,9,3 dir=+y p0=1 p1=0
 fork at=5.5,10,3 dir=-y p0=1 p1=1
 fork at=13.5,10,3 dir=-y p0=1 p1=2
-join at=15.5,14.75,2 size=1,0.5,1.2 p0=1 in=waits ev=11
+join at=15.5,14.75,2 size=1,0.5,1.2 p0=1 scale=-1 in=waits ev=11
 """)
     wait_plate(c, 10, 19.5, 2, wide=2, look="+y")
     way_in(c, 5.5, 7, 2, "s")

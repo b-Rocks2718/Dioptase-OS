@@ -1552,5 +1552,12 @@
   "low": 797,
   "high": 399,
   "blocks": 12
+ },
+ "still_fan": {
+  "number": 222,
+  "side": 54,
+  "low": 0,
+  "high": 94,
+  "blocks": 13
  }
 }

@@ -738,9 +738,13 @@ def climbing_bean():
     c.prop("porch_light", 5.49, 15.52, 16, 270, "up=-z")
     way_in(c, 4.5, 7, 4, "s")
     side_way(c, way_out(c, 6, 16.5, 17, "e", lock=6), left=False)
+    # Behind the curtain both ends are gone, and from the foot of the shaft one tile
+    # is all one sees: the opening shuts behind whoever has got so far.
     c.add("""
 bus at=7.5,7,4.1 dir=+y
 trigger at=4.5,16,11 size=3,3,2 ev=10
+trigger at=7.9,16.5,17 size=1.2,3,3 p0=1 id=through
+door at=4.5,16,16.35 size=1,2,.3 in=!through
 glow 4.5 16.5 18.5 3.61 2.19 .78
 glow 4.41 17.5 14.8 2.67 1.83 .71
 glow 4.5 15.8 5.6 5.2 5.4 5.0
@@ -1145,8 +1149,9 @@ def hold_your_breath():
     c.fill(8, 7, 2, 18, 13, 4, ".")
     c.room(8, 7, 2, 18, 13, 4, floor="void", walls="wheel_hull", e="wheel_kitchen", w="wheel_padding")
     c.paint(8, 7, 13, 9, 13, 15, "-x", "wheel_padding")
-    # Eight seconds of silence. The big wheel seen from the button
-    # stops with the plumb, but the little ventilators keep running.
+    # Eight seconds of silence. The big wheel seen from the button stops with
+    # the plumb, and so do the ventilators beside it: what the button does
+    # happens overhead, and nobody looks there.
     patch(c, east, "n", 9, 5, 15, 11, "sky")
     patch(c, east, "n", 11, 5, 13, 11, "wheel_grate")
     patch(c, west, "w", 7, 5, 13, 8, "wheel_beans")
@@ -1155,7 +1160,8 @@ def hold_your_breath():
     patch(c, east, "up", 16, 7, 18, 13, "wheel_planks")
     patch(c, west, "n", 2, 4, 5, 9, "wheel_grate")
     for x, z, number in ((2.5, 5, "01"), (3.5, 6, "02"), (2.5, 7, "04")):
-        c.prop("wall_fan", x, 13, z, 270)
+        c.prop("wall_fan", x, 13, z, 270, "in=!held p6=1")
+        c.prop("still_fan", x, 13, z, 270, "in=held p6=1")
         c.write("+y", x+.75, 13, z+.36, number, 1, "CE8")
     kits.yarn(c, "spin", [(2.5, 13, 4.5), (5.5, 13, 4.5), (5.5, 13, 7.5),
                           (4.5, 13, 7.5), (4.5, 13, 8.5), (2.5, 13, 8.5)], look="+y", end=True)

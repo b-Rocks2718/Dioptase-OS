@@ -201,8 +201,8 @@ struct LevelLink {
 #define ENT_PLUMB 22                 /* while on, `up` is up in its space */
 #define ENT_STILL 23                 /* source of still light */
 #define ENT_FORK 24
-#define ENT_JOIN 25                  /* p0: 0 where one waits, 1 where the other leaves; p1: 1 where somebody
-                                        leaves who is alone */
+#define ENT_JOIN 25                  /* p0: 0 where one waits, 1 where the other leaves, who may not be larger
+                                        than its scale; p1: 1 where somebody leaves who is alone */
 #define ENT_BENCH 26                 /* for those of its size; its signal is on once somebody has sat through all
                                         its events, or with p5 as long as somebody sits there; p6: 1 nothing to
                                         see, there is a chair already; p2: whoever sits there looks so many degrees

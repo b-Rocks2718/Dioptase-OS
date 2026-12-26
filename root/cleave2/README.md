@@ -187,7 +187,9 @@ pictures drawn both ways and compared pixel by pixel, and a player who does thin
 at random and must end up in the same place as on the development machine, to the
 last bit. `cleave2_sound.test` does the same for the sound.
 
-`build/host/roam` lets that random player loose for much longer. `build/host/cross`
+`build/host/roam` lets that random player loose for much longer; with `-b` it also
+tries out every place that the game would put somebody back to who dies: whoever is
+put there and does nothing has to stay alive. `build/host/cross`
 walks through every gate from both sides and plays every solution once more beside
 each of the neighbours. `python3 tools/tour.py` goes through the whole game from the
 first room to the last, by the gates, with everything that has been learnt, taken

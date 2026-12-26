@@ -1245,6 +1245,9 @@ def one_step():
     c.fill(12, 19, floor, 15, 20, floor + 3, ".")
     c.fill(6, 29, floor, 22, 30, floor + 5, "|")
     c.fill(8, 29, floor, 11, 30, floor + 3, ".")
+    # Brick at its western end: from hall 1 one could shoot through the ticket window
+    # and the bars at the tile beyond them, and lay a way past hall 2.
+    c.fill(6, 29, floor, 8, 30, floor + 5, "station_brick")
     # The tracks that the mail falls on.
     c.room(18, 24, 2, 21, 28, floor, floor="void", walls="station_brick")
     # The gallery, a pier on it, and behind the wall the last waiting room.

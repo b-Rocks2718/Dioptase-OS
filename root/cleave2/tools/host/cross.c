@@ -5,7 +5,8 @@
  * For each gate of each region (or of those named) the region behind it is read
  * into the next slot and the two gates are joined, as stream.c does it. Somebody
  * who has just come in by the gate turns round and leaves by it, and has to
- * arrive on the other side, upright, and get two metres into the corridor there.
+ * arrive on the other side, upright, and get a metre and a half on from there: the
+ * balcony of the hall has its rail not much farther from the gate.
  * All that can be remembered is set, so that no door is locked. Reports each gate
  * that leads nowhere, does not fit or does not let anybody through.
  *
@@ -76,7 +77,7 @@ static const char* go(int number, struct Thing* from, struct Thing* to){
     world_tick(&in);
     if (you[0].dead) return "died on the way";
     if (!crossed && SLOT_OF(you[0].pos[0]) == 1) crossed = 1;
-    if (crossed && far_from(to) > 2.0) return you[0].size == to->size ? 0 : "arrived in another size";
+    if (crossed && far_from(to) > 1.5) return you[0].size == to->size ? 0 : "arrived in another size";
   }
   if (crossed) return "arrived, but got no further than the sill";
   return far_from(from) > 1.0 ? "did not reach the gate" : "reached the gate, but it did not let them through";

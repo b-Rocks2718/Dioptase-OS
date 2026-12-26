@@ -284,8 +284,9 @@ def after_you_room():
     kits.patch(c, east, "n", 16, 2, 18, 6, "hotel_curtain")
     c.prop("wooden_chair", 7.46, 15.44, floor, 308)
     c.prop("slippers", 10.51, 15.54, floor, 270)
-    c.prop("wooden_chair", 14.57, 14.48, floor, 12)
-    c.prop("cup", 14.57, 14.48, 2.47, 0)
+    # Out of the way: a small guest looks along the wall for the small panel.
+    c.prop("wooden_chair", 18.44, 15.34, floor, 218)
+    c.prop("cup", 18.44, 15.34, 2.47, 0)
     c.prop("tiny_door", 16.65, 6.98, floor, 270, "scale=-2")
     hotel.invitation(c, w)
     return c, """
@@ -531,15 +532,28 @@ def stairwell():
     box = hotel.room(c, 7, 8, floor, 19, 16, roof, mood="lobby", seed=2)
     c.fill(16, 8, floor, 19, 16, gallery, "hotel_walnut")
     c.side(16, 8, gallery, 19, 16, roof, "down", "hotel_parquet")
-    # The service stair, in the wall, as wide as a guest.
-    steps = ((6, 15, floor), (5, 15, floor), (4, 15, floor + 1), (4, 14, floor + 2), (4, 13, floor + 3), (5, 13, board), (6, 13, board))
+    # The service stair, in the wall, as wide as a guest: west, round a landing with a
+    # lamp, and back over one's own head on to the board. Two treads between every two
+    # floors make it a stair that is walked; as four blocks to jump on, round corners
+    # where all wallpaper is alike, it cost newcomers more than the puzzle.
+    steps = ((6, 15, floor), (5, 15, floor), (4, 15, floor + 1), (3, 15, floor + 2), (3, 14, floor + 2), (3, 13, floor + 2),
+             (4, 13, floor + 2), (5, 13, floor + 3), (6, 13, board))
     for x, y, z in steps:
-        c.room(x, y, z, x + 1, y + 1, z + 3, floor="hotel_carpet", walls="hotel_wallpaper", ceil="hotel_ceiling")
-    # The carpet climbs the service stair and comes out on the board
-    # above the guest. A brass riser picks out each jump in the bend.
-    for x, y, z, side in ((4, 15, 2, "+x"), (4, 14, 3, "+y"), (4, 13, 4, "+y"), (5, 13, 5, "-x")):
+        # A guest on the treads of a cell still has their head in the one before.
+        high = z + 4 if x in (4, 5) else z + 3
+        c.room(x, y, z, x + 1, y + 1, high, floor="hotel_carpet", walls="hotel_wallpaper", ceil="hotel_ceiling")
+    for x, y, z, side in ((4, 15, 2, "+x"), (3, 15, 3, "+x"), (5, 13, 4, "-x"), (6, 13, 5, "-x")):
         c.paint(x, y, z, x+1, y+1, z+1, side, "hotel_brass")
-    for x, y, z in ((5.5, 15.5, 4.4), (4.5, 14.5, 6.4), (5.5, 13.5, 8.4)):
+        # The riser is at the far side of the cell before it.
+        edge, back = (x + 1, 1) if side == "+x" else (x, -1)
+        for i in (1, 2):
+            deep = 1 - i / 3
+            at = "%.5f,%g,%.5f" % (edge + back * deep / 2, y + .5, z + i / 3)
+            c.add("lift at=%s size=%.5f,1,0 to=%s in=never" % (at, deep, at))
+    c.side(3, 13, floor + 2, 4, 16, floor + 5, "w", "hotel_walnut")
+    c.side(3, 13, floor + 4, 4, 16, floor + 5, "w", "hotel_wallpaper")
+    hotel.sconce(c, 3.02, 14.5, floor + 3.6, 0)
+    for x, y, z in ((5.5, 15.5, 4.4), (3.6, 14.5, 6.2), (5.5, 13.5, 7.6)):
         c.add("glow %g %g %g 1.2 .9 .5" % (x, y, z))
     c.fill(7, 13, board - 1, 11, 14, board, "hotel_walnut")
     c.paint(7, 13, board - 1, 11, 14, board, "+z", "hotel_carpet")
@@ -592,6 +606,8 @@ trigger at=17.5,12,8 size=2.6,7.6,3 ev=11
 wait 30
 cam steps 10.6 12.77 4.1 0 9
 cam service 12 15.4 3.56 180 6
+cam treads 6.6 15.5 3.6 180 -8
+cam turn 3.4 13.5 5.6 0 -4
 cam spare 14.5 8.15 10.46 270 -24
 go 7.8 9.5
 turn 20 12
@@ -607,15 +623,11 @@ turn 160 10
 shot board
 go 11.4 15.5
 go 8 15.5
-go 5.6 15.5
-leap 4.5 15.5
-until ground
-leap 4.5 14.5
-until ground
-leap 4.5 13.5
-until ground
-leap 5.6 13.5
-until ground
+go 6.4 15.5
+shot stair
+go 3.5 15.5
+go 3.5 13.5
+shot landing
 go 8.9 13.5
 turn 0 -30
 shot down
