@@ -627,7 +627,7 @@ static int through_door(void){
       you_eye(&you[i], p);
       if ((p[thin] < mid) == (were_at[i][thin] < mid) || far_apart(p, were_at[i]) > 2 * ONE_M) continue;
       int beside = 0;
-      for (int a = 0; a < 3; a++) if (a != thin && (p[a] < t->lo[a] + 1000 || p[a] > t->hi[a] - 1000)) beside = 1;   /* or on top */
+      for (int a = 0; a < 3; a++) if (a != thin && (p[a] < t->lo[a] || p[a] > t->hi[a])) beside = 1;
       if (!beside) return 1;
     }
   }
@@ -1050,7 +1050,7 @@ static void print_spared(unsigned* used){
     int box = 0;
     for (int k = 0; k < tale[i & 63]; k++) box += worlds[0].thing[k].type == ENT_BOX;
     printf(n++ ? ", " : "; DOES WITHOUT ");
-    if (t->type == ENT_BOX) printf("box %d", box);
+    if (t->type == ENT_BOX) printf("box %d in hands", box);
     else printf("%s at %.1f %.1f %.1f", i > 63 ? "a box on the plate" : t->type == ENT_PLATE ? "stepping on the plate" : t->type == ENT_PEDESTAL ? "the button" : t->type == ENT_RECEIVER ? "the receiver" : "the pad",
       metres(t->def->pos[0]), metres(t->def->pos[1]), metres(t->def->pos[2]));
   }

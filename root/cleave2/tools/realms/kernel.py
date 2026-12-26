@@ -1275,6 +1275,12 @@ def what_he_takes():
     the other's hands, and out through the arch with them: what is carried out
     is lost, and what is lost comes back where it belongs, on this side.
 
+    The door wants both: the box on the plate, and somebody through the arch.
+    Without the second wire whoever puts the box straight on to the plate would
+    be out again before they have seen what the gate is for; with it they see
+    the door stay shut, and a line that runs off under the counter to the other
+    side and down the corridor.
+
     Enemy's thoughts: the corridor is 8 m of beam, twice what anybody stands;
     a jump does not get under or over it. A box put down at the end of the
     corridor and left there can be fetched by the next one, since it shades
@@ -1346,13 +1352,24 @@ trigger at=6.5,10,2 size=7,2,3 p0=1 id=arrived
 box at=7.5,9.5,5.6 p2=1 in=arrived
 decal +x 114 10 5.5 3.6
 plate at=4.5,9.5,2 id=weight ev=10
-trace weight -z 5.1,9.5,2 8.5,9.5,2 8.5,10.9,2
+trace weight -z 5.1,9.5,2 7.9,9.5,2 7.9,10.2,2
 emitter at=18,4.5,3.5 dir=-x
+trigger at=16.4,4.5,2 size=1,.9,2.2 p0=1 id=through
+trace through -z 16,4.5,2 8.7,4.5,2 8.7,8,2
+trace through -z 8.7,9,2 8.7,10.2,2
+logic at=1,1,1 in=weight,through id=both
 """)
+    # What the door waits for, at the ends of its two lines: a box, and that
+    # somebody has left through the arch. The second line comes out from under
+    # the counter below the same sign.
+    c.add("decal -y 126 8.7 9 2.55 scale=.75 ink=b6f")
+    for pic, x, done in ((2, 7.9, "weight"), (126, 8.7, "through")):
+        c.add(f"decal -z {pic} {x} 10.56 2 scale=.75 ink=dde")
+        c.add(f"decal -z {pic} {x} 10.56 2 scale=.75 ink=8fd8 when={done}")
     wait_plate(c, 9.5, 10, 2, deep=2, look="+x")
     arch(c, 16.5, 4.5, 2, along="y", more="ev=11")
     way_in(c, 4.5, 11, 2, "n")
-    way_out(c, 8.5, 11, 2, "n", puzzle="weight")
+    way_out(c, 8.5, 11, 2, "n", puzzle="both")
     return c, """
 wait 20
 go 4.5 10.4

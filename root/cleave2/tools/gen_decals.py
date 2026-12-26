@@ -27,7 +27,7 @@ Picture    Mark
 123        eye
 124        the letter |
 125        place to sit
-126        hands off
+126        somebody leaves through an arch
 127        hourglass
 128..175   hotel      0-9 A-Z and punctuation in font.CAPS order
 176..223   station    0-9 A-Z and punctuation
@@ -237,7 +237,7 @@ def hall_marks():
 
 
 def small_signs():
-    """Seven standalone signs with a dark rim for light walls and floors."""
+    """Standalone signs, nearly all with a dark rim for light walls and floors."""
     chalk, brass = 0xDEC, 0x6CF
     m = marks[123]
     m.poly(chalk, (2, 16), (8, 22), (13, 25), (19, 25), (24, 22), (30, 16),
@@ -261,13 +261,10 @@ def small_signs():
     m.line(brass, 3, (5, 19), (5, 6), (17, 6))
     m.rect(brass, 5, 2, 8, 6)
 
+    # Somebody leaves through an arch. Painted in one ink, so it has no rim.
     m = marks[126]
-    m.disc(chalk, 17, 13, 7.5)
-    for x, y in ((11.8, 22), (15.6, 25.5), (19.4, 24), (23.2, 21)):
-        m.line(chalk, 2.7, (x, 14), (x, y))
-    m.line(chalk, 3.6, (13, 10), (7, 16))
-    m.ring(RED, 16, 16, 15, 3).line(INK, 5, (6, 26), (26, 6))
-    m.line(RED, 3, (6, 26), (26, 6))
+    m.line(INK, 2.6, (4, 2), (4, 22), (9, 29), (23, 29), (28, 22), (28, 2))
+    visitor(m, 16, 3, 20, INK)
 
     m = marks[127]
     m.rect(brass, 5, 26, 27, 29).rect(brass, 5, 3, 27, 6)
@@ -296,7 +293,7 @@ def small_signs():
     m.rect(0x5df, 0, 0, 32, 32).rect(0x4bd, 0, 29, 32, 32)
     m.poly(0x49c, (0, 0), (8, 0), (0, 8)).poly(0x9ef, (0, 8), (8, 8), (8, 0))
     m.disc(0x236, 16, 29, 2.2).disc(0x34e, 16, 30, 2)
-    for i in (123, 125, 126, 127, 304, 305, 306):
+    for i in (123, 125, 127, 304, 305, 306):
         keyline(marks[i], 0x211)
 
 

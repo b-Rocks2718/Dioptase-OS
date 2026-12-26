@@ -12,7 +12,7 @@ SAY = [
 
     ("s2_snowdrift", "hint1", "HALT", "Watch the crate. It goes past all three floors. It only never stops where you need it."),
     ("s2_snowdrift", "hint2", "HALT", "The light can go through your holes, too. The white strip looks at the place where the crate goes by."),
-    ("s2_snowdrift", "hint3", "HALT", "Low on the strip is a step up to the first floor. Then move your cut to the top, and there is the next one."),
+    ("s2_snowdrift", "hint3", "HALT", "As low on the strip as it will go: that is a step up to the first floor. Then move your cut to the top, and there is the next one."),
 
     ("s3_leisure", "hint1", "HALT", "Three seconds. You need six. But I have never understood why a clock must run."),
     ("s3_leisure", "hint2", "HALT", "There is white stone down in the cutting, and white stone behind the button. A light falls on the first."),

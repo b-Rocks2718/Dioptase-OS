@@ -282,13 +282,16 @@ def snowdrift():
     # which gets as high as 8 m, or it would catch them on the way.
     c.side(7, 12, 8, 16, 13, 10, "e", "station_plain")
     # Iron sills that reach into the shaft, to a hand's breadth from the crate. It falls
-    # so near to the bars that nobody gets between them, into the light that holds it.
-    for at, size in (("10.5,14.3,5", "3,.6,.2"), ("11.5,15.95,7", "1,2.1,.2"), ("10.5,16.7,9", "3,.6,.2")):
+    # so near to the bars that nobody gets between them, into the light that holds it. The
+    # lowest is a step as well: from there one can still jump on to a crate that hangs half a
+    # metre higher than it might.
+    for at, size in (("10.5,14.3,5.3", "3,.6,.3"), ("11.5,15.95,7", "1,2.1,.2"), ("10.5,16.7,9", "3,.6,.2")):
         c.add("lift at=%s size=%s to=%s in=never" % (at, size, at))
-    # The two storeys, on the back wall and beside the strip: there it can hang.
-    for z, number in ((4.95, "1"), (6.95, "2")):
+    # The two storeys, on the back wall: there it can hang. And beside the strip, where
+    # whoever aims at a number makes a crate hang that one can jump on to.
+    for z, end, number in ((4.95, 4.7, "1"), (6.95, 7.2, "2")):
         c.write("+y", 10, 17, z, number, 1, face="station")
-        c.write("-x", 7, 16.2, z, number, .73, face="station")
+        c.write("-x", 7, 16.2, end, number, .73, face="station")
     # Where the crate comes from. It is one of the large ones: a step as wide as a
     # table.
     c.fill(9, 14, roof, 12, 17, roof + 2, ".")
@@ -351,7 +354,7 @@ until box 0 10.1 15.5 5.3 0.15
 wait 40
 expect box 0 10.1 15.5 5.3 0.15
 shot first
-go 10.5 13.6
+go 10.5 14.2
 hop 2 10.2 15.5
 until ground
 expect near 10.5 15.5 6 0.8
@@ -1213,7 +1216,8 @@ def one_step():
 
     call..at2..at3: whenever it has been held in the next light, that is where it
     comes back to if it gets lost (held2, held3: it hangs there and is not only
-    passing). heard: it has arrived. Seven seconds later, as long as a chord is held
+    passing, for which 45 ticks are enough: one that flies through is out again
+    after 22). heard: it has arrived. Seven seconds later, as long as a chord is held
     in the music, time goes on: freed, and that is remembered."""
     c = Place("ONE STEP", 28, 49, 18, exposure=1.2, detail=-1, ambient=(.05, .06, .085))
     c.sky(*station.SKY)
@@ -1293,7 +1297,7 @@ def one_step():
 call at=17.5,15.5,5.5 dir=+y p3=5.0 in=!at2
 still at=6,15.5,5.5 dir=+x in=!at2
 trigger at=9.5,24.3,5 size=1,1.4,1 p1=1 id=come2
-logic at=1,1,1 p0=3 p1=20 in=come2 id=held2
+logic at=1,1,1 p0=3 p1=45 in=come2 id=held2
 logic at=1,1,1 p0=1 in=held2 id=at2 ev=10
 door at=13.5,19.5,4 size=3,0.3,3 in=at2
 call at=9.5,24.2,5.5 dir=+y p3=5.0 in=at2,!at3
@@ -1304,7 +1308,7 @@ door at=9.5,29.5,4 size=3,0.3,3 in=gate
 still at=19.5,20,5.5 dir=+y in=!off
 box at=19.5,26,5.35 in=never
 trigger at=19.2,32.5,5 size=1.4,1,1 p1=1 id=come3
-logic at=1,1,1 p0=3 p1=20 in=come3 id=held3
+logic at=1,1,1 p0=3 p1=45 in=come3 id=held3
 logic at=1,1,1 p0=1 in=held3 id=at3 ev=11
 call at=19.2,32.5,5.5 dir=+x p3=5.0 in=at3,!arrived,!freed
 pedestal at=18.5,37.6,9 p0=240 id=off

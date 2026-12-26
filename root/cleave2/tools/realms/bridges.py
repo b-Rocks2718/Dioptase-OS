@@ -68,6 +68,8 @@ def pocket(w, a0, a1):
     box = w.cells(a0, a1, -1.5, 1.5, -1, 3)
     w.c.room(*box, floor=w.sill, walls=w.board, ceil=w.ceiling)
     w.c.side(*box[:2], box[2] + 1, *box[3:], w.BACK[w.side], w.wall)
+    # Behind the curtain the step looked like more floor: black and ochre, as at every edge.
+    w.c.side(*w.cells(a0, a1, -1.5, 1.5, -1, 0), w.side, "hazard")
 
 
 def gate(w, a, number, on):
@@ -179,6 +181,9 @@ def both():
                           (14.5, 2, 3.5)], look="-y", end=True)
     way_in(c, 7, 6.5, 3, "w", "hotel")
     way_out(c, 23, 6.5, 3, "e", "wheel", puzzle="weight")
+    # Two low steps up to the sill: from across the lawn it looks level.
+    for x, wide, high in ((22.7, .6, 1), (22.85, .3, 2)):
+        c.add("lift at=%g,6.5,%.3f size=%g,3,.333 to=%g,6.5,%.3f in=never" % (x, 2 + high/3, wide, x, 2.01 + high/3))
     c.add("""
 box at=18.5,3.5,2
 plate at=21.5,6.5,10 up=-z scale=1 id=weight ev=10
@@ -255,8 +260,6 @@ expect up 4
 turn 0 0
 wait 20
 shot home
-go 20.5 6.5
-hop 8 24.5 6.5
 go 26.4 6.5
 expect done
 """
@@ -331,8 +334,8 @@ def letterbox():
     c.add("""
 plate at=10,20,3.2 up=-x scale=1 id=press ev=10
 logic at=1,1,1 p0=1 in=press id=opened
-trace press +x 10,20.9,3.2 10,25,3.2
-trace press +y 10,25,3.2 9,25,3.2
+trace opened +x 10,20.9,3.2 10,25,3.2
+trace opened +y 10,25,3.2 9,25,3.2
 """)
     # The delivery appears once the letterbox has been used.
     c.prop("tomato_crate", 5.18, 22.87, 2.98, 278, "while=opened")
@@ -411,12 +414,17 @@ expect done
 @region("b3_level", "LEVEL STONE", style="wheel")
 def level_stone():
     """A pit so long that it is a shaft for whoever falls east. The way out is a hole
-    in its bottom for them, four metres beside the line they fall along, and all the
+    in its bottom for them, three metres beside the line they fall along, and all the
     rest of the bottom is missing. A still light crosses above it. It holds a faller
     where they cannot do anything; but it also holds a box, and what has fallen before
     somebody is a floor to them. Before the pit is a wall of glass with a hatch in it,
     too high up for anybody on the lawn: whoever falls beside it lands on the glass and
-    goes on through the hatch, so that box and faller come down on one line."""
+    goes on through the hatch, so that box and faller come down on one line.
+
+    The light lies along the hatch, which is 1 m wide: nothing gets through the one
+    and past the other, wherever it goes over the edge. Steering in the air gains
+    2.5 m/s, and from the hatch to the bottom half a second is left for it: nobody
+    gets into the hole without a floor to jump off."""
     c = Place("LEVEL STONE", 33, 13, 12, exposure=1.32, ambient=(.054, .063, .079), plumb="own")
     near, far = (8, 2, 4, 13, 10, 10), (13, 2, 2, 21, 10, 10)
     c.room(*near, floor="wheel_grass", walls="wheel_hull", ceil="wheel_planks", w="wheel_vegetables")
@@ -464,10 +472,10 @@ def level_stone():
     w = way_in(c, 8, 8.5, 4, "w", "wheel")
     # Whoever stands on the glass needs the box, so it must not be left behind in there.
     c.add("flush at=%s size=%s" % (w.point(.1), w.size(.2, 3, 3)))
-    way_out(c, 21, 8.5, 6, "e", "station")
+    way_out(c, 21, 7.5, 6, "e", "station")
     c.add("""
 box at=11.8,5.6,4
-still at=19.5,2,6.9 dir=+y
+still at=19.5,3.5,10 dir=-z
 """)
     return c, """
 wait 40
@@ -518,13 +526,13 @@ until ground
 expect up 1
 expect near 18.8 3.5 6.5 .9
 wait 30
-aim 21 8.5 7.5
+aim 21 7.5 7.5
 wait 20
 shot hole
-hop 6 21 8.5 7.5
+hop 6 21 7.5 7.5
 until up 4
 until ground
-go 24.5 8.5
+go 24.5 7.5
 expect done
 """
 

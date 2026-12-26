@@ -56,10 +56,10 @@ SAY = [
     ("k_relay", 121, "IDLE", "The way on is open now. The one below is not needed there any more. Stand on your number, where the walkway ends. That lights the gate with the zero, in the corner down there. Walk it in."),
     ("k_relay", 121, "IDLE", "In the next stretch you come out of the wall standing on a round plate. Below, a belt of light runs over the pit. It runs while you stand there. So do not walk."),
     ("k_relay", 121, "IDLE", "Let the one below take the box, step on to the belt and be carried. Over there the opening again, then the zero."),
-    ("k_relay", 122, "IDLE", "Red light in a lane. Nobody stands in that for half a second. A box does."),
+    ("k_relay", 122, "IDLE", "The gate with the zero first, as before. Then a lane with red light in it. Nobody stands in that for half a second. A box does."),
     ("k_relay", 122, "IDLE", "The one below holds the box before its chest, faces the light, and steps into the lane sideways. Look through its eyes and nowhere else until it is out again, sideways."),
     ("k_relay", 122, "IDLE", "Then the opening, then the zero. As before."),
-    ("k_relay", 123, "IDLE", "This wall has no opening. The door at the far end is shut, and its plate is back where you came in."),
-    ("k_relay", 123, "IDLE", "What somebody carries out through an arch is lost. What is lost drops out of its chute."),
+    ("k_relay", 123, "IDLE", "The gate with the zero first, as before. Then look for the opening in the last wall."),
+    ("k_relay", 123, "IDLE", "There is none. The door at the far end is shut, and its plate is back where you came in. What somebody carries out through a gate is back where it first lay."),
     ("k_relay", 123, "IDLE", "Let the last one take the box along."),
 ]
