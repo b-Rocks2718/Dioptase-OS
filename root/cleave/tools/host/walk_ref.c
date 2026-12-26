@@ -200,6 +200,21 @@ static void SPAN(walls)(struct Row* row, struct Node* n, int* ray, int x0, int x
           other = p;
         }
       }
+      /* Column `at` lies behind the true crossing. A third wall can be in front
+       * of both there and all the way back from it, and yet not in that column,
+       * if the next one is steep. So the column before is looked at, too, unless
+       * it is the first one. */
+      int most = SPAN(nearness)(here, ray, at - 1);
+      if (!other && at - 1 > x0) for (int i = 0; i < 6; i++){
+        if (!n->inv[i]) continue;
+        struct Plane* p = &n->plane[i];
+        if (p->ds <= here->ds || p->ds >= next->ds) continue;
+        int t = SPAN(nearness)(p, ray, at - 1);
+        if (t > most){
+          most = t;
+          other = p;
+        }
+      }
       if (other) next = other;
     }
     if (at > x0) SPAN(wall)(row, here, reach, ray, x0, at, s, SPAN(nearness)(here, ray, at - 1));

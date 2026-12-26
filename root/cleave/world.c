@@ -867,7 +867,11 @@ static void move_box(int i){
     if (t->ground != -2){
       int belt[2];
       ground_speed(t->ground, belt);
-      for (int a = 0; a < 2; a++) t->vel[a] += (belt[a] - t->vel[a]) / 5;
+      for (int a = 0; a < 2; a++){
+        int left = belt[a] - t->vel[a];
+        /* The last bit at once: a fifth of it is nothing, and it would creep on. */
+        t->vel[a] = fx_abs(left) < 5 ? belt[a] : t->vel[a] + left / 5;
+      }
     }
     t->vel[2] = fx_max(t->vel[2] - GRAVITY, -FALL_MAX);
   }
