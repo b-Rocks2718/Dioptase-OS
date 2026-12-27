@@ -1,0 +1,92 @@
+# Pass 3 meetings, photographs, post-duel patrol life, and 40 m/s avenue junction check for THE CITY.
+
+# 1. Meeting 1 (The Circles): drift around Park Tower Roof to light all 8 lamps, open gate & light "7".
+enter city 1
+hour night
+set others 0
+place Park_Tower 310 0
+set speed 26
+auto 1.7 28 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+hold w_a 0.5
+auto 0.7 32 0
+place Circles_Ramp 2 0
+set speed 28
+auto 2.5 40 0
+expect over 30
+
+# 2. Meeting 2 (The Last Bus): free bus on Pass -> bus arrives at Signal Street stop -> couple board & leave.
+enter pass 1
+set parts 1
+place Pass.2 195 3.2
+set speed 20
+hold w 0.15
+press e
+wait 3.0
+set beaten 4
+enter city 1
+hour night
+set others 0
+place Signal_St.2 388 2.2
+set speed 0
+wait 3.2
+
+# 3. Meeting 3 (Signal Street in Time): flash on the 120 BPM beat -> green wave -> blackout & neon return.
+set beaten 4
+enter city 1
+hour night
+set others 0
+place Signal_St.0 65 0
+set speed 34
+wait 0.05
+press f
+auto 9.5 54 0
+wait 2.2
+
+# 4. Photo 1 (mid-air off Park_Jump), Photo 7 (upside down under Ring), and moped.city flash answer.
+enter city 1
+set parts 31
+set others 0
+place Approach 456 -4.8
+set speed 6
+press f
+wait 0.15
+place Park_Jump 15 0
+set speed 44
+auto 1.8 48 0
+place Ring_under 362 0
+set speed 45
+auto 1.6 45 0
+
+# 5. Later in the night: post-duel Bram salute & 40 m/s turning from North_East.0 into East_Ave.
+set beaten 4
+enter city 1
+hour night
+set others 0
+place Signal_St.0 34 2.2
+set speed 8
+press f
+wait 0.4
+place North_East.0 60 0 back
+set speed 42
+go East_Ave.5 40 42
+expect edge East_Ave.5
+expect over 35
+tell

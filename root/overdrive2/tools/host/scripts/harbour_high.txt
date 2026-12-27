@@ -1,0 +1,33 @@
+# Find the ceiling branch and the tape. Jump between the crane rails.
+enter harbour 1
+set parts 3
+set night 3
+place Pipe.1 372 17.25
+set speed 46
+auto 6.1 46 17.25
+shot ceiling
+auto 3 46 17.25
+tell
+expect edge Crown
+to Crown 124
+shot tape
+to Crown 184
+expect over 22
+place Rails 324 -2
+set speed 42
+auto 3.9 42 -2
+shot rails
+press e
+auto 4.6 42 2
+tell
+expect edge Rails
+expect over 24
+place Loop 170
+set speed 47
+auto 3 47
+shot loop
+auto 7.6 47
+tell
+expect edge Loop
+expect over 24
+expect lamps 4

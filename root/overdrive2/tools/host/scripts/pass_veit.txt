@@ -1,0 +1,18 @@
+# Veit duel on THE PASS: trigger at the Summit, win the snow hunt, and verify
+# the City Snow Gate opens automatically once Veit is beaten.
+enter pass 0
+set parts 7
+set lamps 5
+place Pass.9 3260 0
+set speed 45
+press f
+bot careful 240 1
+expect rival 0
+# Let beaten() award PART_WING and r_pass.c unlock snow_gate
+auto 2 30 0
+# Drive through the now-open City Snow Gate on Pass.11
+place Pass.11 540 0
+set speed 38
+auto 4 38 0
+expect edge Pass.11
+tell

@@ -1,0 +1,41 @@
+# Main player tour of THE CITY: enter from Coast with shunt, descend the hillside spiral,
+# explore Signal Street, find Station 1, defeat Sergeant Bram, shunt onto the Ring, and reach Harbour.
+enter city 1
+set parts 1
+hour blue
+
+# Emerge from the dark coast tunnel and sweep down the panoramic hillside spiral in the fast lane.
+auto 8 58 0
+expect over 45
+tell
+
+# Cruise up Signal Street, flashing to wake signs, green lights, house windows and Station 1.
+place Signal_St.2 40 0
+set speed 45
+press f
+go Signal_St.4 90 52
+expect lamps 4
+tell
+
+# Meet Sergeant Bram at the foot of Signal Street (all lamps burning from Station 1) and win!
+place Signal_St.0 10 0
+set speed 45
+bot careful 200
+expect rival 0
+tell
+
+# With shunt, break through the SE ramp mesh gate onto the Ring (magnets now earned from Bram).
+set parts 3
+place Ramp_SE 150 -1.5
+set speed 45
+auto 0.5 45 -1.5
+press e
+auto 3 50 2.0
+tell
+
+# Drive the riveted steel underside of Great Bridge to bypass the barrier toward Harbour.
+place Bridge_under_in 20 0
+set speed 55
+auto 11 55 0
+expect over 35
+tell

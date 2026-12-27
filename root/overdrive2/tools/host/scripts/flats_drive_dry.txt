@@ -1,0 +1,30 @@
+# THE FLATS 80-second drive BEFORE the duel (40 pictures, one every 2 s):
+# Leaves HarbourRd asphalt immediately past THE FLATS title, sweeps past the lone phone box
+# and lit train carriage, follows the NW Harbour->Aqueduct line past the second phone box + fire
+# drum, NW uplit salt pillars, Caravan Camp 1 (lit window, waving attendant, fluttering washing),
+# 28 m uplit signal tower, 40-arch Aqueduct, Caravan Camp 2, NE uplit pillars, 24 m fuel tank
+# tower, SE locomotive, then charges west along Pan past the fire-lit plane wreck + Film 4,
+# burning barrels, 90 m seven-lamp red mast, and uplit salt pillars.
+enter flats 1
+expect edge HarbourRd.0
+film 120
+# 0..16 s: smooth run down HarbourRd onto the wide salt Pan (immediate title, phone box, lit coach!)
+auto 14 48 0
+auto 2 48 -14
+# 16..34 s: sweep NW along SaltRim.5/.4 (phone box 2 + fire, uplit pillars, Caravan Camp 1, signal tower!)
+place SaltRim.5 820 -8 back
+set speed 50
+auto 18 52 -6
+# 34..52 s: sweep NE along SaltRim.2/.1/.0 (Caravan Camp 2, NE uplit pillars, 24 m fuel tower, SE loco!)
+place SaltRim.2 900 -8 back
+set speed 52
+auto 18 54 -6
+# 52..80 s: charge west down Pan (fire-lit plane wreck + Film 4, burning barrels, 90 m red mast, pillars!)
+place Pan 2140 -14 back
+set speed 52
+auto 10 50 -14
+hold f 0.2
+auto 10 54 14
+auto 8 54 -8
+film 0
+tell

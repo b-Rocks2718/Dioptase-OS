@@ -95,3 +95,13 @@ root/delve2/evening.dat
 root/delve2/bench.txt
 root/delve2/visit.txt
 tests/delve2_guest.dir/delve2/
+
+# OVERDRIVE 2: two files of the saved game in turn, the album, settings, the best runs by day and what its measuring
+# commands write; what its guest tests take from root/overdrive2
+root/overdrive2/save[01].dat
+root/overdrive2/photos.dat
+root/overdrive2/settings.dat
+root/overdrive2/drive.txt
+root/overdrive2/ghost_*.dat
+tests/overdrive2_guest.dir/overdrive2/
+tests/overdrive2_sound.dir/overdrive2/

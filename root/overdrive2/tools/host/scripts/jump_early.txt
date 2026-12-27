@@ -1,0 +1,22 @@
+# The jump aside needs a rest of 42 beats. Whoever asks for the next one a few beats before that gets it as soon
+# as the car can; whoever asks right after the first one does not.
+set beaten 2
+set parts 1
+enter coast 1
+set others 0
+place Corniche.6 100 -4.4
+set speed 40
+press e
+wait 0.5
+expect across -1.3 0
+press e
+wait 0.6
+expect across 1.4 3.4
+place Corniche.6 100 -4.4
+set speed 40
+wait 1
+press e
+wait 0.1
+press e
+wait 1.2
+expect across -3.6 -1

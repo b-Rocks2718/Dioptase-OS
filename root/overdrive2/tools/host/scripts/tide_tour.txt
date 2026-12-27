@@ -1,0 +1,47 @@
+# Fly the break with the wing, arrive two lamps down, refuel and take Sal on.
+set beaten 62
+set parts 15
+set night 7
+set lamps 6
+set burning 15
+set bar 100
+place Causeway.1 82
+set speed 77
+hold w^ 0.7
+tell
+hold w_^ 2.4
+expect edge Causeway.1
+expect over 65
+expect lamps 4
+to Causeway.1 1050
+auto 2 50
+tell
+expect edge Causeway
+to Causeway 604
+expect lamps 6
+to Sea.1 78
+tell
+bot careful 200
+expect rival 0
+auto 2 32
+tell
+# One more bend below the tide, then climb back out on the west slip.
+to Deep.2 64
+auto 3 32 -16
+expect edge Foam
+to Sea.8 45
+tell
+auto 1.65 52 16
+tell
+expect edge Spur
+to Spur 368
+hold wf 2.75
+tell
+expect edge Village.0
+to Village.1 423
+hold wf 2.75
+tell
+expect edge RingPier
+auto 2 49
+tell
+expect edge Pit_road

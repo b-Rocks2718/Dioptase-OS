@@ -1,0 +1,1614 @@
+{
+  "order": [
+    "seven",
+    "odette",
+    "estate",
+    "van",
+    "hatch",
+    "saloon",
+    "pickup",
+    "bus",
+    "milk",
+    "taxi",
+    "cone",
+    "barrier",
+    "oil_drum",
+    "crate",
+    "petrol_pump",
+    "attendant",
+    "phone_box",
+    "sign_post",
+    "bram",
+    "pim",
+    "po",
+    "veit",
+    "sal",
+    "haul",
+    "trailer_box",
+    "trailer_tank",
+    "trailer_flat",
+    "trailer_ramp",
+    "loco",
+    "coach",
+    "ferry",
+    "helicopter",
+    "gondola",
+    "crane_hook",
+    "container",
+    "twin",
+    "tape",
+    "bulb",
+    "valve",
+    "tin",
+    "card",
+    "moped",
+    "photographer",
+    "people",
+    "couple",
+    "magnet",
+    "stag",
+    "dog",
+    "lantern"
+  ],
+  "figures": {
+    "seven": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land",
+        "wing_fold",
+        "wing_glide",
+        "driven"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "roof_1",
+        "roof_2",
+        "roof_3",
+        "roof_4",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "roof_1",
+        "roof_2",
+        "roof_3",
+        "roof_4",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin",
+        "roof_bar",
+        "magnets",
+        "skirt",
+        "wing",
+        "driven"
+      ],
+      "nvert": 546,
+      "ntri": 452,
+      "nframe": 11,
+      "paint_first": 1,
+      "paint_count": 73,
+      "bytes": 69632
+    },
+    "odette": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 362,
+      "ntri": 310,
+      "nframe": 11,
+      "paint_first": 1,
+      "paint_count": 47,
+      "bytes": 53248
+    },
+    "estate": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 316,
+      "ntri": 224,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 35,
+      "bytes": 45056
+    },
+    "van": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 304,
+      "ntri": 218,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 67,
+      "bytes": 45056
+    },
+    "hatch": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 308,
+      "ntri": 220,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 39,
+      "bytes": 45056
+    },
+    "saloon": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 326,
+      "ntri": 234,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 42,
+      "bytes": 45056
+    },
+    "pickup": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 304,
+      "ntri": 226,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 80,
+      "bytes": 45056
+    },
+    "bus": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "roof_tail_l",
+        "roof_tail_r",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "roof_tail_l",
+        "roof_tail_r"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 256,
+      "ntri": 188,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 39,
+      "bytes": 40960
+    },
+    "milk": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 384,
+      "ntri": 294,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 56,
+      "bytes": 49152
+    },
+    "taxi": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "sign",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "cabin",
+        "sign"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 334,
+      "ntri": 246,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 75,
+      "bytes": 45056
+    },
+    "cone": {
+      "anims": [
+        "stand",
+        "tipped"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 26,
+      "ntri": 28,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "barrier": {
+      "anims": [
+        "stand",
+        "broken"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 88,
+      "ntri": 84,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "oil_drum": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "fire"
+      ],
+      "lamps": [
+        "fire"
+      ],
+      "parts": [],
+      "nvert": 84,
+      "ntri": 126,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "crate": {
+      "anims": [
+        "stand",
+        "tipped"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 24,
+      "ntri": 12,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "petrol_pump": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "globe"
+      ],
+      "lamps": [
+        "globe"
+      ],
+      "parts": [],
+      "nvert": 92,
+      "ntri": 100,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 27,
+      "bytes": 28672
+    },
+    "attendant": {
+      "anims": [
+        "stand",
+        "raise",
+        "wave"
+      ],
+      "tags": [
+        "eyes",
+        "hand_r",
+        "hand_l"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 152,
+      "ntri": 156,
+      "nframe": 15,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "phone_box": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 112,
+      "ntri": 104,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 21,
+      "bytes": 28672
+    },
+    "sign_post": {
+      "anims": [
+        "stand",
+        "bent"
+      ],
+      "tags": [
+        "reflector"
+      ],
+      "lamps": [
+        "reflector"
+      ],
+      "parts": [],
+      "nvert": 55,
+      "ntri": 49,
+      "nframe": 2,
+      "paint_first": 1,
+      "paint_count": 1,
+      "bytes": 28672
+    },
+    "bram": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "beacon_l",
+        "beacon_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "beacon_l",
+        "beacon_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 354,
+      "ntri": 280,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 33,
+      "bytes": 49152
+    },
+    "pim": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "tail_l",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_rl",
+        "hitch"
+      ],
+      "lamps": [
+        "head_l",
+        "tail_l"
+      ],
+      "parts": [],
+      "nvert": 196,
+      "ntri": 198,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 69,
+      "bytes": 36864
+    },
+    "po": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "tail_l",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_rl",
+        "hitch"
+      ],
+      "lamps": [
+        "head_l",
+        "tail_l"
+      ],
+      "parts": [],
+      "nvert": 196,
+      "ntri": 198,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 65,
+      "bytes": 36864
+    },
+    "veit": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_rl",
+        "blink_rr",
+        "reverse"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 296,
+      "ntri": 228,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 80,
+      "bytes": 45056
+    },
+    "sal": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "exhaust_l",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin"
+      ],
+      "nvert": 318,
+      "ntri": 236,
+      "nframe": 8,
+      "paint_first": 1,
+      "paint_count": 54,
+      "bytes": 45056
+    },
+    "haul": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "steer_l",
+        "steer_r"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "beacon_l",
+        "beacon_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling",
+        "hitch",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "beacon_l",
+        "beacon_r",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling"
+      ],
+      "parts": [],
+      "nvert": 368,
+      "ntri": 312,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 58,
+      "bytes": 40960
+    },
+    "trailer_box": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling",
+        "hitch",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling"
+      ],
+      "parts": [],
+      "nvert": 128,
+      "ntri": 108,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 28,
+      "bytes": 28672
+    },
+    "trailer_tank": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling",
+        "hitch",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling"
+      ],
+      "parts": [],
+      "nvert": 144,
+      "ntri": 136,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 7,
+      "bytes": 28672
+    },
+    "trailer_flat": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling",
+        "hitch",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling"
+      ],
+      "parts": [],
+      "nvert": 176,
+      "ntri": 156,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 11,
+      "bytes": 28672
+    },
+    "trailer_ramp": {
+      "anims": [
+        "stand",
+        "ramp_up"
+      ],
+      "tags": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling",
+        "hitch",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "coupling"
+      ],
+      "parts": [],
+      "nvert": 224,
+      "ntri": 192,
+      "nframe": 2,
+      "paint_first": 1,
+      "paint_count": 20,
+      "bytes": 32768
+    },
+    "loco": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "head_c",
+        "head_l",
+        "head_r",
+        "hitch"
+      ],
+      "lamps": [
+        "head_c",
+        "head_l",
+        "head_r"
+      ],
+      "parts": [],
+      "nvert": 104,
+      "ntri": 108,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 40,
+      "bytes": 28672
+    },
+    "coach": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "tail_l",
+        "tail_r",
+        "hitch"
+      ],
+      "lamps": [
+        "tail_l",
+        "tail_r"
+      ],
+      "parts": [],
+      "nvert": 72,
+      "ntri": 84,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 7,
+      "bytes": 28672
+    },
+    "ferry": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "mast",
+        "port",
+        "starboard",
+        "stern"
+      ],
+      "lamps": [
+        "mast",
+        "port",
+        "starboard",
+        "stern"
+      ],
+      "parts": [],
+      "nvert": 120,
+      "ntri": 72,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 24,
+      "bytes": 28672
+    },
+    "helicopter": {
+      "anims": [
+        "stand",
+        "pitch_fwd"
+      ],
+      "tags": [
+        "searchlight",
+        "beacon",
+        "tail"
+      ],
+      "lamps": [
+        "searchlight",
+        "beacon",
+        "tail"
+      ],
+      "parts": [],
+      "nvert": 184,
+      "ntri": 166,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 39,
+      "bytes": 32768
+    },
+    "gondola": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "cabin",
+        "hitch"
+      ],
+      "lamps": [
+        "cabin"
+      ],
+      "parts": [],
+      "nvert": 80,
+      "ntri": 60,
+      "nframe": 4,
+      "paint_first": 1,
+      "paint_count": 14,
+      "bytes": 28672
+    },
+    "crane_hook": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "beacon",
+        "hitch"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [],
+      "nvert": 112,
+      "ntri": 84,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "container": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 24,
+      "ntri": 12,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 24,
+      "bytes": 28672
+    },
+    "twin": {
+      "anims": [
+        "stand",
+        "brake",
+        "accel",
+        "drift_l",
+        "drift_r",
+        "steer_l",
+        "steer_r",
+        "land",
+        "wing_fold",
+        "wing_glide"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "roof_1",
+        "roof_2",
+        "roof_3",
+        "roof_4",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse",
+        "exhaust_l",
+        "exhaust_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "fog_l",
+        "fog_r",
+        "roof_1",
+        "roof_2",
+        "roof_3",
+        "roof_4",
+        "tail_l",
+        "tail_r",
+        "brake_l",
+        "brake_r",
+        "blink_fl",
+        "blink_fr",
+        "blink_rl",
+        "blink_rr",
+        "reverse"
+      ],
+      "parts": [
+        "wheel_still",
+        "wheel_spin",
+        "roof_bar",
+        "magnets",
+        "skirt",
+        "wing"
+      ],
+      "nvert": 544,
+      "ntri": 458,
+      "nframe": 10,
+      "paint_first": 1,
+      "paint_count": 65,
+      "bytes": 65536
+    },
+    "tape": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 120,
+      "ntri": 64,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "bulb": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "glow"
+      ],
+      "lamps": [
+        "glow"
+      ],
+      "parts": [],
+      "nvert": 80,
+      "ntri": 72,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "valve": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 72,
+      "ntri": 58,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tin": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 60,
+      "ntri": 52,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 3,
+      "bytes": 12288
+    },
+    "card": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [],
+      "lamps": [],
+      "parts": [],
+      "nvert": 22,
+      "ntri": 34,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "moped": {
+      "anims": [
+        "stand",
+        "look",
+        "wave",
+        "ride",
+        "push"
+      ],
+      "tags": [
+        "head",
+        "tail",
+        "eyes"
+      ],
+      "lamps": [
+        "head",
+        "tail"
+      ],
+      "parts": [],
+      "nvert": 348,
+      "ntri": 330,
+      "nframe": 9,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 49152
+    },
+    "photographer": {
+      "anims": [
+        "wait",
+        "look",
+        "flash",
+        "shake",
+        "wave"
+      ],
+      "tags": [
+        "ready",
+        "flash",
+        "lens"
+      ],
+      "lamps": [
+        "ready",
+        "flash"
+      ],
+      "parts": [],
+      "nvert": 238,
+      "ntri": 254,
+      "nframe": 7,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "people": {
+      "anims": [
+        "warm",
+        "look",
+        "cheer"
+      ],
+      "tags": [
+        "fire"
+      ],
+      "lamps": [
+        "fire"
+      ],
+      "parts": [],
+      "nvert": 354,
+      "ntri": 372,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "couple": {
+      "anims": [
+        "sit",
+        "look",
+        "back"
+      ],
+      "tags": [
+        "eyes"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 336,
+      "ntri": 336,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "magnet": {
+      "anims": [
+        "sway",
+        "hold"
+      ],
+      "tags": [
+        "beacon",
+        "bottom"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [],
+      "nvert": 214,
+      "ntri": 264,
+      "nframe": 6,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    },
+    "stag": {
+      "anims": [
+        "stand",
+        "look",
+        "bound"
+      ],
+      "tags": [
+        "eyes"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 360,
+      "ntri": 288,
+      "nframe": 6,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "dog": {
+      "anims": [
+        "run",
+        "sit",
+        "bark"
+      ],
+      "tags": [
+        "eyes"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 184,
+      "ntri": 192,
+      "nframe": 7,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    },
+    "lantern": {
+      "anims": [
+        "stand",
+        "wave"
+      ],
+      "tags": [
+        "lantern",
+        "eyes"
+      ],
+      "lamps": [
+        "lantern"
+      ],
+      "parts": [],
+      "nvert": 250,
+      "ntri": 248,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    }
+  }
+}

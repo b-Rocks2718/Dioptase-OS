@@ -1,0 +1,30 @@
+# THE FLATS southern & high routes: OldRoad (telegraph poles & Station 1), 2 km sunken Canal,
+# white SaltRamp, 40-arch Aqueduct (rubble ramp + broken arches), and City entry (start 3).
+enter flats 1
+place OldRoad.0 800 0
+auto 4 46 0
+shot 01_oldroad_poles
+place OldRoad.1 450 0
+auto 3 40 0
+shot 02_station1
+# Dive down into the 2 km sunken concrete Canal.
+place Canal 520 0
+auto 6 54 0
+expect edge Canal
+expect over 40
+shot 03_sunken_canal
+# Jump the white SaltRamp.
+place SaltRamp 280 0
+auto 5 52 0
+shot 04_salt_ramp
+# Climb the 40-arch Aqueduct and look out across the starlit salt lake.
+place Aqueduct 480 0
+auto 5 46 0
+expect edge Aqueduct
+shot 05_aqueduct_high
+# Test City entry (start 3) sweeping down onto the eastern salt flat.
+enter flats 3
+expect edge CityRd.0
+auto 6 46 0
+shot 06_city_entry
+tell

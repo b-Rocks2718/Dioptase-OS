@@ -1,0 +1,26 @@
+# The coast as somebody sees it who comes for the first time: the yard, the lamps, the jump, the train, the port
+# without its duel, and what waits beside the road.
+set beaten 0
+enter coast 0
+wait 0.5
+expect edge Lane.0
+go Corniche.1 400
+expect lamps 4
+go Corniche.2 700
+expect over 45
+go Corniche.4 300
+set beaten 2
+set parts 1
+enter coast 0
+# Through the village on the old road.
+go Old_road.0 1000
+go Corniche.6 100
+# Down to the port, round the white wall.
+go Quay.0 40
+go Drive-in 60
+go Quay.2 300
+go Corniche.6 100
+# The ridge, and back to the lane.
+go Ridge_road 3000
+go Lane.1 100
+expect lamps 4

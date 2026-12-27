@@ -1,0 +1,10 @@
+# From the sea road back to the coast before anybody there has been beaten: the gap in the causeway lies behind us.
+set beaten 62
+set parts 15
+set lamps 6
+enter tide 1
+set others 0
+leave coast 2
+go Corniche.1 200
+expect lamps 6
+expect edge Corniche.1

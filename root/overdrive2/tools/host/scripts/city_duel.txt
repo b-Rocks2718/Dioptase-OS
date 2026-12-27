@@ -1,0 +1,7 @@
+# Sergeant Bram duel verification across all four skill tiers.
+enter city 1
+set parts 1
+duels careful 40
+duels middling 40
+duels careless 40
+duels blind 40

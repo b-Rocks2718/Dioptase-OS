@@ -1,0 +1,53 @@
+# Shortcuts, gated finds, Missing-Arch Viaduct (Wing), and Old-Lamps Shoulder on THE PASS.
+set beaten 32
+enter pass 0
+set parts 31
+set lamps 5
+
+# 1. Take Mule Shortcut 1 (branches left off Pass.1 end: -10..-5 m)
+place Pass.1 940 -4.0
+set speed 34
+auto 4.5 34 -7.5
+expect edge Mule_1
+to Pass.3 120
+expect edge Pass.3
+
+# 2. Take Mule Shortcut 2 (branches right off Pass.3 end: +5..+10 m) and grab Cassette 9
+place Pass.3 1300 4.0
+set speed 34
+auto 4.5 34 7.5
+expect edge Mule_2
+to Pass.5 120
+expect edge Pass.5
+
+# 3. Take Mule Shortcut 3 (branches left off Pass.5 end: -10..-5 m)
+place Pass.5 1190 -5.0
+set speed 34
+auto 4 34 -7.5
+expect edge Mule_3
+to Pass.7 120
+expect edge Pass.7
+
+# 4. Shunt open the rusted mesh gate beside Gallery 1 and pick up Valve 5
+place Pass.8 330 -5.5
+set speed 26
+hold w 0.6
+press q
+hold w 1.0
+expect edge Pass.8
+
+# 5. Missing-Arch Viaduct: flash far-pier lamps and glide across the 42 m gap with Wing + Drift!
+place Missing_Viaduct.0 620 0
+set speed 62
+press f
+auto 1.5 64 0
+hold w_ 1.8
+auto 3 45 0
+expect edge Missing_Viaduct.0
+
+# 6. Collect Paint 6 and drive the luminous Old-Lamps Shoulder toward Exit 3 (Ring)
+place Missing_Viaduct.1 20 0
+set speed 40
+auto 4 42 0
+expect edge Missing_Viaduct.1
+tell

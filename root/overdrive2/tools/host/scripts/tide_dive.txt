@@ -1,0 +1,26 @@
+# Slow down above the submerged forecourt, then take the eastern ramp.
+set beaten 64
+enter tide 1
+set night 7
+set parts 15
+set lamps 8
+place Sea.3 60
+set speed 30
+auto 3 32
+expect edge Deep.4
+expect lamps 8
+to Deep.5 1020
+auto 3 32 -16
+tell
+expect edge Spray
+to Sea.8 30
+expect lamps 8
+expect over 38
+tell
+# Without the old lamps the teaching span drops us onto the reef.
+place Spur 404
+set speed 28
+auto 4 30
+tell
+expect edge Reef
+expect lamps 8

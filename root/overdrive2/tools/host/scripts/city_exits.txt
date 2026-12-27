@@ -1,0 +1,28 @@
+# Verify all four regional entrances, one-way exit gates, and major bidirectional city loops.
+enter city 2
+hour night
+auto 6 50 0
+expect over 30
+tell
+
+enter city 3
+auto 6 50 0
+expect over 30
+tell
+
+enter city 4
+auto 6 45 0
+expect over 25
+tell
+
+# Verify closed Ring loop runs seamlessly past the seam in both directions.
+enter city 1
+place Ring.10 180 0
+set speed 60
+auto 5 60 0
+expect edge Ring.0
+place Ring.0 60 0 back
+set speed 60
+auto 5 60 0
+expect edge Ring.10
+tell

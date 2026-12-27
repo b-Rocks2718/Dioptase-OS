@@ -1,0 +1,26 @@
+# What waits beside the road on the coast: the photographer at the mended bridge, the lighthouse that is
+# answered three times, somebody in the dark tunnel who needs light.
+enter coast 0
+place Corniche.2 600
+set speed 60
+auto 5 60
+expect photo 0
+set beaten 6
+enter coast 0
+place Corniche.1 60
+auto 2 40
+press f
+auto 1 40
+press f
+auto 1 40
+press f
+auto 1 40
+expect met 2
+set beaten 62
+enter coast 1
+set speed 40
+auto 6 40
+auto 6 10 -1
+auto 43 13.6 -0.5
+expect met 4
+tell

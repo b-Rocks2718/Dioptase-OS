@@ -1,0 +1,40 @@
+# Return with the old lamps. Stay in a straight line across each gap.
+# Find the village tape, then the card beside the old ring approach.
+set beaten 126
+enter tide 1
+set night 7
+set parts 31
+set lamps 6
+place Spur 370
+set speed 48
+set bar 85
+hold wf 3
+expect edge Village.0
+to Village.1 292
+auto 2.5 38 -3
+expect edge Village.1
+tell
+to Village.1 423
+hold wf 3
+auto 1.45 48
+expect edge RingPier
+expect lamps 6
+tell
+
+# Short cut through the remembered crossroads to the harbour paint.
+enter tide 1
+place Village.0 257
+set speed 38
+set bar 100
+auto 1.85 38 10
+hold wf 3.5
+expect edge PortPier
+to PortPier 253
+auto 2 37 1
+expect edge PortPier
+expect lamps 6
+tell
+to PortPier 551
+auto 2 43
+tell
+expect edge Landing

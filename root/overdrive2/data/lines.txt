@@ -1,0 +1,249 @@
+# What is said on the road. One line each: name, who, mood, words (at most 45 letters). Lines of one name
+# follow one another and are said once a night; a name that begins with a star may come again.
+# who: lou odette bram ines pim po veit sal close nell kit. mood: calm warm warn pace quiet dry.
+
+# --- the coast ---
+yard lou warm Night Road. One hundred and four and a half.
+yard lou warm Evening, Seven.
+yard lou dry Still on the first engine, I hear.
+coast_lamps lou warm They have lit the lamps for you again.
+station_first lou dry Vylo. They never charge you, do they.
+coast_jump lou dry They have been mending that for years.
+coast_train lou warm The nine-ten. It waits for you, you know.
+coast_village lou warm Wave to the village. They stayed up.
+odette lou dry White car ahead. You know who that is.
+odette odette warm There you are. You are late.
+odette odette dry Nobody passes me on these bends. Try.
+*odette_lost lou dry She went down to the port. You did not.
+*odette_won odette warm Rest a moment. I will do my hair.
+*odette_wins odette dry I always blink first. Then be elsewhere.
+odette_first odette dry Hm. That was a good lamp.
+odette_two odette warm You braked. She would have braked there too.
+odette_beaten odette warm Enough, enough. My poor paint.
+odette_beaten odette warm Your trick. I kept it for you.
+odette_beaten odette calm Sideways, remember? Go on.
+odette_beaten lou calm Lamps on, everybody. Seven is through.
+coast_tunnel lou dry Closed till it gets light. Officially.
+coast_ridge lou quiet She liked it up there. No lamps, no lines.
+coast_late lou quiet Back at the sea. There is one road more.
+odette_film odette quiet Look at that nose. She would not wash it.
+coast_light lou warm Three times. That was her good night.
+coast_kit lou quiet Slowly. Somebody in there has no lamp.
+coast_kit_out kit warm Thanks. You know the way home, do you?
+
+# --- the city ---
+city_arrive lou calm There it is. Every window, just for you.
+city_arrive lou dry The Ring is open. The Sergeant is awake.
+bram_wait bram quiet Unit four. Nothing to report. Nothing.
+bram_start bram dry Twenty years I have had this form ready.
+bram_start bram warn Pull over, Seven. Please.
+*bram_lost lou dry You lost him. He will wait. He always does.
+*bram_won bram dry That counts as pulling over. Nearly.
+*bram_wins bram dry High beam, then ram. It is in the manual.
+bram_first bram dry That lamp was state property.
+bram_stage2 bram warn All units. Which is me. Block the road.
+*bram_block bram warn Road block. Mine, this time.
+bram_quiet lou quiet He has gone quiet. He never goes quiet.
+bram_stage3 bram calm All right. Nose to nose, then.
+bram_beaten bram warm I never caught her. I was never trying.
+bram_beaten bram warm Magnets. Evidence room. Twenty years.
+bram_beaten bram dry Drive on. I did not see you.
+city_late lou quiet Four o'clock. Even the signs are asleep.
+city_circles lou warm Look across. Somebody kept the bulbs.
+city_bus lou quiet The last bus made it. Turn the stop off.
+city_signals lou dry Six greens and a bow. Not bad for a Tuesday.
+bram_after bram dry Coffee's cold. Lamps look good, though.
+
+# --- the harbour ---
+harbour_arrive lou dry Under the bridge. She did that for a bet.
+haul_start ines calm Seven. Mind the tail.
+*haul_lost lou calm She does not turn that thing round for you.
+*haul_won ines calm Again.
+*haul_wins ines calm When I brake, the pins go slack.
+haul_first ines calm One.
+haul_two ines calm Two. Hm.
+haul_three ines dry Three.
+haul_last ines calm Now me.
+haul_beaten ines warm Good. Wait.
+haul_beaten ines calm Road was shut. Road is open.
+haul_beaten lou warm Eight words. She must like you.
+
+# --- the flats ---
+flats_arrive lou quiet No road now. Pick a light and go.
+flats_arrive lou warm That is how I met her, by the way.
+flats_hut lou warm There. I can hear you through the wall.
+flats_hut lou quiet Drive on. I am not going to turn round.
+twins_start pim calm Is that
+twins_start po calm Seven?
+twins_start pim warn It is.
+twins_start po warn Rope!
+*twins_lost pim dry Is it lost?
+*twins_lost po dry It is lost.
+*twins_won pim dry Did we break it?
+*twins_won po dry Give it a push.
+*twins_wins pim calm The rope does not like posts.
+*twins_wins po warn Do not tell it that!
+twins_first pim warn Ow.
+twins_first po dry That one was mine.
+twins_first pim dry They are all ours.
+twins_one po quiet Sit this one out, Pim.
+twins_beaten pim warm She taught us to ride,
+twins_beaten po warm holding on to the saddle.
+twins_beaten pim calm And one day she
+twins_beaten po quiet let go.
+twins_beaten pim warm Here. It floats.
+flats_rain lou quiet Rain. Now look down. Stars both ways.
+
+# --- the pass ---
+pass_arrive lou calm Snow line. I will get the book out.
+pass_whiteout lou pace Nothing to see now. Listen to me.
+pass_after lou warm See? You still drive the way I read.
+pass_avalanche lou warn The shelf let go. Do not lift.
+pass_hotel lou dry Straight through the hall. Wipe your feet.
+pass_top lou quiet Over the clouds. Say nothing for a bit.
+veit_start veit calm Evening post! Try to keep up, Seven.
+*veit_lost veit calm Nobody at home? I will try again.
+*veit_won veit calm Return to sender! Shall we try again?
+*veit_wins veit calm I change gear in the bends. Do not push!
+veit_first veit calm Good corner! I brought four spares.
+veit_two veit warn Careful with the parcels!
+veit_dark lou pace His lamp is out. Follow his tracks.
+veit_beaten veit warm A parcel for you. It is late, I know.
+veit_beaten veit quiet Her writing. I kept it dry.
+
+# --- the drowned road ---
+tide_arrive lou quiet Low water. Slow down, if you dare.
+tide_deep lou quiet I lose you down there. Come up again.
+sal_start sal calm The water took the road. I take the rest.
+*sal_lost sal calm The water can wait.
+*sal_won sal quiet Come up. Breathe.
+*sal_wins sal quiet Green lamps first. Then me.
+sal_first sal dry Not afraid, then.
+sal_two sal quiet Deeper.
+sal_beaten sal warm Found these at the bottom. They still burn.
+sal_beaten sal quiet They show what is gone. Careful with that.
+tide_old lou quiet That village was closed in my time.
+
+# --- the old ring ---
+ring_arrive lou quiet The ring. Nobody has rolled it in years.
+ring_arrive lou warm Go round once. For me.
+ring_empty lou quiet Not yet. Somebody is still out on the water.
+seven lou quiet There is somebody on the straight.
+seven lou quiet I know those lamps.
+*ring_on lou quiet That bit is lit. There is more further on.
+*seven_lost lou quiet Let it go round. It comes by again.
+*seven_won lou quiet Never mind. It comes round again.
+*seven_wins lou quiet Not past it. Beside it.
+ring_1 lou quiet Stay with it.
+ring_2 lou quiet Door to door. Like that.
+ring_3 lou warm You two always did like this bit.
+ring_4 lou quiet I can read this one without the book.
+ring_5 lou quiet One more, Seven.
+ring_6 lou warm There. All of them.
+ring_fork lou quiet It is blinking. Do you see it blink?
+ring_fork lou quiet Lamps do not lie out here.
+home lou quiet That is my shift, then. Good night.
+
+# --- again ---
+yard_again lou warm Night Road. One hundred and four and a half.
+yard_again lou warm Evening, Seven. Same time next year, I said.
+yard_again lou quiet Every year you miss that turn.
+
+# --- the films ---
+film_1 lou quiet Somebody found the old reels, then.
+film_2 lou quiet That was a cold night. A good one.
+film_3 lou quiet I drove her there. We did not talk much.
+film_4 lou warm That is me holding on to the roof.
+film_5 lou warm One of them got dizzy. Not the little one.
+film_6 lou quiet No. Leave that one. Drive on.
+film_7 lou quiet Nobody had told you to take the turn.
+
+# --- when nothing happens ---
+chat_01 lou dry You never say anything, do you.
+chat_02 lou calm My left knee says rain by one o'clock.
+chat_03 lou dry A caller asks who is driving.
+chat_03 lou warm I said: Seven is.
+chat_04 lou warm She always hummed on this stretch.
+chat_05 lou dry If you can hear me, flash.
+chat_flash lou warm Ha. I knew it.
+chat_06 lou calm The harbour asks for something louder. No.
+chat_07 lou dry They ask me every year if you get tired.
+chat_08 lou warm This next one was hers. They all were.
+chat_09 lou quiet I used to sit on the right, you know.
+chat_10 lou calm Coffee is out. Do not stop on my account.
+chat_11 lou warm Twenty years I read to her. She never looked.
+chat_12 lou quiet Funny. I still say left before a left.
+chat_13 lou dry No strangers on the road tonight. As agreed.
+chat_14 lou warm The boards took them all afternoon to paint.
+chat_15 lou quiet It gets light so early now. Or we got slow.
+chat_16 lou warm Whoever is out there: lamps on.
+
+# --- for somebody who does not find the next road ---
+*lost_1 lou calm The city tunnel is shut. The mesh is not.
+*lost_2 lou dry The bridge is closed. Its underside is not.
+*lost_2x lou dry Back to the city. And then under its bridge.
+*lost_3 lou calm East, then. Ines has cleared the road.
+*lost_3x lou calm The harbour again. Ines has cleared a road.
+*lost_4 lou calm North, through the water. You float now.
+*lost_4x lou calm The flats again, and north. You float now.
+*lost_5 lou quiet Down to the port. There was a gap out there.
+*lost_5x lou quiet Down to the coast. The port, and that gap.
+*lost_6 lou quiet There was a road behind that village.
+*lost_6x lou quiet Out on the water again. Behind that village.
+
+# --- and for somebody who still does not know after eight minutes ---
+*more_1 lou calm Sideways, she said. Mesh gives way.
+*more_2 lou calm Magnets hold on steel. Even upside down.
+*more_3 lou calm Past the last crane, and on. To the salt.
+*more_4 lou calm Fast enough, and the water carries you.
+*more_5 lou quiet Jump it, Seven, and then stay up.
+*more_6 lou quiet Keep the old lamps on it. It is still there.
+
+# --- for somebody who does not find who is waiting ---
+*here_0 lou calm North along the sea. She hates waiting.
+*here_1 lou dry Signal Street, Seven. He has all night.
+*here_2 lou calm Ines is on the quay. You cannot miss her.
+*here_3 lou calm Two lamps, out on the salt. They blink.
+*here_4 lou calm Right at the top. He always waits there.
+*here_5 lou quiet Out on the water. Somebody blinks.
+*here_6 lou quiet On the long straight. Beside it, remember.
+
+# --- by day ---
+day_1 lou warm Good morning. I have never said that here.
+day_1 lou dry Somebody is grinding your gears, Seven.
+day_1 kit warm Sorry!
+day_2 lou warm Take the bend like you mean it, child.
+day_2 kit dry I do mean it.
+*odette_day odette warm So. Let us see what it has taught you.
+*bram_day bram dry Licence, please. No? Then drive.
+*haul_day ines calm Small driver. Big road. Come.
+*twins_day pim warm We will go easy on you.
+*twins_day po dry We will not.
+*veit_day veit calm Morning post! Keep up, you two!
+*sal_day sal calm Dry shoes today?
+
+# --- on the backs of postcards ---
+card_1 close quiet Nell, the sea is still there. I checked. R.
+card_2 close quiet Nell, all these windows
+card_2 close quiet and I only look for ours. R.
+card_3 close quiet Nell, a ship as big as our hill.
+card_3 close quiet It said hello first. R.
+card_4 close quiet Nell, slept in the car.
+card_4 close quiet Stars on both sides. R.
+card_5 close quiet Nell, snow in July!
+card_5 close quiet Lou fell over. Twice. R.
+card_6 close quiet Nell, they are closing this road.
+card_6 close quiet Let us go while we can. R.
+card_7 close quiet Nell, won. Did not see the flag.
+card_7 close quiet Do not tell Lou. R.
+card_8 close quiet Nell, if I am late,
+card_8 close quiet leave the gate open. R.
+
+# --- whoever drives out of a region in the middle of a duel (new lines go below: nights know them by number) ---
+*odette_left odette dry Leaving? I had only just warmed up.
+*bram_left bram dry There goes the city limit. Every time.
+*haul_left ines calm Go on, then. I have a load to bring home.
+*twins_left pim dry It went away.
+*twins_left po dry They always do.
+*veit_left veit warm Return to sender! Same time tomorrow.
+*sal_left sal calm The tide brings everybody back.

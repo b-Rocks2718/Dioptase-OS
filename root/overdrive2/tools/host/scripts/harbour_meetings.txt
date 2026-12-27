@@ -1,0 +1,77 @@
+# The plate leaves the normal driving line clear. Hold the wheel against
+# the crane, recover on the roof, then follow the ramp down to the mole.
+enter harbour 1
+set night 3
+set lamps 8
+set parts 1
+place Keel.0 89 6
+wait .5
+expect edge Keel.0
+shot waiting
+set parts 31
+place Keel.0 48
+set speed 22
+auto 2.5 22
+expect edge Keel.0
+place Keel.0 57 4.2
+set speed 18
+auto 1.25 18 6
+shot plate
+auto .55 18 6
+expect edge Hoist
+hold w^a 3.05
+shot wharf
+hold w^a 2.75
+shot cargo
+wait 2.2
+expect edge Deck
+auto 1 28
+shot roof
+auto 23 32
+expect edge Keel.3
+expect lamps 8
+
+# Two flashes on the mole and one at the mouth of the container alley.
+place Keel.0 177
+set speed 27
+auto .65 27
+press f
+auto 1 27
+press f
+auto 1.2 27
+shot sweep
+auto 5.65 27
+shot shelf
+auto .8 26 6
+place Stacks.0 159
+set speed 14
+auto .7 14
+shot drum
+press f
+auto 1.25 14
+shot shift
+place Mesh 1
+set speed 22
+auto .8 22
+shot tubes
+
+# The camera on the bridge saves a player's own print.
+place Bridge 348
+set speed 38
+auto 1.05 38
+shot shutter
+auto .65 38
+album print 2
+expect lamps 8
+
+# Lift that print from the album and put it back in the glove box.
+press p
+press j
+press !
+press c
+shot album
+press !
+shot large
+press !
+press c
+shot box

@@ -1,0 +1,85 @@
+# A flash on the upper road cannot light the nave or the lower sign.
+# The keeper, the bell and the old lamps each have a separate circuit.
+# Drive through the arches fast enough for the photograph at the exit.
+set beaten 126
+enter tide 1
+set parts 31
+set lamps 8
+set night 7
+place Sea.2 15
+set speed 20
+press f
+auto 1 20
+expect lamps 8
+place Sea.4 70
+set speed 46
+press f
+auto 0.7 46
+expect edge Sea.4
+place Sea.5 504
+set speed 47
+press f
+auto 0.7 47
+expect edge Sea.5
+place Deep.4 52 6
+set speed 27
+auto .62 27 6
+press f
+auto 1.7 27 6
+expect edge Deep.4
+expect lamps 8
+place Deep.5 488
+set speed 32
+auto .45 32
+press f
+auto 6 32
+expect photo 5
+expect lamps 8
+expect edge Deep.5
+to Deep.5 1005
+auto 4 32 -16
+expect edge Spray
+
+# Return with charged lamps. A pass with the lights off leaves only
+# the posts. A pass in their light reveals the remembered street.
+enter tide 1
+place Village.0 188
+set bar 100
+set speed 30
+auto 2 30
+place Village.0 188
+set bar 100
+set speed 30
+hold wf 2.5
+expect edge Village.0
+expect lamps 8
+
+# The coast signal is remembered across the crossing. Approach from
+# the north on open water, then pass the boat on the keeper's roof.
+set beaten 6
+enter coast 0
+place Corniche.1 60
+auto 2 40
+press f
+auto 1 40
+press f
+auto 1 40
+press f
+auto 1 40
+expect met 2
+set beaten 126
+enter tide 1
+set parts 31
+set night 7
+place Sea.7 48
+set speed 48
+auto 2 48
+expect edge Sea.7
+expect met 2
+place Sea.4 64 -6
+set speed 48
+auto .2 48 -6
+press f
+auto 1.75 48 -6
+expect edge Sea.4
+expect met 2

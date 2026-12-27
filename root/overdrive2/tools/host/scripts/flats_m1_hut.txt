@@ -1,0 +1,34 @@
+# Meeting 1 ("A hundred and four and a half") + Kit (moped.flats) + Photographer (photo_flats):
+# Shows Kit off the Pan edge answering a flash, the photographer taking a level side shot
+# framing Seven against the 90 m mast, and the broadcast hut from first sight to the waved hand!
+enter flats 1
+# 1. Kit on the moped off the Pan edge (single warm lamp visible from afar, flashes back!)
+place Pan 45 20
+set speed 26
+shot 01_kit_ahead
+auto 1.8 24 22
+hold f 0.2
+wait 0.4
+shot 02_kit_flashed
+# 2. Photographer at Pan s=1280, x=-24: drive past at 50 m/s to trigger the level side photograph!
+place Pan 1180 8
+set speed 50
+shot 03_photo_approach
+auto 2.3 50 8
+shot 04_photo_taken
+# Let the 0.9 s photo frame settle before approaching the broadcast hut!
+wait 1.2
+# 3. Meeting 1: Approach the 90 m mast & warm broadcast hut window from afar, then pull up by the window!
+place Pan 1140 44
+set speed 34
+shot 05_hut_first_sight
+auto 3.2 32 46
+shot 06_hut_approach
+# Curve right up to face the open warm north window squarely so we see the operator in headphones raising a hand!
+place Pan 1252 44
+set speed 12
+auto 1.1 10 53
+shot 07_hut_window_wave
+wait 0.9
+shot 08_hut_on_air_lit
+tell

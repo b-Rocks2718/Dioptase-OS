@@ -1,0 +1,22 @@
+# A local finish just before the start requires an entire circuit.
+# A second lap starts immediately, with the previous split still on view.
+day
+enter city 1
+place Ring.0 92
+set speed 30
+auto .8 30
+expect clock 0
+auto .6 30
+expect clock 3
+enter city 1
+trial 3 record 37 120
+expect clock 0
+auto .5 50
+expect clock 3
+shot next
+day flags
+enter city 1
+place Ring.4 90
+set speed 42
+auto 2 42
+shot ribbons

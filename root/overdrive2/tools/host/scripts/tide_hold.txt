@@ -1,0 +1,15 @@
+# The old lamps held from far away: the reflectors on the way to a crossing feed them, so that whoever holds
+# them early gets over as well as whoever waits for the edge.
+set beaten 126
+set parts 31
+enter tide 0
+set others 0
+place Spur 60
+set speed 45
+hold wf 9
+expect edge Village.0
+# On to the second one, the same way.
+place Village.1 60
+set speed 45
+hold wf 11
+expect edge RingPier

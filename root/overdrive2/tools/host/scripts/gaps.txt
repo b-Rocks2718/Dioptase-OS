@@ -1,0 +1,16 @@
+set beaten 254
+set parts 23
+enter coast 0
+gaps
+enter city 1
+gaps
+enter harbour 1
+gaps
+enter flats 1
+gaps
+enter pass 1
+gaps
+enter tide 1
+gaps
+enter ring 1
+gaps

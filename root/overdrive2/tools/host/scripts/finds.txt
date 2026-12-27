@@ -1,0 +1,26 @@
+# Everything that lies about, with all parts, all rivals beaten and no traffic: the scripted driver can
+# reach it over the roads as they are.
+set beaten 254
+enter coast 0
+set parts 31
+set lamps 8
+set others 0
+finds 1
+enter city 1
+set others 0
+finds 1
+enter harbour 1
+set others 0
+finds 1
+enter flats 1
+set others 0
+finds 1
+enter pass 1
+set others 0
+finds 1
+set beaten 126
+enter ring 1
+set others 0
+# Nobody on the ring to race with while we look round.
+set beaten 254
+finds 1

@@ -1,0 +1,36 @@
+# Run with a private host root in which test.road is installed as coast.road.
+hour day
+set parts 2
+place twist 20
+set speed 30
+auto 2 30
+tell
+shot bank
+auto 6 30
+tell
+shot roll
+auto 3 30
+tell
+expect edge twist
+place deck_under_in 0
+set speed 32
+auto 2 32
+tell
+shot ramp
+auto 3 32
+tell
+shot ceiling
+expect edge deck_under
+auto 9 32
+tell
+expect edge deck_under_out
+shot exit
+auto 4 32
+tell
+expect edge deck.2
+place pipe 8 16
+set speed 22
+auto 2 22 16
+tell
+shot pipe
+expect edge pipe

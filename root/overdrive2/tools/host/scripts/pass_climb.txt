@@ -1,0 +1,51 @@
+# Full climb and descent tour of THE PASS (snow gate open; Veit duel tested in pass_veit.txt):
+# Flooded gallery (skirt) -> Station 1 -> Whiteout #1 (Lou pacenotes) -> 11 Hairpins ->
+# Avalanche Gallery 1 -> Avalanche chase -> Refuge Gallery 2 -> Grand Hotel & terrace jump ->
+# dark Cable Car Station 2 & swaying gondolas -> Ice Half-Pipe -> Summit Over Clouds ->
+# Ski Jump -> Whiteouts #2 & #3 -> Station 3 -> City Snow Gate.
+set beaten 32
+enter pass 1
+set others 0
+set parts 7
+set lamps 5
+set speed 48
+auto 4 50 0
+expect edge Pass.0
+# Emerge from the flooded gallery and roll through Station 1
+to Pass.0 430
+expect lamps 5
+# Climb Hairpins 1..2 through Whiteout #1 (Lou reads the road)
+to Pass.1 550
+expect edge Pass.1
+# Continue up through the 11 hairpins at alpine snow speed (40 m/s)
+auto 40 40 0
+auto 40 40 0
+auto 40 40 0
+to Pass.7 1350
+to Pass.8 570
+expect edge Pass.8
+# Exit Gallery 1 onto the exposed ledge: avalanche triggers behind us; outrun it to Refuge Gallery 2
+auto 15 58 0
+to Pass.9 560
+expect edge Pass.9
+# Drive through the Grand Hotel lobby (flashing exterior floodlights) and launch off the back terrace
+to Pass.9 860
+press f
+to Pass.9 1040
+# Flash dark Station 2 at the Cable Car and weave past the swaying gondolas
+to Pass.9 1590
+press f
+auto 4 42 3
+to Pass.9 1750
+# Ride the emerald-lit Ice Half-Pipe tunnel and break out above the clouds at the Summit
+to Pass.9 3320
+press f
+# Launch off the Ski Jump onto the steep snow landing apron
+to Pass.9 4220
+expect edge Pass.9
+# Descend West Ridge through Whiteouts #2 and #3 past Station 3 to the Snow Gate
+to Pass.10 1550
+expect edge Pass.10
+to Pass.11 650
+expect edge Pass.11
+tell
