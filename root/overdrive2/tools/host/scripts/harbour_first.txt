@@ -1,0 +1,31 @@
+# From the city, through the lamp roof, round the quay and out to the flats.
+set parts 3
+enter harbour 1
+set lamps 4
+set burning 7
+set night 3
+auto 5.8 56
+shot ferry
+auto 2 56
+shot roll
+to Bridge 1190
+shot station
+to Bridge 1290
+expect lamps 4
+to Quay.2 162
+tell
+bot careful 200
+expect rival 0
+auto 1.6 45
+expect lamps 5
+shot finish
+to Quay.3 185
+auto 3.6 48 14
+tell
+expect edge Freight.0
+to Freight.1 101
+shot east
+expect over 20
+auto 2 42
+tell
+expect edge HarbourRd.0

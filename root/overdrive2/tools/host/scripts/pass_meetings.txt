@@ -1,0 +1,81 @@
+# Pass Round 3 meetings, seven-arrow boards, Kit on moped, and Ski Jump photo.
+# Exercises:
+#   1. HP 2 Alpine Chapel (Pass.1 871 m): flash lights chapel_bell + valley chalets + SFX_CHAPEL.
+#   2. Whiteout Stag (Pass.1 940 m): slow approach triggers SFX_STAG gaze, then SFX_HOOVES bound
+#      into hidden Mule 1 leaving glowing tracks and lighting pass_stag.
+#   3. HP 3 Stuck Bus (Pass.2 204 m): spinning wheels, snow spray, hazards, FIG_PEOPLE fire;
+#      shunt frees bus -> SFX_BUS_COLD, SFX_BUS_HORN, SFX_BUS_DOOR, meet(MET_BUS), drives downhill.
+#   4. Two weathered seven-arrow boards (Pass.3 1390 m -> Mule_2; Pass.8 906 m -> Missing_Viaduct).
+#   5. Kit on moped (Pass.9 3266 m): flash answers.
+#   6. Photographer photo_4 at Ski Jump (Pass.9 4165 m): airborne launch triggers SFX_SHUTTER.
+
+enter pass 1
+set parts 7
+set lamps 5
+set others 0
+
+# 1. HP 2 Alpine Chapel (Pass.1 871 m): shoot dark, flash to ring bell, shoot lit + golden wave.
+place Pass.1 852 0
+set speed 8
+wait 0.15
+shot 01_chapel_before
+press f
+wait 0.45
+shot 02_chapel_lit
+
+# 2. Whiteout Stag (Pass.1 975 m): slow approach on the straightaway inside whiteout #1 -> stag gazes in headlamps!
+place Pass.1 961 0
+set speed 10
+auto 0.35 10 0
+shot 03_stag_gaze
+auto 1.15 15 0
+shot 04_stag_lead
+auto 0.75 20 -2.5
+shot 05_stag_tracks
+
+# 3. HP 3 Stuck Bus (Pass.2 204 m): inspect stuck bus + FIG_PEOPLE fire, then shunt from the right!
+place Pass.2 186 0
+set speed 10
+wait 0.2
+shot 06_bus_stuck
+place Pass.2 199 3.6
+set speed 14
+press e
+wait 0.35
+shot 07_bus_freeing
+wait 2.5
+shot 08_bus_driving
+
+# 4. Two weathered seven-arrow boards (Mule_2 entry on Pass.3, Missing_Viaduct entry on Pass.8).
+place Pass.3 1372 0
+set speed 10
+wait 0.2
+shot 09_seven_mule2
+
+place Pass.8 886 0
+set speed 10
+wait 0.2
+shot 10_seven_viaduct
+
+# 5. Kit on moped at Summit Over Clouds overlook (Pass.9 3266 m).
+place Pass.9 3242 -1.5
+set speed 10
+wait 0.2
+shot 11_moped_before
+press f
+wait 0.35
+shot 12_moped_answer
+
+# 6. Photographer photo_4 at Ski Jump (Pass.9 4165 m, condition 1: in the air!).
+place Pass.9 4035 0
+set speed 62
+auto 1.75 66 0
+shot 13_jump_lip
+auto 0.25 66 0
+shot 14_jump_photo1
+auto 0.25 66 0
+shot 15_jump_photo2
+auto 0.45 66 0
+shot 16_jump_photo3
+album 17_photo_album 4
+tell

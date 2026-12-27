@@ -1,0 +1,42 @@
+# Climb the gas holder, then the dry dock. Watch the freight train and
+# its diverging siding, and finish at the screen on the quay.
+set parts 3
+enter harbour 1
+set night 3
+place Drum.0 176
+set speed 35
+to Drum.0 428
+shot drum
+to Drum.0 691
+shot inside
+to Drum.0 982
+shot skyline
+to Drum.1 311
+expect edge Drum.1
+expect over 18
+place Keel.0 50
+set speed 38
+to Keel.1 132
+shot dock
+to Keel.1 249
+shot flank
+to Keel.2 95
+shot hull
+to Keel.3 55
+expect edge Keel.3
+to Keel.4 157
+expect edge Keel.4
+expect lamps 4
+place Quay.5 280
+set speed 40
+press f
+auto 4 40
+shot points
+expect edge Quay.6
+place Quay.10 28
+set speed 7
+auto 2 7
+shot screen
+auto 6.8 7
+shot lift
+expect edge Quay.10

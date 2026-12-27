@@ -1,0 +1,23 @@
+# THE FLATS duel & post-duel rain-to-mirror tour:
+# Captures Pim & Po with their glittering cable and lamp warnings, defeats them with a careful
+# driver, then drives into the post-duel rain and the starry mirror with upside-down film 4.
+enter flats 1
+place Pan 260 0
+auto 1.5 45 0
+shot 01_twins_ahead
+film 24
+bot careful 12 1
+film 0
+bot careful 100 1
+expect rival 0
+# Rain begins as soon as the twins are beaten (~4 s into rain, then clears at ~15 s to the mirror!).
+place Pan 900 0
+auto 5 46 0
+shot 02_post_duel_rain
+auto 11 48 0
+shot 03_mirror_stars
+# Return close to the plane wreck after the rain to inspect film 4 AND its upside-down mirror below!
+place Pan 1756 -32
+wait 2.6
+shot 04_wreck_mirror_film4
+tell

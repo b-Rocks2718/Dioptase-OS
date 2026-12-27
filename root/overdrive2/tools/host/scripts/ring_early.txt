@@ -1,0 +1,19 @@
+# Too early on the last road: over the broken viaduct of the pass before anybody has given us the old lamps.
+# Nobody waits there, and the way out leads back to the pass; over its gap there are planks for whoever creeps.
+set beaten 30
+set parts 7
+set lamps 5
+enter pass 1
+set others 0
+place Missing_Viaduct.0 560
+set speed 60
+set bar 100
+hold w^ 5
+leave ring 2
+go Straight.2 150
+leave tide 3
+expect edge Missing_Viaduct.1
+place Missing_Viaduct.0 800 3.5 back
+auto 10 14 4
+expect lamps 5
+expect over 13

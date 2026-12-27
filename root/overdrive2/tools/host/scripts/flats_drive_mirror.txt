@@ -1,0 +1,38 @@
+# THE FLATS 80-second drive AFTER the rain (40 pictures, one every 2 s):
+# Defeats Pim & Po, lets the rain fall (8 s silence -> MUSIC_RAIN_GLASS) and clear into the
+# polished-salt sky mirror (g_hour.mirror = 16), then drives 80 s across the mirrored lake
+# (inverted Milky Way, stars & moon, doubled convoy lamps, crimson tail lamps under Seven,
+# fine silver wake, upside-down film 4 at the plane wreck, and flooded Gallery crossing).
+enter flats 1
+place Pan 260 0
+bot careful 100 1
+expect rival 0
+# Let the rain finish clearing into the pure sky mirror (16 s: 8 s rain + 7 s clearing).
+place Pan 500 0
+auto 16 42 0
+# Start the 80-second mirror drive (40 frames at 2 s intervals)!
+place HarbourRd.1 240 0
+set speed 46
+film 120
+# 0..36 s: leave HarbourRd onto the glassy mirrored Pan past phone box, lit coach, uplit pillars,
+# 90 m 7-lamp red mast, and burning barrels toward the plane wreck!
+auto 6 48 0
+auto 10 54 -14
+auto 12 54 12
+auto 8 48 -18
+# 36..42 s: cruise beside the plane wreck so Film 4 AND its mirror reflection on the salt both show!
+place Pan 1756 -32
+set speed 12
+auto 6 10 -32
+# 42..66 s: charge across the open eastern mirror past the SE locomotive, NE fuel tower & caravan camp!
+place Pan 1880 8
+set speed 52
+auto 24 54 -8
+# 66..80 s: flash dark Station 2 awake and skim the flooded Gallery with the skirt (PART_SKIRT = 4)!
+set parts 4
+place Gallery 55 0
+set speed 42
+hold f 0.2
+auto 14 48 0
+film 0
+tell

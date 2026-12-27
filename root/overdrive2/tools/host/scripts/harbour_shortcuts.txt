@@ -1,0 +1,37 @@
+# Mesh opens from a shunt, boards by overdrive or from the far side.
+# Both hooks can be called back while the car is approaching.
+enter harbour 1
+set parts 3
+set night 3
+place Stacks.1 54
+set speed 40
+press f
+auto 2.6 40
+expect over 25
+shot hoist
+place Stacks.1 572
+set speed 40
+press f
+auto 2.6 40
+expect over 25
+place Mesh 32
+set speed 38
+auto .42 38
+press e
+auto 1 35
+expect over 20
+to Mesh 236
+shot valve
+to Mesh 319
+set bar 100
+hold w^ 1
+auto 1.5 35
+tell
+expect over 20
+place Outfall.0 196
+set burning 7
+set speed 42
+press f
+auto 2.8 42
+expect lamps 4
+shot hut

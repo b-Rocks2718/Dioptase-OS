@@ -1,0 +1,36 @@
+# Later visits. Use the skirt on the basin, the wing on the top road,
+# then light the west crossing.
+set parts 31
+enter harbour 1
+set parts 31
+hour dawn
+place Basin 72
+set speed 55
+auto 6.0 55
+shot paint
+auto 4.6 55
+tell
+expect edge Basin
+expect over 36
+place Flight 14
+set speed 50
+auto 1.7 50
+shot wing
+auto 1.5 50
+shot card
+auto 1.1 50
+tell
+expect edge Flight
+expect lamps 4
+expect over 25
+place Slip.2 245
+set speed 47
+set bar 100
+hold wf 2
+shot slip
+tell
+expect edge Reflectors
+hold wf 1.3
+tell
+expect edge Landing
+expect lamps 4

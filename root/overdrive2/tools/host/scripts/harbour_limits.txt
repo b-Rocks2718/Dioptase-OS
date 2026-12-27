@@ -1,0 +1,32 @@
+# Negative checks. A closed wall keeps the freight road blocked.
+# Missing either bridge at speed costs a lamp and returns the car.
+enter harbour 1
+set parts 3
+set lamps 4
+place Freight.1 14
+set speed 40
+auto 1.2 40
+shot wall
+auto 1.5 40
+tell
+expect edge Freight.1
+expect lamps 3
+place Rails 343 2
+set speed 40
+auto 3.2 40 2
+tell
+expect edge Rails
+expect lamps 2
+place Flight 5
+set speed 52
+auto 3.6 52
+tell
+expect edge Flight
+expect lamps 1
+set lamps 4
+place Slip.2 258
+set speed 52
+auto 2.95 52
+tell
+expect lamps 3
+expect edge Slip.2

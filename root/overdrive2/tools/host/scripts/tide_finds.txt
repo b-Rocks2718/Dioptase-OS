@@ -1,0 +1,30 @@
+# First visit. The cassette is on the left in the church. A valve waits
+# beyond both sluices, a postcard on the vertical plate inside the wreck.
+set beaten 64
+enter tide 1
+set night 7
+set parts 15
+set lamps 6
+place Deep.5 489 -5
+set speed 30
+auto 3.5 32 -5
+expect edge Deep.5
+expect lamps 6
+tell
+
+enter tide 1
+place Mill 210
+set speed 31
+auto 8.5 31
+expect edge Mill
+expect lamps 6
+expect over 26
+tell
+
+place Tanker 130
+set speed 37
+auto 11 38
+expect edge Tanker
+expect lamps 6
+expect over 30
+tell

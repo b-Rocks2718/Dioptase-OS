@@ -1,0 +1,46 @@
+# The two old crossings work in reverse. On the ring arrival there
+# is little space between the sign and the gap. Flash immediately.
+set beaten 126
+set parts 31
+set lamps 6
+enter tide 3
+set speed 48
+set bar 100
+hold wf 3.2
+expect edge Village.1
+expect lamps 6
+tell
+
+enter tide 2
+set bar 100
+set speed 42
+auto 11.9 42
+tell
+hold wf 3.4
+expect edge Village.0
+expect lamps 6
+tell
+
+# The road below the stubs rejoins the northern lane. On the way back,
+# its other end goes to the mill junction on the submerged motorway.
+place Deep.8 50
+set speed 32
+auto 2.15 32 16
+expect edge Shelf
+to Reef 730
+to Deep.2 34
+expect lamps 6
+tell
+place Reef 117 0 back
+set speed 32
+auto 19 32
+expect edge Deep.8
+expect lamps 6
+tell
+
+# The causeway goes back over the same break toward the port.
+place Causeway 85 0 back
+set speed 48
+auto 2.1 46
+expect edge Causeway.1
+tell

@@ -1,0 +1,9 @@
+# Six lamps, the first five rivals beaten. Repeated starts at 45 m/s.
+set beaten 62
+enter tide 1
+set lamps 6
+set parts 15
+duels careful 40
+duels middling 40
+duels careless 40
+duels blind 40

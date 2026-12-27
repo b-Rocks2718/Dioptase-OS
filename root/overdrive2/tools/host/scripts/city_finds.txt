@@ -1,0 +1,22 @@
+# All seven finds, gaps check, part-gated routes, answering features, and shortcuts of THE CITY.
+enter city 1
+hour night
+
+# Verify every city jump gap speed threshold (Park_Jump <= 35 m/s without wing).
+gaps
+
+# Verify the host auto-driver can physically drive to and collect all 7 city finds from start 1.
+set beaten 4
+enter city 1
+set parts 31
+finds 1
+
+# Tram Tunnel: oncoming lit tram and flash-bell response.
+enter city 1
+hour night
+place Tram_Tunnel 140 0
+set speed 35
+auto 3 35 0
+press f
+auto 2 35 0
+tell

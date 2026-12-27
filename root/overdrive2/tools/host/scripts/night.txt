@@ -1,0 +1,59 @@
+# The whole night in one go, from the title to the names, by somebody who drives the ordinary way, loses
+# lamps, fights until it is won and never is set down anywhere.
+title
+wait 1
+press !
+trace 1
+go Corniche.1 600
+go Corniche.6 60
+fight careful 600
+expect rival 0
+tell
+leave city 1
+go Signal_St.0 40
+fight careful 900
+expect rival 0
+tell
+leave harbour 1
+go Quay.2 100
+fight careful 900
+expect rival 0
+tell
+leave flats 1
+go Pan 300
+fight careful 900
+expect rival 0
+tell
+leave pass 1
+go Pass.5 100
+go Pass.9 100
+go Pass.9 3200
+fight careful 1200
+expect rival 0
+tell
+leave city 4
+leave coast 1
+go Causeway.0 100
+leave tide 1
+go Causeway 600
+go Sea.1 100
+fight careful 900
+expect rival 0
+tell
+go Deep.2 64
+auto 3 32 -16
+go Sea.8 45
+go Spur 340
+leave ring 1
+tell
+go Straight.1 250
+fight careful 900
+expect rival 6
+tell
+leave home 9
+tell
+auto 46 14
+tell
+# The end runs by itself: a minute and a half of names, a key.
+wait 130
+tell

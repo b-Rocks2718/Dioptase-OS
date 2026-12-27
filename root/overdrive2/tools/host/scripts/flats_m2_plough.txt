@@ -1,0 +1,59 @@
+# Meeting 2 ("The Plough"): seven dark poles on north Pan mirroring the 7 bright stars above them.
+# Shows first sight of all 7 dark poles with the bright 7-star Plough overhead, accidental flash waking Pole 0,
+# flashing all 7 poles, the completed lit 7-star Plough + silver constellation lines + bowl, and the Aqueduct view!
+enter flats 1
+place Pan 540 -42
+set speed 30
+auto 0.5 30 -44
+shot 01_plough_first_sight
+auto 3.6 32 -28
+hold f 0.2
+wait 0.5
+shot 02_pole0_wakes
+# Flash poles 1..6 in sequence (all within 60 s, staying under 42 m/s so photo_flats doesn't interrupt).
+place Pan 790 -46
+set speed 34
+hold f 0.2
+auto 1.0 34 -48
+shot 03_pole1_lit
+place Pan 890 -68
+set speed 34
+hold f 0.2
+auto 1.0 34 -70
+place Pan 990 -84
+set speed 34
+hold f 0.2
+auto 1.0 34 -88
+shot 04_mid_constellation
+place Pan 1045 -34
+set speed 34
+hold f 0.2
+auto 1.0 34 -34
+place Pan 1165 -42
+set speed 34
+hold f 0.2
+auto 1.0 34 -42
+place Pan 1185 -100
+set speed 34
+hold f 0.2
+auto 1.0 34 -102
+# Frame ALL SEVEN lit poles + silver constellation lines + bright 7-star Plough overhead from Pan 540!
+place Pan 540 -42
+set speed 26
+auto 0.5 26 -44
+shot 05_all_seven_lit
+# View the lit star-compass bowl and surrounding lit poles cleanly from just west of the bowl!
+place Pan 990 -64
+set speed 26
+auto 0.5 26 -64
+shot 06_bowl_framed_lit
+# View the completed 7-star Plough down on the salt from the Aqueduct!
+place Aqueduct 480 0
+set speed 24
+auto 0.6 24 0
+shot 07_from_aqueduct
+place Pan 630 -36
+set speed 24
+auto 0.6 24 -36
+shot 08_stays_lit
+tell

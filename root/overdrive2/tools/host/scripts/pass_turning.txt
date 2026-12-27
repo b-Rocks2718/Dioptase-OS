@@ -1,0 +1,15 @@
+# Turning round on a mountain road without a rail: at walking pace the wheels stop at the edge.
+set beaten 30
+set parts 7
+enter pass 1
+set others 0
+set lamps 6
+place Pass.3 80 3 back
+hold wd 1.5
+hold sa 1.8
+hold wd 1.5
+hold sa 1.8
+hold wd 1.5
+hold sa 1.8
+expect lamps 6
+expect edge Pass.3

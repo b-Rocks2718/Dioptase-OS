@@ -1,0 +1,34 @@
+# The end of the last round: whoever drives beside the other one until all its lamps burn is led to the fork,
+# and there the other one takes the road to the left, at any speed; boards close the ring straight on. The
+# way to where it waits goes once round the whole ring, and by its end all lamps are lit.
+set beaten 126
+set parts 31
+set lamps 8
+enter ring 1
+set others 0
+go Straight.1 324
+expect other Straight.1
+expect rival 6
+auto 12 45 0
+expect other Coast_way
+set beaten 126
+enter ring 1
+set others 0
+go Straight.1 324
+expect other Straight.1
+expect rival 6
+auto 12 64 0
+expect other Coast_way
+set beaten 126
+enter ring 1
+set others 0
+go Straight.1 324
+expect other Straight.1
+expect rival 6
+auto 12 32 0
+expect other Coast_way
+# To the left after it: a year goes by, and whoever has missed the turn need not meet everybody again first.
+leave coast 0
+expect edge Lane.0
+enter ring 1
+expect other Straight.1

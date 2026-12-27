@@ -1,0 +1,8 @@
+*** overdrive2 sound: assembly loops agree with the C ones
+*** overdrive2 sound: ordinary cruise and worst moment stay within budget
+*** overdrive2 sound: engine, radio, voices, pacenotes, and effects respond immediately
+*** overdrive2 sound: the sound process owns the device while playing
+*** overdrive2 sound: the device never ran dry, even with 40 ms frames
+*** overdrive2 sound: the music clock moves
+*** overdrive2 sound: audio_stop gives the device back
+***PASS overdrive2 sound

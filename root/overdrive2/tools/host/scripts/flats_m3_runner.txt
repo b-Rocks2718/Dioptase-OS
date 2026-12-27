@@ -1,0 +1,32 @@
+# Meeting 3 ("Something runs before us"): playful hopping light across the salt flat!
+# Shows first sight hopping in place, bounding ahead as we close in, waiting & double-hopping when
+# we slow down, joyful spin-hop on flash, and arriving at the hidden wreck pen lighting the trail!
+enter flats 1
+place Pan 845 38
+set speed 22
+auto 0.6 22 38
+shot 01_runner_first_sight
+auto 2.2 38 44
+shot 02_runner_bounds
+# Slow down intentionally so the light stops and waits playfully in place!
+auto 2.4 8 46
+shot 03_runner_waits
+# Flash at it for a joyful high spin-hop, then chase it across the southern pan!
+hold f 0.2
+wait 0.4
+shot 04_runner_flash_hop
+auto 8.5 38 52
+shot 05_runner_chasing
+auto 7.5 38 22
+shot 06_runner_curving_north
+# Follow it cleanly into the hidden Plane Wreck Mesh Pen (valve_flats) and see the permanent glowing trail!
+place Pan 1735 -88
+set speed 30
+auto 4.2 30 -88
+shot 07_runner_arrives
+# Look forward along the newly lit aquamarine-gold trail leading across the Pan toward the wreck pen!
+place Pan 1100 44
+set speed 28
+auto 0.6 28 46
+shot 08_trail_lit_permanent
+tell

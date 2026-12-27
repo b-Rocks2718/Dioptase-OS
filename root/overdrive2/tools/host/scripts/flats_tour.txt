@@ -1,0 +1,40 @@
+# THE FLATS main tour: Harbour entry -> wide salt Pan (30 pillars, 12-storey red mast,
+# burning barrels, plane wreck with film 4) -> SaltRim -> dark Station 2 (flashed) ->
+# flooded Gallery crossing with the skirt (PART_SKIRT = 4) -> Pass exit.
+enter flats 1
+expect edge HarbourRd.0
+expect lamps 4
+wait 0.2
+shot 01_harbour_entry
+auto 9 48 0
+expect over 30
+shot 02_salt_arrival
+place Pan 440 0
+auto 4 54 0
+shot 03_salt_pillars
+place Pan 1180 42
+hold f 0.2
+auto 3 44 42
+shot 04_red_mast
+place Pan 1420 26
+auto 3 42 26
+shot 05_burning_barrels
+# Drive up to the plane wreck and watch film 4 start on the fuselage.
+place Pan 1730 -32
+hold f 0.2
+wait 2.4
+shot 06_plane_wreck_film4
+# Check dark Station 2 at the north gallery mouth, flash it awake, then skim the flooded gallery with skirt!
+place Gallery 60 0
+hold f 0.2
+wait 0.8
+shot 07_station2_flashed
+set parts 4
+place Gallery 110 0
+auto 4.6 52 0
+expect edge Gallery
+expect over 38
+shot 08_flooded_gallery_skirt
+auto 5 52 0
+expect edge Gallery
+tell

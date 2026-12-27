@@ -1,0 +1,20 @@
+# The old ring without its duel: one round with everything the night has given (the wall of steel, the quarry
+# with the wing, the water with the skirt, the bridge in the light of the old lamps), the photograph on the
+# wall; and with everything done, past everybody to the lane that nobody lights.
+set beaten 126
+set parts 31
+set lamps 6
+enter ring 1
+set others 0
+go Straight.4 100
+go Garden 1000
+go Garden 1900
+go Wood.0 1800
+expect photo 6
+go Straight.1 100
+expect over 30
+set beaten 254
+enter ring 1
+set others 0
+leave home 9
+expect edge Lane.1

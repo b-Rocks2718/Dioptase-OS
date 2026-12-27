@@ -1,0 +1,39 @@
+# Visit the screen, nave and sluices without starting a duel. With no old
+# lamps the keeper's beam shows the span but cannot carry the car.
+set beaten 64
+enter tide 1
+set parts 15
+set lamps 6
+set night 7
+place Sea.10 468
+set speed 50
+auto 3 50
+expect edge Sea.10
+expect over 38
+tell
+
+place Deep.5 470
+set speed 27
+press f
+auto 4 27
+expect edge Deep.5
+expect lamps 6
+tell
+
+place Spur 396
+set speed 9
+auto 9 9
+expect edge Reef
+expect lamps 6
+tell
+
+# Watch a closing cycle, then take the two openings on the next swell.
+enter tide 1
+place Mill 196
+wait 5
+set speed 25
+auto 11 32
+expect edge Mill
+expect lamps 6
+expect over 26
+tell
