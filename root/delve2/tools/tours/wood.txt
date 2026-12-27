@@ -1,0 +1,220 @@
+# Tour of The Wood That Was Told (wood): entrance to House without cheats.
+# Plays through the whole place as a player: Overlook, Descent, Watch-Hut bed,
+# Fence & chalk drawings, hand-trees (HELLO kind way), Seed Hollow (AFTER seed
+# bridge + Spike 1), Swing Glade (Bed_Swing, swing + Spike 5), Hedge Maze
+# (Spike 4), Canopy Walk shortcut (Loop 2, OPEN CanopyGateLeaf), West Wing
+# (Moon Grove DARK kind way on moons, Moon Shrine Spike 2, Moon Pond Bed_Pond +
+# Spike 3 + save/load persistence), Hill West shortcut (OPEN WestGateLeaf),
+# Clearing Sun Shell (BEFORE), The Sun (SLEEP kind setting), 10-second Night ->
+# Day crossfade, LIGHT/DARK ceiling toggle, and Day Path across the bridge
+# into the House.
+
+# 1. Arrival in Shaft_Gate -> step onto Overlook for The Look
+expect region wood
+expect alive
+walkto Goal_Look 1.5
+face 90 2
+wait 0.4
+shot 01_overlook_night
+
+# 2. Descend west stairs into Valley_Edge, rest at Watch_Hut Bed_Fence
+walkto Bed_Fence 2.0
+expect alive
+expect flames 20
+
+# 3. Walk inside the crooked Fence, view chalk drawing, calm TreeSafe with HELLO
+walk -8.8 -10.5 0.0 1.2
+look Chalk_Tree
+wait 1.0
+shot 02_chalk_fence
+walk -5.5 -12.5 0.0 1.4
+look tree
+say U self
+wait 0.5
+expect kind tree
+
+# 4. East Wing: through East_Entry into Seed_Hollow -> grow SeedBridge1 (AFTER) -> Spike 1 (BEFORE)
+walk 15.5 -11.0 0.0 1.6
+walk 21.5 -14.5 0.0 1.6
+walk 32.5 -14.0 0.0 1.2
+look SeedBridge1
+say RDLU send
+wait 2.5
+expect state SeedBridge1 1
+shot 03_seed_bridge
+# Cross the grown bridge cleanly along the east bank, climb stairs to the bluff, calm TreeBluff, send Spike 1 home
+go 42.5 -14.0 6
+go 42.5 -23.5 6
+go 44.9 -23.0 3
+walk 46.8 -12.5 4.2 1.8
+say U self
+look Spike_Edge
+wait 3.0
+say DRUL send
+wait 0.5
+expect state Spike_Edge 1
+
+# 5. Swing_Glade: walk north, rest at Bed_Swing, push the hanging swing, calm TreeSwing2, send Spike 5 home
+walk 40.0 -3.0 0.0 1.8
+walk 40.0 10.0 2.0 1.8
+walkto Bed_Swing 2.2
+expect alive
+walk 42.0 15.0 2.0 1.8
+say U self
+walk 37.5 18.0 2.0 1.6
+look swing
+say RU send
+wait 0.4
+shot 04_swing_glade
+walk 46.9 18.5 2.0 1.6
+look moon
+say LD send
+wait 0.4
+go 46.9 30.5 5
+say U self
+walk 50.0 30.2 6.2 1.4
+look Spike_Swing
+wait 3.5
+say DRUL send
+wait 0.5
+expect state Spike_Swing 1
+
+# 6. Hedge_Maze: walk north, hide with DARK (unseen) or sleep MazeDog, send Spike 4 home
+walk 40.0 32.0 2.0 1.8
+walk 39.8 40.5 0.0 1.6
+say LD self
+walk 39.8 49.5 0.0 1.5
+look Spike_Maze
+wait 3.5
+say DRUL send
+wait 0.5
+expect state Spike_Maze 1
+shot 05_maze_spike
+
+# 7. Loop 2 Shortcut: return to Swing_Glade -> climb Canopy_Walk -> OPEN CanopyGateLeaf back to Overlook!
+walk 40.0 31.0 2.0 1.8
+walk 29.8 21.5 2.0 1.6
+walk 29.8 10.0 7.0 1.6
+walk 21.0 10.0 7.0 1.6
+walk 20.5 -29.0 7.0 1.5
+look CanopyGateLeaf
+say URD send
+wait 1.4
+expect state CanopyGateLeaf 1
+walk 13.0 -29.0 7.0 1.8
+
+# 8. Descend back to Valley_Edge -> rest at Bed_Fence -> West_Entry -> Moon_Grove (DARK hides + calms moons!)
+walk -14.0 -28.0 7.0 1.8
+walk -21.5 -17.0 0.0 1.8
+walkto Bed_Fence 2.0
+expect flames 20
+walk -15.5 -6.0 0.0 1.6
+walk -22.0 -8.5 0.0 1.6
+# Cast DARK on self (unseen!) so MoonGrove moons never burn us while we calm them!
+say LD self
+walk -31.5 -11.0 0.0 1.6
+look moon
+say LD send
+wait 0.6
+expect kind moon
+shot 06_moon_dream
+walk -41.0 -11.0 0.0 1.8
+look moon
+say LD send
+wait 0.6
+walk -46.0 4.0 0.0 1.8
+say LD self
+walk -45.2 16.5 1.5 1.6
+look moon
+say LD send
+wait 3.5
+look Spike_Moon
+say DRUL send
+wait 0.5
+expect state Spike_Moon 1
+
+# 9. Pond_Pass -> Moon_Pond: rest at Bed_Pond, calm PondMoon with DARK, send Spike 3 home, save & load!
+walk -32.0 18.0 1.5 1.6
+walk -32.0 30.5 0.0 1.8
+walk -49.0 31.0 0.0 1.6
+walk -49.0 40.5 0.0 1.6
+expect alive
+expect flames 20
+walk -49.0 31.0 0.0 1.6
+walk -38.0 31.0 0.0 1.6
+walk -38.0 35.5 0.15 1.6
+walk -38.0 38.5 0.35 1.4
+look moon
+say LD send
+wait 3.0
+look Spike_Pond
+say DRUL send
+wait 0.5
+expect state Spike_Pond 1
+shot 07_moon_pond
+save
+load
+expect region wood
+expect state SeedBridge1 1
+expect state CanopyGateLeaf 1
+expect state Spike_Edge 1
+expect state Spike_Moon 1
+expect state Spike_Pond 1
+expect state Spike_Maze 1
+expect state Spike_Swing 1
+expect kind tree
+expect kind moon
+
+# 10. From Bed_Pond (after load!), hide with DARK past PondMoon -> climb Hill_West -> OPEN WestGateLeaf!
+say LD self
+walk -49.0 31.0 0.0 1.6
+walk -32.0 31.0 0.0 1.8
+walk -26.5 31.5 0.0 1.8
+walk -20.5 31.5 0.0 1.6
+walk -20.0 19.0 7.5 1.5
+look WestGateLeaf
+say URD send
+wait 1.4
+expect state WestGateLeaf 1
+walk -12.0 19.0 7.5 1.8
+walk 0.0 13.5 7.5 1.6
+expect alive
+expect flames 16
+look SunShell
+wait 3.5
+say DRUL send
+wait 2.2
+look sun
+shot 08_sun_awake
+
+# 11. Step out of the gathering light and answer the low amber eye.
+duel sun 3 1
+wait 2.5
+expect kind sun
+expect alive
+shot 09_sun_sets
+
+# 12. Wait 10.5 s for full Night -> Day crossfade (Daylight + realm_light)
+wait 10.5
+face 90 10
+shot 10_clearing_day
+
+# 13. Test DARK / LIGHT on the small golden ceiling sun
+at 0 22 21
+say LD send
+wait 1.5
+at 0 22 21
+say UR send
+wait 3.0
+
+# 14. Walk through open Day_Gate across the bridge to the Crooked House and enter House!
+walk 0.0 32.0 7.5 1.6
+walk 0.0 42.0 7.5 1.6
+face 90 12
+shot 11_house_day
+walkto Goal_House 1.8
+expect alive
+go 0.0 55.0 5
+until region house 6
+expect region house
+shot 12_in_house

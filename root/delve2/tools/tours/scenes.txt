@@ -1,0 +1,103 @@
+# Tour of all twelve silent scenes: triggers each scene, lets it run to completion,
+# and verifies that st.scenes records every scene bit (bits 1..12 = 8190).
+# Run with: play -root DELVE2 -region mine tools/tours/scenes.txt
+
+set god 1
+set known 255
+
+# Scene 1 (mine: meal)
+enter mine
+expect region mine
+place 21 -56.5 7 90
+look meal
+say DRUL
+wait 18
+expect scenes 2
+
+# Scene 2 (mine: waiting)
+place 21 -65.5 7 270
+look waiting
+say DRUL
+wait 17
+expect scenes 6
+
+# Scene 3 (halls: ChoirScene)
+enter halls
+expect region halls
+place 0 44.5 0.2 90
+look ChoirScene
+say DRUL
+wait 16.5
+expect scenes 14
+
+# Scene 4 (halls: SealScene)
+place 0 66.5 0 90
+look SealScene
+say DRUL
+wait 21
+expect scenes 30
+
+# Scene 5 (sea: Scene_Ship_Bow)
+enter sea
+expect region sea
+place -5.4 9.0 6.2 56
+look Scene_Ship_Bow
+say DRUL
+wait 18
+expect scenes 62
+
+# Scene 6 (wood: Scene_Swing)
+enter wood
+expect region wood
+place 37.5 21.0 2.0 0
+look Scene_Swing
+say DRUL
+wait 18
+expect scenes 126
+
+# Scene 7 (wood: Scene_Sun)
+place 1.5 15.8 7.5 180
+look Scene_Sun
+say DRUL
+wait 21.5
+expect scenes 254
+
+# Scene 8 (house: Scene8)
+enter house
+expect region house
+place 38.0 27.4 -14 0
+look Scene8
+say DRUL
+wait 17.5
+expect scenes 510
+
+# Scene 9 (house: Scene9)
+place 56.5 78.0 10 180
+look Scene9
+say DRUL
+wait 25.5
+expect scenes 1022
+
+# Scene 10 (house: Scene10)
+place 21.8 106.0 15 0
+look Scene10
+say DRUL
+wait 22.5
+expect scenes 2046
+
+# Scenes 11 and 12 (small: Game at (0, 0.4, 0) yaw 90)
+enter small
+expect region small
+place 0 -1.2 0 90
+look Game
+say DRUL
+wait 25
+expect scenes 4094
+
+place 0 -1.8 0 90
+at 0 2.6 1.0
+scene 12 0 0.4 0 90
+wait 20.5
+
+# All twelve scene bits (1..12 => 0x1FFE = 8190) must be set.
+expect scenes 8190

@@ -1,0 +1,1310 @@
+{
+  "order": [
+    "dog",
+    "gooddog",
+    "staff",
+    "porridge",
+    "bird",
+    "bigdog",
+    "lamplighter",
+    "crystal_small",
+    "crystal_cluster",
+    "crystal_seam",
+    "ore_cart",
+    "wheel",
+    "ball",
+    "barrel",
+    "crate",
+    "lantern",
+    "pick",
+    "bucket",
+    "bell",
+    "rope_ring",
+    "chest",
+    "cot",
+    "soldier",
+    "guard",
+    "verger",
+    "answerer",
+    "precentor",
+    "candlestick",
+    "chandelier",
+    "lectern",
+    "bench",
+    "pallet",
+    "tablet",
+    "book",
+    "bell_stand",
+    "censer",
+    "broom",
+    "font",
+    "moon",
+    "fish",
+    "bigfish",
+    "tree",
+    "sun",
+    "horse",
+    "gown",
+    "guest",
+    "mother",
+    "child",
+    "delver",
+    "monk",
+    "miner",
+    "swing",
+    "boat",
+    "lighthouse_lamp",
+    "toy_block",
+    "giant_shell",
+    "spinning_top",
+    "teapot",
+    "bowl",
+    "cup",
+    "chair",
+    "table",
+    "standing_lamp",
+    "curtains",
+    "rag_rug",
+    "door_leaf",
+    "coat_hook",
+    "bed_stone",
+    "bed_child",
+    "bed_coat",
+    "mushroom",
+    "fern",
+    "root",
+    "seed",
+    "sapling",
+    "sun_spike",
+    "floe",
+    "pillar",
+    "ledge"
+  ],
+  "figures": {
+    "dog": {
+      "anims": [
+        "stand",
+        "sniff",
+        "walk",
+        "run",
+        "crouch",
+        "leap",
+        "bite",
+        "bring",
+        "hit",
+        "lie_down",
+        "lie",
+        "asleep",
+        "sit",
+        "shake",
+        "dead",
+        "get_up"
+      ],
+      "tags": [
+        "eyes",
+        "mouth",
+        "core"
+      ],
+      "nvert": 493,
+      "ntri": 330,
+      "nframe": 110,
+      "bytes": 307200
+    },
+    "gooddog": {
+      "anims": [
+        "stand",
+        "sniff",
+        "walk",
+        "run",
+        "crouch",
+        "leap",
+        "bite",
+        "bring",
+        "hit",
+        "lie_down",
+        "lie",
+        "asleep",
+        "sit",
+        "shake",
+        "dead",
+        "get_up",
+        "point",
+        "wag",
+        "dig",
+        "howl",
+        "roll_over"
+      ],
+      "tags": [
+        "eyes",
+        "mouth",
+        "core"
+      ],
+      "nvert": 461,
+      "ntri": 306,
+      "nframe": 143,
+      "bytes": 368640
+    },
+    "staff": {
+      "anims": [
+        "rest",
+        "walk",
+        "spark",
+        "write",
+        "hold",
+        "send",
+        "self",
+        "set_down",
+        "hurt",
+        "asleep",
+        "climb",
+        "cling",
+        "swim",
+        "shield",
+        "held",
+        "set_wall",
+        "bare",
+        "bare_write",
+        "feel",
+        "bare_feel"
+      ],
+      "tags": [
+        "head",
+        "rhand",
+        "lhand"
+      ],
+      "nvert": 187,
+      "ntri": 207,
+      "nframe": 94,
+      "bytes": 122880
+    },
+    "porridge": {
+      "anims": [
+        "rest",
+        "crawl",
+        "draw_up",
+        "throw",
+        "splash",
+        "boil",
+        "crust",
+        "melt"
+      ],
+      "tags": [
+        "eyes",
+        "core"
+      ],
+      "nvert": 102,
+      "ntri": 176,
+      "nframe": 53,
+      "bytes": 57344
+    },
+    "bird": {
+      "anims": [
+        "fly",
+        "glide",
+        "dive",
+        "turn",
+        "fold",
+        "hit",
+        "dead"
+      ],
+      "tags": [
+        "eyes",
+        "core"
+      ],
+      "nvert": 32,
+      "ntri": 52,
+      "nframe": 39,
+      "bytes": 20480
+    },
+    "bigdog": {
+      "anims": [
+        "stand",
+        "walk",
+        "run",
+        "crouch",
+        "pounce",
+        "land",
+        "paw",
+        "bring",
+        "drop_it",
+        "toss",
+        "chase",
+        "stumble",
+        "back_turned",
+        "shake_off",
+        "pant",
+        "lie_down",
+        "asleep",
+        "fall"
+      ],
+      "tags": [
+        "eyes",
+        "mouth",
+        "core"
+      ],
+      "nvert": 538,
+      "ntri": 664,
+      "nframe": 117,
+      "bytes": 356352
+    },
+    "lamplighter": {
+      "anims": [
+        "sit",
+        "stand",
+        "walk",
+        "raise_hand",
+        "light_lamp",
+        "look_up",
+        "nod"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "lamp"
+      ],
+      "nvert": 231,
+      "ntri": 378,
+      "nframe": 47,
+      "bytes": 90112
+    },
+    "crystal_small": {
+      "anims": [
+        "idle"
+      ],
+      "tags": [
+        "core"
+      ],
+      "nvert": 94,
+      "ntri": 48,
+      "nframe": 10,
+      "bytes": 16384
+    },
+    "crystal_cluster": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [
+        "core"
+      ],
+      "nvert": 99,
+      "ntri": 62,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "crystal_seam": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 128,
+      "ntri": 72,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "ore_cart": {
+      "anims": [
+        "rest",
+        "roll"
+      ],
+      "tags": [],
+      "nvert": 88,
+      "ntri": 148,
+      "nframe": 5,
+      "bytes": 16384
+    },
+    "wheel": {
+      "anims": [
+        "rest",
+        "roll"
+      ],
+      "tags": [],
+      "nvert": 108,
+      "ntri": 164,
+      "nframe": 13,
+      "bytes": 20480
+    },
+    "ball": {
+      "anims": [
+        "rest",
+        "roll"
+      ],
+      "tags": [],
+      "nvert": 44,
+      "ntri": 52,
+      "nframe": 11,
+      "bytes": 12288
+    },
+    "barrel": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 72,
+      "ntri": 108,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "crate": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 56,
+      "ntri": 60,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "lantern": {
+      "anims": [
+        "off",
+        "on"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "nvert": 76,
+      "ntri": 124,
+      "nframe": 5,
+      "bytes": 16384
+    },
+    "pick": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 34,
+      "ntri": 52,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bucket": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 72,
+      "ntri": 106,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bell": {
+      "anims": [
+        "rest",
+        "ring"
+      ],
+      "tags": [],
+      "nvert": 47,
+      "ntri": 80,
+      "nframe": 9,
+      "bytes": 12288
+    },
+    "rope_ring": {
+      "anims": [
+        "rest",
+        "sway"
+      ],
+      "tags": [
+        "core"
+      ],
+      "nvert": 58,
+      "ntri": 88,
+      "nframe": 7,
+      "bytes": 12288
+    },
+    "chest": {
+      "anims": [
+        "closed",
+        "open",
+        "opened"
+      ],
+      "tags": [],
+      "nvert": 88,
+      "ntri": 84,
+      "nframe": 7,
+      "bytes": 16384
+    },
+    "cot": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 81,
+      "ntri": 122,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "soldier": {
+      "anims": [
+        "stand",
+        "march",
+        "turn",
+        "raise",
+        "strike",
+        "thrust",
+        "shield_up",
+        "shield_away",
+        "salute",
+        "hit",
+        "off",
+        "stand_up",
+        "dead"
+      ],
+      "tags": [
+        "eyes",
+        "sign",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 311,
+      "ntri": 462,
+      "nframe": 82,
+      "bytes": 167936
+    },
+    "guard": {
+      "anims": [
+        "stand",
+        "march",
+        "turn",
+        "raise",
+        "strike",
+        "thrust",
+        "shield_up",
+        "shield_away",
+        "salute",
+        "hit",
+        "off",
+        "stand_up",
+        "dead"
+      ],
+      "tags": [
+        "eyes",
+        "sign",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 367,
+      "ntri": 506,
+      "nframe": 82,
+      "bytes": 192512
+    },
+    "verger": {
+      "anims": [
+        "stand",
+        "sweep",
+        "walk",
+        "listen",
+        "write_u",
+        "write_d",
+        "write_l",
+        "write_r",
+        "nod",
+        "shake_head",
+        "bow",
+        "sit"
+      ],
+      "tags": [
+        "eyes",
+        "sign",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 345,
+      "ntri": 498,
+      "nframe": 65,
+      "bytes": 151552
+    },
+    "answerer": {
+      "anims": [
+        "stand",
+        "drift",
+        "write_u",
+        "write_d",
+        "write_l",
+        "write_r",
+        "cast",
+        "mute",
+        "hit",
+        "kneel",
+        "pray",
+        "fall"
+      ],
+      "tags": [
+        "eyes",
+        "hand",
+        "hand_r",
+        "hand_l",
+        "core"
+      ],
+      "nvert": 522,
+      "ntri": 312,
+      "nframe": 62,
+      "bytes": 196608
+    },
+    "precentor": {
+      "anims": [
+        "stand",
+        "glide",
+        "write_ru",
+        "write_rd",
+        "write_rl",
+        "write_rr",
+        "write_lu",
+        "write_ld",
+        "write_ll",
+        "write_lr",
+        "write_back",
+        "cast",
+        "conduct",
+        "mute",
+        "break_1",
+        "break_2",
+        "break_3",
+        "break_4",
+        "arms_open",
+        "hit",
+        "kneel",
+        "fall"
+      ],
+      "tags": [
+        "eyes",
+        "hand_r",
+        "hand_l",
+        "hand_r2",
+        "hand_l2",
+        "core"
+      ],
+      "nvert": 400,
+      "ntri": 656,
+      "nframe": 110,
+      "bytes": 266240
+    },
+    "candlestick": {
+      "anims": [
+        "on",
+        "off"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "nvert": 55,
+      "ntri": 98,
+      "nframe": 5,
+      "bytes": 12288
+    },
+    "chandelier": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 154,
+      "ntri": 232,
+      "nframe": 6,
+      "bytes": 20480
+    },
+    "lectern": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 46,
+      "ntri": 80,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bench": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 32,
+      "ntri": 48,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "pallet": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 24,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "tablet": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 32,
+      "ntri": 24,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "book": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 40,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bell_stand": {
+      "anims": [
+        "rest",
+        "ring"
+      ],
+      "tags": [],
+      "nvert": 72,
+      "ntri": 118,
+      "nframe": 9,
+      "bytes": 16384
+    },
+    "censer": {
+      "anims": [
+        "rest",
+        "swing"
+      ],
+      "tags": [],
+      "nvert": 50,
+      "ntri": 80,
+      "nframe": 9,
+      "bytes": 12288
+    },
+    "broom": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 34,
+      "ntri": 28,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "font": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 80,
+      "ntri": 140,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "moon": {
+      "anims": [
+        "open",
+        "blink",
+        "look",
+        "beam",
+        "wane",
+        "crescent",
+        "wax",
+        "dream",
+        "hit",
+        "break"
+      ],
+      "tags": [
+        "eyes",
+        "core"
+      ],
+      "nvert": 163,
+      "ntri": 240,
+      "nframe": 57,
+      "bytes": 77824
+    },
+    "fish": {
+      "anims": [
+        "swim",
+        "dart",
+        "bite",
+        "turn",
+        "hit",
+        "float",
+        "dead"
+      ],
+      "tags": [
+        "eyes",
+        "mouth",
+        "core"
+      ],
+      "nvert": 132,
+      "ntri": 164,
+      "nframe": 41,
+      "bytes": 57344
+    },
+    "bigfish": {
+      "anims": [
+        "swim",
+        "turn_left",
+        "turn_right",
+        "open",
+        "bite",
+        "dive",
+        "rise",
+        "stranded",
+        "blink"
+      ],
+      "tags": [
+        "eyes",
+        "mouth",
+        "core"
+      ],
+      "nvert": 449,
+      "ntri": 406,
+      "nframe": 57,
+      "bytes": 163840
+    },
+    "tree": {
+      "anims": [
+        "still",
+        "sway",
+        "reach",
+        "grab",
+        "lift",
+        "throw",
+        "shut",
+        "wave",
+        "hit",
+        "die_back"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "core"
+      ],
+      "nvert": 188,
+      "ntri": 312,
+      "nframe": 55,
+      "bytes": 86016
+    },
+    "sun": {
+      "anims": [
+        "dead",
+        "comes_together",
+        "turn",
+        "eye_opens",
+        "look",
+        "eye_shuts",
+        "spikes_out",
+        "spikes_in",
+        "roll",
+        "hit",
+        "sinks",
+        "asleep"
+      ],
+      "tags": [
+        "eyes",
+        "core"
+      ],
+      "nvert": 712,
+      "ntri": 372,
+      "nframe": 73,
+      "bytes": 294912
+    },
+    "horse": {
+      "anims": [
+        "stand",
+        "wind_up",
+        "charge",
+        "skid",
+        "stuck",
+        "hit",
+        "ridden",
+        "asleep",
+        "dead"
+      ],
+      "tags": [
+        "eyes",
+        "ride",
+        "core"
+      ],
+      "nvert": 395,
+      "ntri": 478,
+      "nframe": 57,
+      "bytes": 147456
+    },
+    "gown": {
+      "anims": [
+        "drift",
+        "search",
+        "see",
+        "rush",
+        "embrace",
+        "miss",
+        "rock",
+        "hit",
+        "fall"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 269,
+      "ntri": 445,
+      "nframe": 60,
+      "bytes": 118784
+    },
+    "guest": {
+      "anims": [
+        "sit_upright",
+        "sit_cup",
+        "sit_turn",
+        "stand_chair",
+        "stand_door",
+        "bow",
+        "reach",
+        "step_near",
+        "bent_near",
+        "back_turned"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 268,
+      "ntri": 468,
+      "nframe": 10,
+      "bytes": 49152
+    },
+    "mother": {
+      "anims": [
+        "sits_asleep",
+        "wakes",
+        "gets_up",
+        "stand",
+        "walk",
+        "feels_about",
+        "bends_looks",
+        "reach_low",
+        "sweep",
+        "both_hands_close",
+        "holds",
+        "rocks",
+        "write_lu",
+        "write_ld",
+        "write_ll",
+        "write_lr",
+        "write_ru",
+        "write_rd",
+        "write_rl",
+        "write_rr",
+        "hums",
+        "hit",
+        "kneels",
+        "lets_go",
+        "sits_down",
+        "asleep"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "core"
+      ],
+      "nvert": 526,
+      "ntri": 926,
+      "nframe": 148,
+      "bytes": 438272
+    },
+    "child": {
+      "anims": [
+        "stand",
+        "walk",
+        "run",
+        "sit",
+        "draw",
+        "wave",
+        "hop",
+        "swing",
+        "look_up",
+        "step_back",
+        "take_hand",
+        "lie_down"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "lamp"
+      ],
+      "nvert": 144,
+      "ntri": 232,
+      "nframe": 74,
+      "bytes": 69632
+    },
+    "delver": {
+      "anims": [
+        "stand",
+        "walk",
+        "run",
+        "wave",
+        "cast",
+        "sit",
+        "hide_face",
+        "kneel",
+        "take",
+        "lay_coat",
+        "tiptoe"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r",
+        "head"
+      ],
+      "nvert": 134,
+      "ntri": 220,
+      "nframe": 68,
+      "bytes": 61440
+    },
+    "monk": {
+      "anims": [
+        "stand",
+        "walk",
+        "run",
+        "kneel",
+        "write",
+        "point",
+        "throw",
+        "pull",
+        "shut_door",
+        "knock"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r"
+      ],
+      "nvert": 102,
+      "ntri": 164,
+      "nframe": 57,
+      "bytes": 45056
+    },
+    "miner": {
+      "anims": [
+        "stand",
+        "walk",
+        "run",
+        "kneel",
+        "write",
+        "point",
+        "throw",
+        "pull",
+        "shut_door",
+        "knock"
+      ],
+      "tags": [
+        "eyes",
+        "hand_l",
+        "hand_r"
+      ],
+      "nvert": 128,
+      "ntri": 208,
+      "nframe": 57,
+      "bytes": 53248
+    },
+    "swing": {
+      "anims": [
+        "rest",
+        "swing"
+      ],
+      "tags": [],
+      "nvert": 24,
+      "ntri": 36,
+      "nframe": 9,
+      "bytes": 12288
+    },
+    "boat": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 38,
+      "ntri": 68,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "lighthouse_lamp": {
+      "anims": [
+        "turn"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "nvert": 152,
+      "ntri": 168,
+      "nframe": 10,
+      "bytes": 20480
+    },
+    "toy_block": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 72,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "giant_shell": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 54,
+      "ntri": 104,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "spinning_top": {
+      "anims": [
+        "rest",
+        "spin"
+      ],
+      "tags": [],
+      "nvert": 72,
+      "ntri": 124,
+      "nframe": 11,
+      "bytes": 16384
+    },
+    "teapot": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 74,
+      "ntri": 132,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bowl": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 40,
+      "ntri": 76,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "cup": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 44,
+      "ntri": 76,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "chair": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 48,
+      "ntri": 72,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "table": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 40,
+      "ntri": 60,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "standing_lamp": {
+      "anims": [
+        "on",
+        "off"
+      ],
+      "tags": [
+        "lamp"
+      ],
+      "nvert": 47,
+      "ntri": 70,
+      "nframe": 2,
+      "bytes": 12288
+    },
+    "curtains": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 26,
+      "ntri": 40,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "rag_rug": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 30,
+      "ntri": 56,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "door_leaf": {
+      "anims": [
+        "closed",
+        "open"
+      ],
+      "tags": [],
+      "nvert": 32,
+      "ntri": 24,
+      "nframe": 6,
+      "bytes": 12288
+    },
+    "coat_hook": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 24,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bed_stone": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 33,
+      "ntri": 26,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bed_child": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 40,
+      "ntri": 60,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "bed_coat": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 28,
+      "ntri": 44,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "mushroom": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 93,
+      "ntri": 162,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "fern": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 80,
+      "ntri": 120,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "root": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 25,
+      "ntri": 46,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "seed": {
+      "anims": [
+        "rest",
+        "sprout"
+      ],
+      "tags": [],
+      "nvert": 18,
+      "ntri": 28,
+      "nframe": 5,
+      "bytes": 12288
+    },
+    "sapling": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 50,
+      "ntri": 80,
+      "nframe": 6,
+      "bytes": 12288
+    },
+    "sun_spike": {
+      "anims": [
+        "rest",
+        "rise"
+      ],
+      "tags": [
+        "core"
+      ],
+      "nvert": 38,
+      "ntri": 28,
+      "nframe": 7,
+      "bytes": 12288
+    },
+    "floe": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 60,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "pillar": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 100,
+      "ntri": 56,
+      "nframe": 1,
+      "bytes": 12288
+    },
+    "ledge": {
+      "anims": [
+        "rest"
+      ],
+      "tags": [],
+      "nvert": 60,
+      "ntri": 36,
+      "nframe": 1,
+      "bytes": 12288
+    }
+  }
+}

@@ -1,0 +1,107 @@
+# Extra checks for play -region mine. The slot shows the bolt but only
+# a traveller coming up from below can throw it.
+wait 7
+place 31 -16 4.8 90
+at 31 -13.5 5
+say URD
+wait 1
+expect state Incline 0
+
+# A jump over the gallery rail should be survivable at full health.
+place 0 -15.6 7 90
+face 90 -20
+hold wj .75
+hold - 1
+expect near 0 -10.5 0 1
+expect flames 20
+expect ground
+go 0 -6 6
+go 12 -4 7
+go 16 0 3
+go 31 0 8
+go 31 -11 6
+expect near 31 -11 2.4 .65
+face 270 14
+say URD
+wait 1.5
+expect state Incline 1
+go 31 -23 7
+expect near 31 -23 7 .8
+
+# Drive a shoulder along both edges of the incline before climbing back.
+place 29.81 -20.75 7 90
+hold wa .51
+hold - .7
+expect near 29.81 -19 6.21 .6
+hold s .82
+hold - .5
+expect over 6.95
+place 32.19 -20.75 7 90
+hold wd .51
+hold - .7
+expect near 32.19 -19 6.21 .6
+hold s .82
+hold - .5
+expect over 6.95
+
+# Jump and dash into the old axle pocket, then pull straight out.
+place 6.42 -43.81 7 0
+hold wj .31
+hold wr .32
+hold w .6
+expect near 7.15 -43.81 7 .5
+hold s .72
+hold - .3
+expect near 3.57 -43.81 7 .8
+place -5.7 -45.75 7 180
+hold wj .32
+hold wr .5
+hold w .47
+expect near -7.48 -45.54 7 .5
+hold s .94
+hold - .6
+expect near -3.06 -45.54 7 .8
+
+# A save under the Points lip must recover as well as a fresh walk.
+place 29.8 -18.92 5.47 270
+hold w 1.65
+hold - .3
+expect over 6.9
+expect ground
+
+# Both exits toward the far end stay shut on an early visit.
+place 0 15 0 90
+hold w 1.5
+expect near 0 17.6 0 .5
+place -15 0 0 180
+hold w 1.5
+expect near -17.6 0 0 .5
+
+# The long run should be audible from the starting end of the track.
+place 45 -45 7 180
+at 38 -45 7.6
+say RU
+wait 4
+expect state grille 1
+expect heard 53
+
+# Trust lasts more than the old 130-beat pause. Only the struck dog
+# resumes pursuit and it will not answer a second time while hurt.
+place 49.4 -25 7 0
+hold w .40
+hold - .12
+write U
+wait 6
+expect flames 20
+expect kind dog
+expect state bin0 2
+expect state bin1 2
+expect state bin2 2
+at 54 -24.7 7.52
+tap l
+wait 1
+write U
+wait 1
+expect state bin0 2
+expect state bin1 0
+expect state bin2 2

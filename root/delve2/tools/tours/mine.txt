@@ -1,0 +1,166 @@
+# Play with -region mine. Wait for an offer (18), send the wheel back,
+# then watch the chase (20) and turn (21) before the next approach.
+# The landing and the first hook.
+hold - 1
+expect region mine
+shot stove
+go 0 -41
+at 0 -38 8.5
+say URD
+hold - 1.6
+expect state Hut_gate 1
+go 0 -35
+look hook
+hold - 1.5
+expect near 0 -35 7 1
+expect known UR
+look set0
+say UR
+hold - .5
+expect state set0 1
+look set1
+say UR
+hold - .65
+expect state set1 1
+go -11 -35
+expect near -11 -35 7 1
+go -11 -31.5
+look set2
+say UR
+hold - .5
+expect state set2 1
+go -11 -29
+look set3
+say UR
+hold - .55
+expect state set3 1
+go 0 -29
+go 0 -24
+expect near 0 -24 7 1
+go 0 -15
+face 92 -11
+shot dome
+expect near 0 -15 7 1
+
+# The high walk, scales and cart lesson.
+go 6 -14.8
+go 14.7 -6
+go 15 0
+go 24 0
+expect near 24 0 7 1
+go 24 -14
+go 24 -24
+expect near 24 -24 7 1
+go 33 -24
+go 37.8 -25.2
+look shove
+hold - 1.7
+expect near 38 -25 7 1.4
+expect known RU
+go 38 -27
+go 38 -40
+go 45 -40
+go 45 -45
+expect near 45 -45 7 1
+at 38 -45 7.6
+say RU
+hold - 3
+shot ram
+expect state Wreck 1
+expect state grille 1
+
+# Return by the released barricade, prime the pump, stoke it.
+go 1 -45
+expect near 1 -45 7 1
+go 0 -35
+go -11 -35
+go -11 -29
+go 0 -29
+go 0 -24
+go -25 -24
+expect near -25 -24 7 1
+look prime
+say RU
+hold - 1.6
+expect state Pump 1
+go -28 -27
+go -28 -40
+look stoke
+hold - 1.7
+expect near -28 -40 7 1
+expect known URU
+shot stoke
+say URU
+hold - 3
+expect state firebox 1
+expect state Spillway 1
+go -28 -28.7
+expect near -28 -28.7 7 1
+go -25.4 -28.7
+go -25.4 -25
+expect near -25.4 -25 7 1
+go -33 -25
+expect near -33 -25 7 1
+face 180 -24
+shot empty
+go -56 -25
+expect near -56 -25 -3 1
+
+# Stop in shelter, see the answer, send it back.
+go -56 -7
+expect near -56 -7 -3 1
+hold - 7
+expect near -56 -7 -3 1
+go -55 -5
+go -55 8
+look breath
+shot breath
+say DL
+hold - 2.5
+expect state breath 1
+expect state Mouth 1
+go -55 32
+expect state Mouth 1
+expect near -55 32 -3 1
+go -32 32
+go 0 32
+expect near 0 32 0 1
+go 0 15
+face -90 3
+shot forward
+expect near 0 15 0 1
+# Return 1.
+until mood bigdog 18
+hold - .4
+expect mood bigdog 18
+look bigdog
+shot bring0
+say RU
+until mood bigdog 20
+expect mood bigdog 20
+until mood bigdog 21
+hold - .65
+expect mood bigdog 21
+look bigdog
+shot chase0
+
+# Follow the next offers and dodge the leading paw by sight.
+go 0 10 4
+duel bigdog 3 1
+expect kind bigdog
+expect state great 2
+expect state table 1
+hold - 5
+look bigdog
+shot rest
+go 1 0
+hold - 1.2
+go 0 -4
+expect near 0 -4 -5 1
+go 0 -22
+expect near 0 -22 -5 1
+go 0 -44
+expect near 0 -44 -9 1
+go 0 -47
+hold - 2
+expect region halls

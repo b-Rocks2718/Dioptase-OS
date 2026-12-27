@@ -1,0 +1,44 @@
+# The Halls mosaic rises 20 cm above the room floor. Start on its
+# surface so fitting the player never changes the measured height.
+# In 12 beats the dash covers 4 m even if the player releases the key
+# early or pulls the other way.
+hold - .016667
+place 0 44 .2 0
+hold wr .20
+expect near 4 44 .2 .04
+hold - .016667
+place 0 44 .2 0
+hold sr .01667
+hold w .18333
+expect near -4 44 .2 .04
+hold - .016667
+place 0 44 .2 0
+hold ar .01667
+hold - .18333
+expect near 0 48 .2 .04
+hold - .016667
+place 0 44 .2 0
+hold dr .20
+expect near 0 40 .2 .04
+hold - .016667
+place 0 44 .2 0
+hold war .20
+expect near 2.828 46.828 .2 .04
+hold - .016667
+place 0 44 .2 45
+hold wdr .20
+expect near 4 44 .2 .04
+hold - .016667
+place 0 44 .2 90
+hold r .20
+expect near 0 40 .2 .04
+# At beat 51 the dash is still cooling. At beat 53 one can come back.
+hold - .016667
+place 0 44 .2 0
+hold wr .2
+hold - .63333
+hold sr .01667
+hold - .01667
+expect near 4 44 .2 .55
+hold sr .2
+expect near 0 44 .2 .55

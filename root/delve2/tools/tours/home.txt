@@ -1,0 +1,45 @@
+# Start with -new. Walk through both doors and ride to the next region.
+hold - 1
+expect region home
+go -2 -1.5
+go -3.38 -3.17
+hold - 2
+go -2.22 -.95
+go -2.25 3.2
+go -1.5 8.25
+go .75 8.25
+at .75 10.2 1.1
+hold - 3
+shot front
+say URD
+hold - 1.5
+expect state HouseDoor 1
+go .75 13
+go 2.5 30
+shot wet
+go -.5 42
+go -2 48
+go -2 58.7
+at -2.8 61.5 9.1
+say URD
+hold - 1
+at -1 61.5 9.1
+say URD
+hold - 1
+shot gate
+go -2 67
+go -2 79
+shot yard
+go -2 88
+until region shaft
+expect region shaft
+hold - 4
+shot ride
+wait 15
+until region mine
+expect region mine
+until alive
+hold - 1
+expect region mine
+shot arrival
+expect alive

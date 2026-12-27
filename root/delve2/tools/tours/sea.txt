@@ -1,0 +1,213 @@
+# Play with -region sea.
+# Full walkthrough of The Sea That Was Told from Entry to Exit_House:
+# High Overlook great view, Tide Stone (FALL/RISE), Shell Hut, Chalk Door
+# and Chalk Room, Pier fish kind path, Coral Reef & Coral Bridge (BEFORE),
+# Waterfall freeze (COLD), Inverted Lighthouse all four floors down to
+# lighting the lantern, save/load persistence check, and Deep Basin high-tide
+# light kind path for the Big Fish opening Door_House_Gate.
+
+# 1. Arrival at Shaft_Landing -> open Door_Shaft -> High Overlook great view.
+wait 0.4
+expect region sea
+expect alive
+look Door_Shaft
+say URD
+wait 1.5
+expect state Door_Shaft 1
+go 0 -22.2 8
+expect near 0 -22.2 12 2.2
+expect state Goal_Look 1
+face 90 -8
+shot 01_great_view
+
+# 2. Descend Cliff Stair to the Marble Beach and Tide Stone.
+go 11 -24.5 8
+go 11 -34.5 10
+expect near 11 -34.5 6 2.5
+go -5.5 -34.5 10
+go -5.5 -17.5 10
+expect near -5.5 -17.5 0 2.5
+expect alive
+
+# Lower the tide (FALL) at the Tide Stone and watch the storm sea sink.
+look Tide_Sign
+say RDL
+wait 6.5
+expect state Goal_Tide 1
+face 90 6
+shot 02_tide_low
+
+# 3. West wing: West Shore Ramp -> Under-Pier Grotto -> Wreck Passage -> Wreck Cove -> Chalk Door -> Chalk Room.
+go -22.5 -12.0 8
+go -22.5 -9.5 6
+go -15.0 -9.5 8
+go -15.0 -15.5 8
+expect near -15.0 -15.5 -4 2.5
+go -24.0 -15.5 8
+go -34.0 -15.5 8
+go -34.0 2.0 10
+go -34.0 10.0 8
+go -42.0 21.0 10
+expect near -42.0 21.0 -4 3.0
+look Door_Chalk
+say URD
+wait 1.5
+expect state Door_Chalk 1
+go -42 29.0 8
+expect near -42 29.0 -4 2.5
+face 90 0
+shot 03_chalk_room
+
+# Return via West Stack Stair -> West Balcony -> unbolt Door_West_Short -> Beach.
+go -42 20.0 8
+go -44 2.0 10
+go -44 -14.0 12
+go -44 -26.0 12
+expect over 11.0
+go -36 -26.0 8
+go -10 -24.5 14
+look Door_West_Short
+say URD
+wait 1.8
+expect state Door_West_Short 1
+go 0 -24.5 8
+expect near 0 -24.5 12 2.5
+go 11 -24.5 8
+go 11 -34.5 10
+go -5.5 -34.5 10
+go -5.5 -17.5 10
+
+# 4. Raise tide back to MID, then lead the Pier fish shoal over water with LIGHT (kind way).
+look Tide_Sign
+say RUL
+wait 6.5
+go 4.5 -15.0 8
+go 4.5 -4.0 8
+go 4.5 2.0 8
+say UR self
+go 4.5 8.5 6
+at 8.5 10.0 -1.5
+say UR
+wait 4.5
+expect kind fish
+face 60 -12
+shot 04_pier_fish_calm
+
+# 5. East wing: Coral Reef -> Waterfall (COLD) -> Coral Bridge (BEFORE) -> Tower Dock.
+go 4.5 -15.0 10
+go 21.0 -14.5 10
+go 24.0 -4.0 8
+go 36.0 -4.0 10
+go 39.0 0.0 8
+go 39.0 12.0 10
+expect near 39.0 12.0 4 3.0
+# Freeze Waterfall_Fall (COLD) in Waterfall_Gorge.
+go 46.0 18.0 8
+go 56.5 20.0 8
+wait 3.0
+at 59.5 20.0 4.4
+say DLD
+wait 0.6
+expect state Waterfall_Fall 1
+shot 05_waterfall_ice
+# Climb Coral_Upper ramp and mend Coral_Bridge (BEFORE).
+go 46.0 18.0 8
+go 35.0 13.0 8
+go 35.0 24.5 10
+expect near 35.0 24.5 8 3.0
+wait 2.5
+look Coral_Bridge
+say DRUL
+wait 1.8
+expect state Coral_Bridge 1
+shot 06_coral_bridge
+
+# Cross the mended Coral Bridge into Tower Dock and climb to North Terrace.
+go 35.5 28.5 8
+go 37.0 30.5 8
+expect near 37.0 30.5 8 3.0
+go 37.0 42.5 12
+expect over 15.5
+
+# 6. North Terrace -> Causeway -> Inverted Lighthouse (all 4 descending floors).
+go 9.5 43.0 14
+go 9.5 29.0 10
+look Door_Tower_Top
+say URD
+wait 1.5
+expect state Door_Tower_Top 1
+go 9.5 23.0 8
+expect near 9.5 23.0 14.8 2.5
+go 10.6 20.5 6
+go 10.6 25.0 8
+expect near 10.6 25.0 11.2 2.5
+shot 07_tower_quarters
+go 8.15 25.2 6
+go 8.15 20.8 8
+expect near 8.15 20.8 7.6 2.5
+# Put Clock_Soldier to sleep so the third hatch is clear.
+look soldier
+say DLU
+wait 0.6
+go 10.7 20.8 6
+go 10.7 24.8 8
+expect near 10.7 24.8 4.0 2.5
+# Step around to the south gallery facing the lantern cleanly (clear of mirrors).
+go 9.5 21.4 6
+wait 1.5
+look Lighthouse_Lamp
+say UR
+wait 1.0
+expect state Lighthouse_Lamp 1
+expect state Goal_Lighthouse 1
+expect state Door_Pier_Short 1
+shot 08_lantern_lit
+
+# Exit Lantern across Lantern_Bridge and view the sweeping translucent beam.
+go 11.4 22.0 5
+go 13.5 23.0 5
+go 20.5 23.0 8
+expect near 20.5 23.0 0 3.0
+face 220 10
+shot 09_beam_over_sea
+
+# 7. Walk through the unlocked Pier Short Gate into Basin_Watch, rest at Bed 5, and test save/load.
+go 22.0 36.0 10
+go 22.0 46.5 8
+go 24.5 46.8 6
+wait 0.6
+save
+load
+expect region sea
+expect alive
+expect state Lighthouse_Lamp 1
+expect state Door_Chalk 1
+expect state Coral_Bridge 1
+expect state Door_Pier_Short 1
+expect kind fish
+
+# 8. Step into Deep_Basin, raise tide to HIGH, and calm the Big Fish with LIGHT.
+go 20.0 46.8 6
+go 20.0 53.0 6
+go 14.5 53.0 6
+go 14.0 51.0 8
+expect near 14.0 51.0 0 1
+look Tide_Sign_Basin
+duel bigfish 3 1
+wait 1.6
+expect kind bigfish
+expect state Goal_Basin 1
+expect state Door_House_Gate 1
+look bigfish
+shot 10_bigfish_calm
+
+# 9. Walk through the opened House Gate into House_Threshold!
+go 14.2 58.0 8
+go 14.2 68.5 8
+go 2.0 68.5 8
+go 2.0 78.0 8
+expect near 2.0 78.0 0 3.0
+expect alive
+face 90 0
+shot 11_house_threshold
+quit

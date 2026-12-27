@@ -1,0 +1,37 @@
+# From the entry, follow the bends on foot. Give the responses time to finish.
+expect region small
+go 0 -36.5
+go -3.2 -29
+go -3.2 -20.5
+go 2.4 -13.6
+go 1.6 -8.2
+go 0 -3.2
+go 0 .35
+expect near 0 .35 0 1
+wait 20
+say DLU self
+wait 23
+say LD self
+wait 10.6
+say ULD self
+wait 10.6
+say DLU self
+wait 10.6
+say D self
+wait 13
+expect region shaft
+wait 121
+expect region home
+expect alive
+go -2 62
+go -2 55
+go -2 48
+go 2.5 30
+go .75 14
+go .75 8
+expect near .75 8 0 1.5
+say U self
+wait 17
+expect credits
+expect alive
+shot last

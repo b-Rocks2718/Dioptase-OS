@@ -1,0 +1,52 @@
+# The whole game once more with the Wood first and the Sea second (play -new), and with a
+# saved game taken up again before the door that is still shut. Nothing is set by hand.
+tour home
+expect region mine
+tour mine
+expect region halls
+tour halls
+go 9 109 6
+until region wood 8
+tour wood
+expect region house
+walk 0 -8 0
+wait 1
+expect state Red 0
+# One window is lit, one is dark, and the door does not open.
+at 0 0 3
+say URD
+wait 2
+expect state Red 0
+face 270 0
+say U self
+wait 2
+save
+load
+expect region house
+walkto ToShaft
+until region shaft 8
+wait 1
+say U self
+wait 1
+walk -12.5 0 -74 1.2
+at -14.3 0 -72.7
+say URD
+until state Gate_sea 1 4
+wait 1
+face 180 0
+hold w .4
+until region sea 8
+tour sea
+go 2 90 8
+until region house 8
+wait 6
+# Rest at the bed just beyond the Sea before the long climb.
+go 2 -91 5
+wait .5
+expect flames 20
+tour house
+expect alive
+face 180 0
+hold cw 7
+until region small 10
+tour small

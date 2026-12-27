@@ -1,0 +1,219 @@
+# Arrive on the upper gallery and take the western stair.
+expect region halls
+go 0 -54
+at 1 -51 16.2
+say UR
+wait .45
+expect mood verger 7
+wait .95
+expect mood verger 5
+go 0 -29
+expect near 0 -29 15 1
+face 90 -10
+go 0 -35.5
+go 7 -35.5
+go 7 -38.5
+go -7 -38.5
+go -7 -35.5
+go 0 -35.5
+go 0 -30
+expect near 0 -30 10 1
+go -10 -30
+go -10 -20
+go -21 -20
+expect near -21 -20 10 1
+
+# Read each teacher while the sign is still forming.
+at -27.45 -20 11.3
+until mood answerer 7
+say LD
+wait .75
+expect state Writer1 2
+go -24 -16
+go -26 -14
+go -26 -7
+at -30 -3.55 11.3
+until mood answerer 7
+say ULD
+wait .75
+expect state Writer2 2
+go -23 -7
+go -23 9
+expect near -23 9 14 1
+go -23 18
+go -23 21
+go -26 21
+wait .45
+expect near -26 21 10 1
+at -29.55 21 11.3
+until mood answerer 7
+say LD
+wait .75
+expect state Writer5 2
+go -26 19
+go -35 19
+at -37.5 19 11.5
+say URD
+wait 1.2
+expect state Catalogue 1
+go -46 19
+at -46 14.55 11.3
+until mood answerer 7
+say DL
+wait .75
+expect state Writer4 2
+go -46 21
+at -46 22.9 10.9
+say LD
+wait 1
+expect state IndexCandles 2
+go -43 19
+go -43 14
+go -46 12
+go -46 5
+at -43.55 1 11.3
+until mood answerer 7
+say DLD
+wait .75
+expect state Writer3 2
+expect state Lessons 1
+expect state Answer1 1
+
+# Return by the lower passage and take the next flight down.
+go -40 1
+go -33 1
+go -33 -4
+go -26 -7
+go -26 -20
+go -10 -20
+go -10 -30
+go 0 -30
+go 0 -35.5
+go -7 -35.5
+go -7 -42
+go 7 -42
+go 7 -35.5
+go 0 -35.5
+go 0 -30
+expect near 0 -30 5 1
+go 10 -30
+
+# Relieve the sentries. Come back by the eastern bolt.
+go 10 -20
+go 18 -20
+at 24 -24 6.4
+say DRU
+wait .5
+expect mood soldier 9
+say D self
+go 24 -20
+say D self
+expect kind soldier
+go 24 -9
+go 24 -4
+go 27 -4
+say D self
+go 27 14
+expect near 27 14 5 1
+go 19 14
+go 19 16
+at 16 16 6.6
+wait 0.55
+say DLU
+wait 0.6
+expect state Answer2 1
+go 19 20
+at 14 20 6.5
+say URD
+wait 1
+expect state EastBolt 1
+go 10 20
+expect near 10 20 5 1
+
+# Down through the cloister and around the clock.
+go 10 -30
+go 0 -30
+go 0 -35.5
+go 7 -35.5
+go 7 -38.5
+go -7 -38.5
+go -7 -35.5
+go 0 -35.5
+go 0 -29
+expect near 0 -29 0 1
+go -10 -29
+go -10 -20
+go -24 -20
+go -24 -6
+go -31 -4
+go -31 8
+go -26 9
+go -26 17
+at -26 21 3
+say RDLU
+wait 0.6
+go -34 17
+go -34 30
+go -21 30
+go -21 17.5
+go -34 17.5
+expect near -34 17.5 -12 1
+go -34 24
+go -47 24
+say D self
+go -47 10
+expect near -47 10 -12 1
+at -47 7 -11.4
+say DRUL
+wait 1.1
+expect state Steps 1
+go -47 -2
+expect near -47 -2 -8 1
+at -47 -4 -6.5
+wait 0.9
+say DRUL
+wait 1
+expect state LastHour 1
+expect state Answer3 1
+
+# Climb back to the screen.
+go -47 24
+go -34 24
+go -34 17.5
+go -21 17.5
+go -21 30
+go -34 30
+go -34 17
+go -17.5 17
+go -17.5 24
+at -14 24 1.5
+say URD
+wait 1.2
+go 0 24
+expect state Screen 1
+go 0 44
+
+# Answer the first call by hand. Follow the remaining strokes by sight.
+at 0 53 2.7
+until mood precentor 7
+wait .98
+say LD
+wait .65
+expect mood precentor 5
+duel precentor 3 1
+wait 1
+expect kind precentor
+
+# Follow the old stair and try two different signs together.
+go 0 68
+expect state Sanctum 1
+wait 3.6
+expect state Lead 1
+go 0 97
+expect state Second 1
+go 0 109
+expect near 0 109 -4.5 1
+write UR
+write RU
+expect loaded 2
+expect alive
