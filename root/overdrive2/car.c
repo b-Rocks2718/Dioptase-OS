@@ -179,7 +179,7 @@ void car_tick(struct Car* c, struct Drive* d){
   int want = c->stun ? 0 : d->steer;
   c->wheel = fx_toward(c->wheel, want, (want ^ c->wheel) < 0 || !want ? 40 : 26);
   /* Overdrive. */
-  if (d->rush && c->bar > (c->rushing ? 0 : 6000) && d->gas){
+  if (d->rush && c->bar > (c->rushing ? 0 : RUSH_LEAST) && d->gas){
     c->rushing += 1;
     c->bar = fx_max(c->bar - 300 * (14 - c->valves) / 14, 0);
   } else c->rushing = 0;

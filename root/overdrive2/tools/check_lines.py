@@ -22,7 +22,7 @@ def main():
     said |= {name for name in re.findall(r'say_([a-z_0-9]+)', places)}
     said |= set(re.findall(r'"(coast_[a-z]+)"', places)) & written          # say_ and a name out of a list
     said |= {r + "_start" for r in RIVALS[1:]} | {r + "_beaten" for r in RIVALS} | {"seven"}
-    said |= {"*" + r + part for r in RIVALS for part in ("_lost", "_day", "_won", "_wins")} | {"*seven_lost", "*seven_won", "*seven_wins"}
+    said |= {"*" + r + part for r in RIVALS for part in ("_lost", "_left", "_day", "_won", "_wins")} | {"*seven_lost", "*seven_won", "*seven_wins"}
     said |= {"chat_%02d" % i for i in range(1, 17)} | {"card_%d" % i for i in range(1, 9)}
     said |= {"*lost_%d" % i for i in range(1, 7)} | {"ring_%d" % i for i in range(1, 7)}
     said |= {"*lost_%dx" % i for i in range(2, 7)} | {"*here_%d" % i for i in range(7)} | {"*more_%d" % i for i in range(1, 7)}

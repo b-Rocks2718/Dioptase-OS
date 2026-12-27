@@ -77,6 +77,12 @@ static void says(char* what){
   radio_tell_about(starred, what + 1);
 }
 
+void rival_left(void){
+  if (!rival_duel() || st.stage >= 9) return;
+  radio_hush();
+  says(g_rival.who == RIVAL_SEVEN ? "*_lost" : "*_left");
+}
+
 static void its_beat(struct Rival* r){
   switch (r->who){
   case RIVAL_ODETTE: odette_beat(r); break;

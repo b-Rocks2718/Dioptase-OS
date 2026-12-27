@@ -88,6 +88,8 @@ struct Me {
   int gear;                          /* 1..5 */
   int shifted;                       /* beats since the last change */
   int shake;                         /* of the picture */
+  int jump;                          /* -1, 1: wants to jump aside as soon as the car can, */
+  int jump_left;                     /* for so many beats */
   int back;                          /* 0..256: looking back */
   int view;                          /* CAMERA_* */
   struct Spot safe;                  /* where one is set down after a fall */

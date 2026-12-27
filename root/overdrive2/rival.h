@@ -72,6 +72,8 @@ int rival_again(void);
 /* 0, 1, 2: how far the duel is: a third of its lamps each. */
 int rival_stage(void);
 int rival_duel(void);
+/* We leave the region: a duel is over with that, and somebody says so. */
+void rival_left(void);
 /* Where on the road a car that wants to be `across` has to be so that it goes on along the round: near the
  * end of an edge only that part of it from which the next one goes on. */
 int rival_way(struct Car* c, int across);

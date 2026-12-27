@@ -238,3 +238,12 @@ card_7 close quiet Nell, won. Did not see the flag.
 card_7 close quiet Do not tell Lou. R.
 card_8 close quiet Nell, if I am late,
 card_8 close quiet leave the gate open. R.
+
+# --- whoever drives out of a region in the middle of a duel (new lines go below: nights know them by number) ---
+*odette_left odette dry Leaving? I had only just warmed up.
+*bram_left bram dry There goes the city limit. Every time.
+*haul_left ines calm Go on, then. I have a load to bring home.
+*twins_left pim dry It went away.
+*twins_left po dry They always do.
+*veit_left veit warm Return to sender! Same time tomorrow.
+*sal_left sal calm The tide brings everybody back.

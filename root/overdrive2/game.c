@@ -266,6 +266,7 @@ void me_draught(void){
 
 /* ---- A beat ---- */
 
+#define JUMP_PATIENCE 16             /* beats for which a wish to jump aside holds */
 /* The keys as a hand on the wheel. */
 static void hands(struct Drive* d, struct Input* in){
   d->steer = in->turn ? in->turn : ((in->held & IN_RIGHT) != 0) * 256 - ((in->held & IN_LEFT) != 0) * 256;
@@ -273,7 +274,14 @@ static void hands(struct Drive* d, struct Input* in){
   d->brake = in->held & IN_BRAKE ? 256 : 0;
   d->drift = (in->held & IN_DRIFT) != 0;
   d->rush = (in->held & IN_RUSH) != 0;
-  d->shunt = !(st.parts & PART_SHUNT) ? 0 : in->pressed & IN_SHUNT_L ? -1 : in->pressed & IN_SHUNT_R ? 1 : 0;
+  /* Whoever wants to jump aside a moment before the car can do so again has not pressed in vain. */
+  if (in->pressed & (IN_SHUNT_L | IN_SHUNT_R)){
+    me.jump = in->pressed & IN_SHUNT_L ? -1 : 1;
+    me.jump_left = JUMP_PATIENCE;
+  }
+  if (me.jump_left) me.jump_left -= 1;
+  else me.jump = 0;
+  d->shunt = st.parts & PART_SHUNT ? me.jump : 0;
 }
 
 /* What the hind wheels throw up from loose ground: now the one, now the other, no two grains alike, in the
@@ -499,6 +507,7 @@ void game_idle(void){ g_beats += 1; }
 
 void game_leave(int region, int start){
   if (me.leave || me.dark) return;
+  rival_left();
   leave_to = region;
   leave_start = start;
   leave_speed = me.car.v;
@@ -591,6 +600,7 @@ void game_beat(struct Input* in){
     c->bar = fx_min(c->bar + 110, FIX_ONE);
   }
   car_tick(c, &d);
+  if (c->did & DID_SHUNT) me.jump = me.jump_left = 0;
   swing_round(c);
   car_noises(c, &d);
   traffic_beat();

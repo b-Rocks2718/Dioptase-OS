@@ -78,6 +78,7 @@ struct Car {
   struct Lie lie;                    /* of the place where it is now */
 };
 
+#define RUSH_LEAST 6000              /* of overdrive (Car.bar): less does not catch */
 #define STAGES 3
 /* Ticks of charge from which each colour burns. */
 extern short g_stage[STAGES];

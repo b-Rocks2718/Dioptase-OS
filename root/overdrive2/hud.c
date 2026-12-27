@@ -169,8 +169,15 @@ void hud_remind(int which, int side){
   key_since = 0;
 }
 
+static int vain;                     /* beats left in which the arc shows that there was nothing to burn */
+
 void hud_beat(struct Input* in){
   lamps_beat();
+  if (vain) vain -= 1;
+  if (in->pressed & IN_RUSH && !me.car.rushing && me.car.bar <= RUSH_LEAST && !me.dark){
+    vain = 32;
+    audio_effect(SFX_OVERDRIVE_OFF, 110);
+  }
   static int wants[KEYS_SHOWN] = {IN_GAS, IN_DRIFT, IN_RUSH, IN_SHUNT_L | IN_SHUNT_R, IN_FLASH, IN_MAP, IN_DRIFT, IN_FLASH};
   if (me.title) me.title -= 1;
   if (me.found) me.found -= 1;
@@ -221,6 +228,10 @@ static void draw_dial(struct Frame* f){
   int charged = 0;
   if (c->slide) charged = stage < STAGES ? c->charge * all / g_stage[stage] : all;
   for (int i = 0; i < all; ++i){
+    if (vain >> 3 & 1 && !c->slide){
+      hud_tinted(f, ICON_LAMP_ON, DIAL_X + lamp_x[i], DIAL_Y + lamp_y[i], 0x13A, 0);
+      continue;
+    }
     int icon = i < full ? c->rushing ? ICON_LAMP_RUN : ICON_LAMP_ON : ICON_LAMP_OFF;
     if (c->slide && i < charged) icon = ICON_LAMP_BLUE + fx_min(stage, 2);
     else if (c->slide && stage) icon = ICON_LAMP_BLUE + stage - 1;

@@ -35,7 +35,7 @@
  *   duels SKILL MANY            that many duels from where the rival waits, each until one has won: a table
  *   check REGION BEATS          deterministic headless run for REGION; prints its checksum
  *   expect WHAT ...             clock N | flag N | ghost 0/1/2 | edge NAME | over SPEED | lamps N | rival LAMPS | other EDGE (where the
- *                               rival is) | photo N | met BIT | parts BITS :
+ *                               rival is) | photo N | met BIT | parts BITS | across FROM TO (metres) :
  *                               else say so and end with 1 */
 #include "host.h"
 #include "../../game.h"
@@ -640,6 +640,7 @@ static void command(char* line){
     if (!strcmp(w[1], "edge")){ if (me.car.at.edge != edge_of(w[2])) not_so(line); }
     else if (!strcmp(w[1], "over")){ if (me.car.v * 60 < number(w[2])) not_so(line); }
     else if (!strcmp(w[1], "lamps")){ if (me_lamps() != atoi(w[2])) not_so(line); }
+    else if (!strcmp(w[1], "across")){ if (me.car.at.across < number(w[2]) || me.car.at.across > number(w[3])) not_so(line); }
     else if (!strcmp(w[1], "rival")){ if (g_rival.lamps != atoi(w[2])) not_so(line); }
     else if (!strcmp(w[1], "other")){ if (!g_rival.who || g_rival.car.at.edge != edge_of(w[2])) not_so(line); }
     else if (!strcmp(w[1], "photo")){ if (!(st.photos >> atoi(w[2]) & 1)) not_so(line); }
