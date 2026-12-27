@@ -398,7 +398,7 @@ static void keys_draw(struct Frame* f){
   static short icon[KEY_ROWS] = {ICON_KEY_W, ICON_KEY_A, ICON_KEY_SPACE, ICON_KEY_SHIFT, ICON_KEY_Q, ICON_KEY_F, ICON_KEY_R, ICON_KEY_Z, ICON_KEY_C, ICON_KEY_M};
   static short second[KEY_ROWS] = {ICON_KEY_S, ICON_KEY_D, 0, 0, ICON_KEY_E, 0, 0, 0, 0, ICON_KEY_P};
   char* does[KEY_ROWS];
-  does[0] = "go, brake";
+  does[0] = "go, brake, back";
   does[1] = "steer";
   /* Two of them can do more as soon as the car can. */
   does[2] = st.parts & PART_WING ? "drift; held in the air, glide" : "drift: hold in a bend, let go";

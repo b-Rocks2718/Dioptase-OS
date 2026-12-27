@@ -129,14 +129,35 @@ static void lamps_beat(void){
   lamps_were = now;
 }
 
+/* Which lamp of a row has gone out last: they do so from the edges inward, the left one first. */
+static int last_out(int many, int burning){
+  int gone = many - burning;
+  return gone & 1 ? gone / 2 : many - gone / 2;
+}
+
+/* The moment in which a lamp of a row bursts, `age` beats ago: rays fly off, then its glass falls. */
+static void draw_burst(struct Frame* f, int x, int y, int age){
+  static short way[16] = {8, 0, 6, 6, 0, 8, -6, 6, -8, 0, -6, -6, 0, -8, 6, -6};
+  x += 3;
+  y += 3;
+  if (age < 16) for (int i = 0; i < 16; i += 2){
+    int far = 4 + age;
+    int thick = age < 6 ? 2 : 1;
+    hud_box(f, x + way[i] * far / 8, y + way[i + 1] * far / 8, thick, thick, age < 7 ? 0xFFF : 0x6CF, age - 2);
+  }
+  if (age < 48) for (int i = 0; i < 6; ++i) hud_box(f, x + way[i * 2 + 1] * age / 40, y - (i & 1) * age / 6 + age * age / 70, 1, 1, i & 1 ? 0xEFF : 0x7DF, age / 4);
+}
+
 static void draw_lamps(struct Frame* f){
   int x = DIAL_X + 49 - st.lamps * 9;
   int fade = lamps_shown < 24 ? 16 - lamps_shown * 16 / 24 : 0;
+  int last = me.hurt ? last_out(st.lamps, me_lamps()) : -1;
   for (int i = 0; i < st.lamps; ++i){
     int burns = me.burning >> i & 1;
     int wave = lamps_wave < 90 && lamps_wave / 7 == i;
-    int just = me.hurt && !burns && me.hurt >> 2 & 1;
+    int just = i == last && !burns && me.hurt >> 2 & 1;
     hud_icon(f, wave || just ? ICON_LAMP_RUN : burns && lamps_wave / 7 >= i ? ICON_LAMP_ON : ICON_LAMP_OFF, x + i * 9, DIAL_Y - 9, fade);
+    if (i == last && !burns) draw_burst(f, x + i * 9, DIAL_Y - 9, HURT_BEATS - me.hurt);
   }
 }
 
@@ -231,11 +252,13 @@ static void draw_rival(struct Frame* f){
   int x = VIEW_W / 2 - (many * 9 + 12) / 2;
   int fade = g_rival.seen < 32 ? 16 - g_rival.seen / 2 : 0;
   hud_icon(f, ICON_VOICE_LOU + g_rival.who, x, 8, fade);
+  int age = rival_burst();
+  int last = age < 80 ? last_out(many, g_rival.lamps) : -1;
   for (int i = 0; i < many; ++i){
     /* From the edges inward, as ours. */
     int burning = i >= (many - g_rival.lamps + 1) / 2 && i < many - (many - g_rival.lamps) / 2;
-    if (g_rival.hurt && g_rival.hurt >> 2 & 1 && !burning) hud_icon(f, ICON_LAMP_RUN, x + 13 + i * 9, 10, fade);
-    else hud_icon(f, burning ? ICON_LAMP_ON : ICON_LAMP_OFF, x + 13 + i * 9, 10, fade);
+    hud_icon(f, burning ? ICON_LAMP_ON : i == last && age >> 2 & 1 ? ICON_LAMP_RUN : ICON_LAMP_OFF, x + 13 + i * 9, 10, fade);
+    if (i == last && !burning) draw_burst(f, x + 13 + i * 9, 10, age);
   }
 }
 

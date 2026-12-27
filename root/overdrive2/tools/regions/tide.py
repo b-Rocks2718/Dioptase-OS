@@ -151,6 +151,17 @@ for r in (bottom,reef,mill,shelf,west,east):
                 if r==bottom and abs(s-704)<30:
                     w.lamp(spot,(61,191,164),reach=13,power=9,glow=False,style=station_style)
 
+# Near the surface that sheet would lie over the water, whose underside keeps its light off the road: there it
+# comes down to the slipways, closer and dimmer, until they reach the open sky.
+for r in (west,east):
+    for s in np.arange(0,r.length,2.5):
+        deep = -r.place(s)[2]
+        if .5 < deep <= 4.8:
+            high = deep*.75
+            left,right = r.halves(s)
+            for x in np.arange(-left+1.2,right,2.5):
+                w.lamp(r.place(s,x,high),(61,191,164),reach=6,power=9*(1+high*high)/26*(.35+high*.12),glow=False)
+
 # The approach and submerged bulbs burn steadily. Their pools, seen through the
 # moving shoals, float above the much dimmer light down the middle.
 for key,lights in w.lights.items():

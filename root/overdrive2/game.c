@@ -219,9 +219,28 @@ void me_mend(void){
   me.dark = 0;
 }
 
+/* Where the last blow has met us, 16.16 m: `struck` is the side from which we have been pushed, or 0; `behind`, that
+ * somebody has run into us from there. */
+static int struck;
+static int behind;
+static void struck_at(int* at){
+  struct Lie* l = &me.car.lie;
+  int out = struck * CM(110);
+  int on = struck ? CM(60) : behind ? -CM(230) : CM(230);
+  if (fx_cos(me.car.at.yaw) < 0) on = -on;
+  at[0] = l->x + BYDIR(out, l->right[0]) + BYDIR(on, l->ahead[0]);
+  at[1] = l->y + BYDIR(out, l->right[1]) + BYDIR(on, l->ahead[1]);
+  at[2] = l->z + BYDIR(out, l->right[2]) + BYDIR(on, l->ahead[2]) + CM(75);
+}
+
 int me_hurt(void){
   if (me.hurt || me.dark) return 0;
-  me.hurt = 70;
+  me.hurt = HURT_BEATS;
+  int at[3];
+  struck = me.car.push > CM(2) ? -1 : me.car.push < -CM(2) ? 1 : 0;
+  behind = rival_duel() && rival_behind_us(9);
+  struck_at(at);
+  burst_new(at, &me.car, 0);
   me.shake = 14;
   /* From the edges inward. */
   int lo = 0;
@@ -355,7 +374,9 @@ static void car_noises(struct Car* c, struct Drive* d){
   }
 }
 
-#define SOON 720                      /* beats: a second fall within them is no new try any more */
+#define FALL_LONG 70                 /* beats of a fall until one is set down again, */
+#define FALL_DARK 42                 /* and until it begins to go dark */
+#define SOON 720                     /* beats: a second fall within them is no new try any more */
 #define SWINGS 46                    /* beats for turning round on the spot */
 static struct Spot firm;             /* the last place with real ground under it and before it */
 static int fetched;                  /* the beat of the last fall */
@@ -586,7 +607,7 @@ void game_beat(struct Input* in){
   region_beat();
   film_beat();
   still();
-  if (c->fall > 70){
+  if (c->fall > FALL_LONG){
     me_hurt();
     fetch();
   }
@@ -814,8 +835,15 @@ void game_draw(struct Frame* f){
   f->scene.rush = fx_clamp((me.car.v - SPEED(50)) / (SPEED(38) >> 8), 0, 256);
   eye_place(&f->scene.cam);
   if (photo_runs()) photo_eye(&f->scene.cam);
-  beam_add(f, &me.car, me_lamps(), ~me.burning & ((1 << st.lamps) - 1), me.flash ? 85 : 58, me.old ? 0xB0FFD8 : me.flash ? 0xFFFFFF : 0xFFE6B8);
+  /* A blow: all our lamps go out for a moment and come back flickering, but for one. */
+  int blow = me.hurt ? HURT_BEATS - me.hurt : HURT_BEATS;
+  if (blow > 34 || (blow > 5 && blow % 9 > 3)) beam_add(f, &me.car, me_lamps(), ~me.burning & ((1 << st.lamps) - 1), me.flash ? 85 : 58, me.old ? 0xB0FFD8 : me.flash ? 0xFFFFFF : 0xFFE6B8);
   if (me.view != CAMERA_BONNET || photo_runs()) me_draw(f);
+  if (blow < BURST_BEATS && !photo_runs()){
+    int at[3];
+    struck_at(at);
+    burst_draw(f, at, &me.car.lie, blow);
+  }
   if (photo_runs() && f->figures){
     /* The flash falls on whoever is photographed. */
     struct Tint* t = &f->figure[0].light;
@@ -842,12 +870,21 @@ void game_draw(struct Frame* f){
   }
   hud_draw(f);
   stretch_draw(f);
-  if (rival_duel() && rival_behind_us(110)) mirror_show(f);
+  if (rival_duel() && rival_behind_us(110)){
+    mirror_show(f);
+    /* What bursts behind us lights up the glass. */
+    if (rival_burst() < 11) hud_box(f, MIRROR_X, MIRROR_Y, MIRROR_W, MIRROR_H, 0xCFF, 5 + rival_burst());
+  }
   radio_draw(f);
   /* The edges grow dark with speed a little, and when one stands; the last lamp takes everything. */
   f->edges = fx_max(fx_clamp((me.still - STILL_HEARD) * 2 / 3, 0, 256), me.car.rushing ? 60 : 0);
+  if (blow < 28) f->edges = fx_max(f->edges, 210 - blow * 15 / 2);
   f->crackle = fx_clamp((me.still - STILL_WORDS) / 2, 0, 90);
   if (me.dark) f->fade = fx_min(me.dark * 16 / DARK_FALLS, 16);
+  /* A fall goes dark before the ground comes, and it is light again where one is set down. */
+  f->fade = fx_max(f->fade, fx_clamp((me.car.fall - FALL_DARK) * 3 / 2, 0, 16));
+  int ago = g_ticks - fetched;
+  if (fetched && ago >= 0 && ago < 16) f->fade = fx_max(f->fade, 16 - ago);
   if (me.leave) f->fade = fx_min(me.leave * 16 / 24, 16);
   if (me.arrive) f->fade = fx_max(f->fade, me.arrive * 16 / 40);
   if (ending_runs()) ending_draw(f);

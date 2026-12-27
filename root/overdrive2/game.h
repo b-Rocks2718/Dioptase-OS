@@ -80,7 +80,7 @@ int met(int what);
 struct Me {
   struct Car car;
   int burning;                       /* bits: which lamps burn, from the left */
-  int hurt;                          /* beats since the last blow, counting down: not to be hurt again */
+  int hurt;                          /* since the last blow, counting down from HURT_BEATS: not to be hurt again */
   int dark;                          /* beats since the last lamp went out, 0: they burn */
   int still;                         /* beats of standing still */
   int flash;                         /* beats left of a flash */
@@ -113,6 +113,7 @@ extern int g_keep;                   /* set by whoever changes something that mu
 
 /* Another car throws itself against us, or a wall: a lamp goes out. Returns 1 if it did. */
 int me_hurt(void);
+#define HURT_BEATS 70                /* for which nothing can hurt us again */
 /* All lamps burn again. */
 void me_mend(void);
 /* How many burn. */
@@ -155,6 +156,13 @@ void spark_new(int x, int y, int z, int vx, int vy, int vz, int life, int size, 
 void sparks_tick(void);
 void sparks_draw(struct Frame* f);
 void sparks_clear(void);
+/* A lamp of a car bursts at a place (16.16 m) `far` metres from us, 0 if it is ours: embers as large on the glass
+ * from afar as from near, which stay behind in our way. Whoever has got out of the way of somebody who throws
+ * himself against a rail sees fifty metres ahead what came of it. */
+void burst_new(int* at, struct Car* c, int far);
+/* The star in that place, `age` beats later, for a quarter of a second. */
+#define BURST_BEATS 16
+void burst_draw(struct Frame* f, int* at, struct Lie* l, int age);
 /* A colour times k sixteenths. */
 int dimmed(int colour, int k);
 void glow_add(struct Frame* f, int x, int y, int z, int size, int colour, int kind, int mirrors);

@@ -85,6 +85,8 @@ int rival_keep(int metres);
 void rival_swing(int side);
 /* It loses a lamp: 1, or 0 when it is too early for that. */
 int rival_lose(void);
+/* Beats since that has last happened. */
+int rival_burst(void);
 /* Now a shunt would cost it a lamp: whoever is within reach and has not yet taken one off it sees the key for it.
  * `gap`: how far we are before the place to hit; `within`: how far to the side of it one may be. */
 void rival_key(int gap, int within);

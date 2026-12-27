@@ -22,6 +22,7 @@ static int place;                    /* the thing where it waits */
 static int lost;                     /* how often we have lost each other lately */
 static int thrown;                   /* beats since we have thrown it, or it itself: what it hits now counts */
 static int lasted;                   /* beats of this duel */
+static int burst = 1000;             /* beats since one of its lamps has burst */
 #define LEFT_BEHIND 420              /* m */
 
 /* How each of them looks: the figure, which lamps of it are what, the voice of the engine, what is played,
@@ -241,6 +242,18 @@ void rival_swing(int side){
   audio_effect(SFX_SHUNT, 230);
 }
 
+int rival_burst(void){ return burst; }
+
+/* Where it has been hit, 16.16 m: a car as a whole, the road train at the coupling beside us. */
+static void hit_at(struct Rival* r, int* at){
+  int train = r->who == RIVAL_HAUL && fx_abs(r->aside) < M(8);
+  struct Lie* l = train ? &me.car.lie : &r->car.lie;
+  int out = !train ? 0 : r->aside > 0 ? -CM(170) : CM(170);
+  at[0] = l->x + BYDIR(out, l->right[0]);
+  at[1] = l->y + BYDIR(out, l->right[1]);
+  at[2] = l->z + BYDIR(out, l->right[2]) + CM(70);
+}
+
 int rival_lose(void){
   struct Rival* r = &g_rival;
   if (r->hurt || r->phase != PHASE_DUEL || r->who == RIVAL_SEVEN) return 0;
@@ -255,6 +268,10 @@ int rival_lose(void){
     return 0;
   }
   audio_effect(SFX_LAMP_BREAK, 255);
+  burst = 0;
+  int at[3];
+  hit_at(r, at);
+  burst_new(at, &r->car, r->gap == ROAD_FAR ? 60 : fx_max(fx_abs(r->gap) >> 16, 1));
   struct Lie* l = &r->car.lie;
   for (int i = 0; i < 24; ++i){
     unsigned k = fx_rand(&g_seed);
@@ -324,6 +341,13 @@ static void drive(void){
     c->v = c->v * 3 / 4;
     audio_effect(SFX_HIT, 230);
     rival_lose();
+  }
+  /* It smokes for a while after it has lost a lamp. */
+  if (burst < 80 && burst % 5 == 2 && r->gap != ROAD_FAR){
+    struct Lie* l = &c->lie;
+    int size = 60 + fx_min(fx_abs(r->gap) >> 16, 50) * 7;
+    int v = (fx_cos(c->course) < 0 ? -c->v : c->v) * 5 / 8;
+    spark_new(l->x, l->y, l->z + CM(80), BYDIR(v, l->ahead[0]), BYDIR(v, l->ahead[1]), 900, 36, size, burst < 40 ? 0xAAB : 0x889, SPARK_SMOKE);
   }
   if (c->did & (DID_SCRAPE | DID_SLAM) && g_beats % 2){
     int side = c->at.across > 0 ? 1 : -1;
@@ -450,6 +474,7 @@ void rival_beat(void){
   if (!r->who) return;
   int across;
   r->beats += 1;
+  burst += 1;
   if (r->hurt) r->hurt -= 1;
   if (r->rest) r->rest -= 1;
   r->gap = road_gap(&r->car.at, &me.car.at, &across);
@@ -569,6 +594,11 @@ void rival_draw(struct Frame* f){
     else if (c->wheel){ d->pose2 = (short)(figure_pose(k->fig, c->wheel < 0 ? 5 : 6)); d->mix = (short)fx_abs(c->wheel); }
   }
   its_draw(r, f);
+  if (burst < BURST_BEATS){
+    int at[3];
+    hit_at(r, at);
+    burst_draw(f, at, &c->lie, burst);
+  }
   int bright = r->warn == WARN_RAM;
   /* Veit's own lamp is out in the last third: one follows his tracks. */
   if (!(r->who == RIVAL_VEIT && r->phase == PHASE_DUEL && rival_stage() > 1)) beam_add(f, c, 3, 0, bright ? 90 : k->beam, bright ? 0xFFFFFF : 0xFFE0B0);

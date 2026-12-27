@@ -172,6 +172,7 @@ static void smooth(void){
 
 #define BURIED 1.5                   /* metres that ground lies under a bank at most */
 #define EARTHLIGHT 40                /* of 255: open land is never black, however much stands around it */
+#define HANGS 9.                     /* metres of air under a deck that gets as much from the land below */
 
 /* A sample measures the light of the lamps at the road centre, all styles at full power. The sky is not
  * part of it: how bright that is depends on the hour, and the game adds it. */
@@ -181,6 +182,24 @@ static void bake_job(int i){
     /* Quartered hills and roadside strips overlap. Identify their corners
      * before casting rays so a tunnel wall cannot borrow daylight outside. */
     unsigned char bank[CORNER_LIMIT + 1]={0};
+    /* The middle of all faces that meet in a corner, times how many they are. */
+    static _Thread_local V middle[CORNER_LIMIT + 1];
+    static _Thread_local int meet[CORNER_LIMIT + 1];
+    memset(middle,0,sizeof middle);
+    memset(meet,0,sizeof meet);
+    for (int side=0;side<2;side++){
+      int count=side ? c->poor_faces : c->faces;
+      int first=side ? c->first_poor : c->first_face;
+      for (int k=0;k<count;k++){
+        struct Face *f=faces.v+first+k;
+        V m={0};
+        for (int t=0;t<4;t++) m=add(m,mul(corner_place(c,f->corner[t]),.25));
+        for (int t=0;t<4;t++){
+          middle[f->corner[t]]=add(middle[f->corner[t]],m);
+          meet[f->corner[t]]++;
+        }
+      }
+    }
     for (int side=0;side<2;side++){
       int count=side ? c->poor_faces : c->faces;
       int first=side ? c->first_poor : c->first_face;
@@ -209,6 +228,23 @@ static void bake_job(int i){
         shade(&over,higher,n,c->style);
         if (over.sky>q->sky+40) *q=over;
       }
+      /* A pier stands with its foot in the ground and its head in the deck: both ends of its faces are dark, and all
+       * that lies between them would be, too. Such a corner takes the light that falls a little further in. */
+      if (!fast && !bank[j] && q->sky<30 && fabs(n.z)<.5 && meet[j]){
+        V in=sub(mul(middle[j],1./meet[j]),p);
+        for (int k=1;k<=2;k++){
+          struct Corner over=*q;
+          shade(&over,add(p,mul(in,.2*k)),n,c->style);
+          if (over.sky>q->sky+40){
+            q->sky=over.sky;
+            q->dawn=over.dawn;
+            q->dusk=over.dusk;
+            break;
+          }
+        }
+      }
+      /* The underside of a bridge gets what the land or the sea far below sends back; a ceiling does not. */
+      if (!fast && !bank[j] && n.z<-.5 && q->sky<EARTHLIGHT && open_ray(add(p,mul(n,.018)),n,HANGS)) q->sky=EARTHLIGHT;
       /* On a steep cutting, going up remains in solid rock. Look outwards
        * instead. Only replace sky and sunlight, never move a lamp nearer. */
       if (!fast && bank[j] && q->sky<48){
