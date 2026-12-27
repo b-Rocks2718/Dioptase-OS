@@ -186,7 +186,7 @@ TEST_CHECK_NAMES := $(filter-out $(PROFILING_WORKLOAD_TEST_NAMES),$(TEST_CHECK_N
 # exercise application code rather than the kernel and are slow on shared
 # runners, so the aggregate suite and CI leave them out; run one with
 # `make <name>.summary-test`.
-DEMO_TEST_NAMES := lumen starfall_guest emberfall_guest emberfall_e2e powder_guest microrealm_guest skyforge_guest geode_guest hadal_guest overdrive_guest redsilk_guest cleave_guest firedamp_guest firedamp_sound cleave2_guest cleave2_sound geode2_guest geode2_sound
+DEMO_TEST_NAMES := lumen starfall_guest emberfall_guest emberfall_e2e powder_guest microrealm_guest skyforge_guest geode_guest hadal_guest overdrive_guest redsilk_guest cleave_guest firedamp_guest firedamp_sound cleave2_guest cleave2_sound geode2_guest geode2_sound delve2_guest delve2_sound
 TEST_CHECK_NAMES := $(filter-out $(DEMO_TEST_NAMES),$(TEST_CHECK_NAMES))
 TEST_CHECK_SUMMARY_TARGETS := $(addsuffix .summary-test,$(TEST_CHECK_NAMES))
 
@@ -449,6 +449,10 @@ $(TEST_NAMES): %: test-sbin-% $(BIOS_HEX) $(BUILD_DIR)/%.bin $(EMULATOR)
 # the default 10-run smoke loop.
 physmem_test.test physmem_test.fail physmem_test.summary-test: TIMEOUT_SECONDS=180
 physmem_test.fail physmem_test.summary-test: override TEST_RUNS=2
+
+# One playback already covers thousands of beats and checks every saved tour
+# in the selected set. Set TEST_RUNS explicitly to repeat it.
+delve2_guest.test delve2_guest.summary-test delve2_guest.fail: TEST_RUNS=1
 
 # One 2 KiB ext2 block contains 512 DMA words. At 128 emulator ticks per word,
 # its 65,536-tick transfer spans almost two periods of the kernel's 33,333-tick

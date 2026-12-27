@@ -86,3 +86,12 @@ root/geode2/save.dat
 root/geode2/world*.dat
 root/geode2/settings.dat
 tests/geode2_guest.dir/geode2/
+
+# DELVE 2: two files of the saved game in turn, settings, the game for whoever has seen the
+# end, and what its measuring commands write; what its guest test takes from root/delve2
+root/delve2/save[01].dat
+root/delve2/settings.dat
+root/delve2/evening.dat
+root/delve2/bench.txt
+root/delve2/visit.txt
+tests/delve2_guest.dir/delve2/

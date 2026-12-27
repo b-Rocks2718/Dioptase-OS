@@ -1,0 +1,8 @@
+*** delve2 sound: assembly loops agree with the C ones
+*** delve2 sound: ordinary play and worst moment stay within budget
+*** delve2 sound: strokes, keys, slow-time, calls, and moments respond immediately
+*** delve2 sound: the sound process owns the device while playing
+*** delve2 sound: the device never ran dry, even with 40 ms frames
+*** delve2 sound: the music clock moves
+*** delve2 sound: audio_stop gives the device back
+***PASS delve2 sound

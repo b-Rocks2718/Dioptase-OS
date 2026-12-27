@@ -1,0 +1,386 @@
+# play -region mine. Check the complete state and chart on the first
+# waking beat. The lab separately plays both routes without forced events.
+placeat first
+wait .5
+night setup
+save
+load
+wait .6
+expect medals 0
+
+# die
+say DLU self
+wait .95
+tap d
+shot rows
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+shot night_mine
+set crystals 111
+set flags 1
+save
+night die
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region halls
+shot night_halls
+set crystals 111
+set flags 1
+save
+night die
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region sea
+shot night_sea
+set crystals 111
+set flags 1
+save
+night die
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region wood
+shot night_wood
+set crystals 111
+set flags 1
+save
+night die
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+load
+wait .6
+expect region mine
+expect medals 0
+expect crystals 76
+save
+load
+wait .6
+expect medals 0
+
+# fall
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+night fall
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region halls
+night fall
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region sea
+night fall
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region wood
+night fall
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+save
+load
+wait .6
+expect medals 0
+
+# flight
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+place 0 -19 7 0
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+save
+load
+wait .6
+expect medals 0
+
+# sleep
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+say DLU self
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region halls
+say DLU self
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region sea
+say DLU self
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region wood
+say DLU self
+wait .6
+expect restored 0
+expect region mine
+expect near -4.7 -48 7 .6
+save
+load
+wait .6
+expect medals 0
+
+# kill
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+night kill
+wait .6
+expect restored 1
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region halls
+night kill
+wait .6
+expect restored 3
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region sea
+night kill
+wait .6
+expect restored 7
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region wood
+night kill
+wait .6
+expect restored 15
+expect region mine
+expect near -4.7 -48 7 .6
+# Read back the first-win autosave before any manual write.
+load
+wait .6
+expect medals 15
+
+# calm
+night setup
+save
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region mine
+night calm
+wait .6
+expect restored 1
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region halls
+night calm
+wait .6
+expect restored 3
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region sea
+night calm
+wait .6
+expect restored 7
+expect region mine
+expect near -4.7 -48 7 .6
+say DLU self
+wait .95
+tap s
+tap s
+tap s
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+expect region wood
+night calm
+wait .6
+expect restored 15
+expect region mine
+expect near -4.7 -48 7 .6
+# Read back the first-win autosave before any manual write.
+load
+wait .6
+expect medals 15
+
+# A repeat win keeps the entire word.
+say DLU self
+wait .95
+tap d
+night remember
+tap j
+wait .6
+expect nightmare
+night kill
+wait .6
+expect restored 15
+book medals 8 60
+shot gold

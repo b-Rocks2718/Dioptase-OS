@@ -1,0 +1,176 @@
+# The House from the foot of the old stair to the smallest door, the way a player goes.
+# Region house, all signs known; nothing here is moved or set by hand.
+
+# 1. Out of the cleft, on to the ledge.
+expect region house
+wait 1
+walk -1.5 -76 3
+face 88 6
+shot 01_the_drawing
+walk 0 -36 0
+face 90 14
+shot 02_the_front
+
+# 2. The red door, which has opened by itself; the porch, the gallery.
+expect state Red 1
+walk 0 6 0
+face 90 4
+shot 03_porch
+walk 0 16 0
+face 90 6
+shot 04_hall
+expect near 0 16 0 2
+
+# 3. Down, along the carpet, to the door that wears another paper.
+walk -10 32 -8
+at -15 32 -6
+shot 05_paper
+say URD
+wait 1
+walk -19 32 -8 1
+go -20.8 32 3
+wait 2.6
+expect near -21 20 -14 3
+shot 06_other_side
+go -27 20 3
+
+# 4. Supper: the fire must go out. What comes too near is frozen.
+expect near -27 20 -14 3
+walk -36 19 -14
+at -46.2 29.3 -11.3
+shot 07_kitchen
+say DLD
+wait 1.5
+expect state KitchenDone 1
+expect state Supper 1
+wait 2
+shot 08_supper_is_over
+# The door wears stripes now: straight on goes the evening.
+walk -28 20 -14
+at -24 20 -12
+shot 09_stripes
+say URD
+wait 1
+go -21.5 20 2
+go -19.3 20 2
+wait 2.6
+expect near 20 22 -14 4
+go 27 22 3
+expect alive
+
+# 5. The guests: in under the cloth, to the empty chair, and small.
+walk 32 30.5 -14
+at 40 30.5 -12.6
+shot 10_guests
+go 34 30.5 3
+face 0 0
+hold c 5
+shot 11_a_bowl
+expect state DiningDone 1
+expect kind guest
+walk 28 22 -14
+at 24 22 -12
+shot 12_blue
+say URD
+wait 1
+go 21.5 22 2
+go 19.3 22 2
+wait 2.6
+expect near -20 84 -8 4
+go -13 84 3
+
+# 6. The horse. A skin of ice stops it in the middle of its gallop.
+expect near -13 84 -8 3
+until mood horse 16
+watch horse
+say DLD
+wait .3
+watch horse
+shot 13_horse
+hold l 4
+wait 1
+expect state PlayDone 1
+expect state Bedtime 1
+walk -13 84 -8
+at -17 84 -6
+shot 14_roses
+say URD
+wait 1
+go -19.5 84 2
+go -21.7 84 2
+wait 2.6
+expect near -18 32 -8 4
+go -12 32 3
+wait 7
+face 50 20
+shot 15_it_strikes
+expect state UpLeaf 1
+
+# 7. The stairs that lead to nothing.
+walk 0 43 3
+go 0 43 2
+face 90 0
+say RUL self
+wait 1.6
+expect near 0 43 11 1.5
+shot 16_other_half
+go 14 43 6
+go 0 54 8
+face 90 0
+shot 17_the_door_above
+go 0 66 8
+expect near 0 66 22 3
+
+# 8. Between the wardrobes: under, over, under, over.
+say RDL self
+wait 1.2
+go 0 71.9 4
+expect near 0 71.9 13.5 2
+say RUL self
+wait 1.3
+go 0 77.2 5
+say RDL self
+wait 1.3
+shot 18_wardrobes
+go 0 82.8 5
+say RUL self
+wait 1.3
+go 0 88.5 5
+say RDL self
+wait 1
+expect near 0 88.5 13.5 2
+go 15 87.2 6
+walk 20.5 84.5 13.5
+expect alive
+
+# 9. Where she was made.
+walk 25 87 13.5
+face -30 -8
+shot 19_stands
+walk 53 80 10
+walk 54 86 10
+walk 53 97.5 10
+expect near 53 97.5 10 3
+shot 20_last_bed
+expect alive
+
+# 10. The landing.
+walk 44 99 10
+walk 42 112.5 15
+at 17.6 111.6 17
+shot 21_landing
+duel mother 1 0
+wait 3
+expect state MotherAsleep 1
+shot 22_quiet
+wait 9
+at 17.6 111.6 17
+shot 23_asleep
+walk 16.2 109 15
+at 14 109 15.4
+shot 24_the_small_door
+expect state SmallLeaf 1
+face 180 0
+hold cw 1.2
+expect alive
+# Two metres further on lies the exit to region small.
