@@ -1,0 +1,76 @@
+# A crater in the land of the free flight is there after the program has ended, and so is what has been won.
+title
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+sample 0 3934 1640
+place 3838 1640 18 0
+press u
+wait 0.1
+press f
+wait 6
+expect cut 0 4 20
+restart
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 4 20
+restart
+wait 1
+press !
+wait 1
+press !
+wait 1
+press !
+wait 1
+bot scramble careful 900 1
+wait 8
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+# The settings mend the land after one question; with nothing dug they refuse.
+press w
+wait 0.3
+press w
+wait 0.3
+press w
+wait 0.3
+press !
+wait 1
+expect page 4
+press w
+wait 0.3
+press w
+wait 0.3
+press w
+wait 0.3
+press !
+wait 0.6
+press !
+wait 0.6
+press p
+wait 1
+expect page 1
+press w
+wait 0.3
+press w
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 0 0

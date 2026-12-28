@@ -1,0 +1,16 @@
+# A torpedo through the rim of the lake above First Light: the water finds its way down the slope and to the village, the
+# hill beside it stays dry, and the lake is filled up by its spring.
+loadout 4 1
+mission 1
+wait 3
+expect dry 2030 3995
+expect dry 2250 4003
+expect water 1650 4050
+place 1650 4050 14 0
+press f
+wait 35
+expect water 1800 4050
+expect water 2030 3995 1
+expect water 2250 4003 1
+expect dry 1950 4150
+expect water 1650 4050

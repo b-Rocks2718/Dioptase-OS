@@ -1,0 +1,22 @@
+# Release over the western strip. Check the descending bed, the uncut
+# ground past the end and the separate nine and eleven second reloads.
+loadout 4 1
+mission 1
+wait 3
+place 350 3740 18 0
+expect rack 3 4 3
+sample 0 520 3740
+sample 1 600 3740
+sample 2 670 3740
+sample 3 690 3740
+press fe
+expect rack 2 4 2
+wait 4
+expect cut 0 10 12
+expect cut 1 12 13
+expect cut 2 13 14
+expect cut 3 -0.25 0.25
+wait 5
+expect rack 2 4 3
+wait 2
+expect rack 3 4 3

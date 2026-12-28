@@ -1,0 +1,14 @@
+# The film after the last mission runs by itself and ends at the title.
+title
+wait 1
+ending
+expect mode 5
+wait 150
+expect mode 0
+expect page 1
+# A key that is held for a second ends it as well.
+ending
+wait 5
+hold ! 1.5
+wait 1
+expect page 1

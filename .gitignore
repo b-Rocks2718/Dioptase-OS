@@ -105,3 +105,13 @@ root/overdrive2/drive.txt
 root/overdrive2/ghost_*.dat
 tests/overdrive2_guest.dir/overdrive2/
 tests/overdrive2_sound.dir/overdrive2/
+
+# SKYFORGE 2: what the game writes, and the program staged into its guest tests
+root/skyforge2/save0.dat
+root/skyforge2/save1.dat
+root/skyforge2/land0.dat
+root/skyforge2/land1.dat
+root/skyforge2/fly.txt
+root/skyforge2/tools/__pycache__/
+tests/skyforge2_guest.dir/sbin/skyforge2
+tests/skyforge2_sound.dir/sbin/skyforge2

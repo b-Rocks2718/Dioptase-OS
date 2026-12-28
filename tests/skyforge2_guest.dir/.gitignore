@@ -1,0 +1,4 @@
+# Copied or built by sbin/Makefile at every run of the test.
+/skyforge2/
+/sbin/init
+/sbin/build/

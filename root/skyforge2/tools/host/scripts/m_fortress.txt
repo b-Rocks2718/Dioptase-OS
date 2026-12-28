@@ -1,0 +1,6 @@
+# Take all six dam crests with the trench rack. Then fly a second
+# sortie against the towers directly, without demolition torpedoes.
+loadout 4 1
+wins 22 careful 4
+loadout 0 1
+wins 22 careful 4

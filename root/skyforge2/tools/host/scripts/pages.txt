@@ -1,0 +1,74 @@
+# Every page is reached and left with the keys that anybody has.
+title
+wait 1
+expect page 1
+press !
+wait 1
+expect page 5
+press !
+wait 1
+expect page 6
+press p
+wait 1
+expect page 5
+press p
+wait 1
+expect page 1
+press s
+wait 0.3
+press !
+wait 1
+expect page 8
+press p
+wait 1
+press s
+wait 0.3
+press !
+wait 1
+expect page 11
+press p
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect page 9
+press p
+wait 1
+press s
+wait 0.3
+press !
+wait 1
+expect page 4
+press p
+wait 1
+press s
+wait 0.3
+press !
+wait 1
+expect page 3
+press p
+wait 1
+expect page 1
+# The first mission from the title to its last page, and the pause in the middle of it.
+restart
+wait 1
+press !
+wait 1
+press !
+wait 1
+press !
+wait 2
+expect mode 1
+press p
+wait 1
+expect page 2
+press !
+wait 1
+expect page 0
+bot scramble careful 900 1
+wait 7
+expect page 7
+expect medal 1 1

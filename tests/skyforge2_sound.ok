@@ -1,0 +1,8 @@
+*** skyforge2 sound: assembly loops agree with the C ones
+*** skyforge2 sound: ordinary flight and worst moment stay within budget
+*** skyforge2 sound: air, land, water, spring, village, effects, and radio respond immediately
+*** skyforge2 sound: the sound process owns the device while playing
+*** skyforge2 sound: the device never ran dry, even with 40 ms frames
+*** skyforge2 sound: the music clock moves
+*** skyforge2 sound: audio_stop gives the device back
+***PASS skyforge2 sound

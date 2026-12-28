@@ -1,0 +1,2 @@
+# Fight across all three fields with the standard interceptor.
+wins 4 careful 4

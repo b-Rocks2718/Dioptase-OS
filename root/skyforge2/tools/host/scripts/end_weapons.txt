@@ -1,0 +1,10 @@
+# A bomb on the sluice or a torpedo into the ditch both let water into
+# the moat. A pilot with only guided weapons receives a torpedo rack.
+loadout 1 0
+mission 24
+bot landfall careful 42 1
+expect breach 4300
+loadout 0 2
+mission 24
+bot landfall careful 42 1
+expect breach 4300

@@ -1,0 +1,8 @@
+# Breach the real lake rim with bombs. Count only losses to the flood.
+loadout 0 1
+mission 2
+expect units 30 1 6
+expect units 31 1 2
+bot highwater careful 390 1
+expect losses 4 5
+expect won 2
