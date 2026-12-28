@@ -7,6 +7,7 @@
 #include "rival.h"
 #include "input.h"
 #include "photo.h"
+#include "gp_page.h"
 
 static int begun;                    /* a night has been begun or gone on with: there is something to keep */
 
@@ -16,10 +17,24 @@ int course_beat(struct Input* in){
     int what = menu_beat(in);
     if (what == MENU_STAYS) return 1;
     if (what == MENU_LEAVES) return 0;
+    if (what == MENU_PRIX){
+      prix_open();
+      return 1;
+    }
     if (what == MENU_NEW || what == MENU_GO_ON){
       begun = 1;
       return !game_begin(what == MENU_NEW);
     }
+    return 1;
+  }
+  /* The Grand Prix has pages of its own, and no map. */
+  if (prix_page()){
+    if (!gp_runs() || prix_page() == PRIX_PAUSE) game_idle();
+    prix_beat(in);
+    return 1;
+  }
+  if (gp_runs()){
+    prix_race(in);
     return 1;
   }
   if (map_is_open()){
@@ -45,8 +60,9 @@ int course_beat(struct Input* in){
 
 void course_draw(struct Frame* f){
   game_draw(f);
-  if (menu_page() || map_is_open()) f->effort_most = 1;
+  if (menu_page() || map_is_open() || prix_page()) f->effort_most = 1;
   map_draw(f);
+  prix_draw(f);
   menu_draw(f);
 }
 

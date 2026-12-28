@@ -34,4 +34,7 @@ void picture_at(struct Picture* p, unsigned char* at, int log2, int flags);
 /* Look up the pictures of a region by their names; one that is missing is shown as the first
  * of all, and said in the log. */
 void textures_for(char* names, int* offsets, int count);
+/* Show the pictures of the open region whose names end in _0 in another state: the one with this digit instead, where
+ * there is one. Every process that draws does so by itself, from Scene.turn. */
+void textures_turn(int state);
 #endif

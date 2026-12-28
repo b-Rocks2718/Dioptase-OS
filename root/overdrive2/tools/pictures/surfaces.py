@@ -101,9 +101,10 @@ def marks():
             yield tile('road_marks_left', ink, 12, ~shape[:,::-1] | worn)
     crossing = (X%32 < 17) & (abs(Y-64) < 48)
     yield tile('road_marks_crossing', ink, 12, ~crossing | worn)
-    chequer = (X//16 + Y//16)%2
-    start = mix(ink, [35,31,45], chequer)
-    yield tile('start_line', start, (1-chequer)*12, (abs(Y-63.5)>16) | worn)
+    # Metre squares without a hole: a strip of any length may begin at any row of it.
+    chequer = (X//32 + Y//32)%2
+    start = mix(mix(ink, [35,31,45], chequer), [92,86,92], worn*.7)
+    yield tile('start_line', start, (1-chequer)*12)
     yield tile('stop_line', ink, 12, (abs(Y-63.5)>7) | worn)
 
 

@@ -2,10 +2,10 @@
 #define DRAW_H
 #include "road.h"
 
-/* The renderer: chunks of world and figures, each pixel with a picture, light in three
- * colours, distance. draw.c finds out what is seen and sets up faces, span.c (and span.s,
- * the same in assembly) fills rows of pixels, figure.c draws cars and things, sky.c what is
- * behind everything, glow.c what shines.
+/* The renderer: chunks of world and figures, each pixel with a picture, light in three colours,
+ * distance. draw.c finds out what is seen and sets up faces, facet.c (on the machine facet.s,
+ * the same in assembly) fills them, span.c cuts them at the eye and knows the rest, figure.c
+ * draws cars and things, sky.c what is behind everything, glow.c what shines.
  *
  * Several processes draw one picture, each a band of rows (crew.h). All of them walk through
  * the same lists; what they write are only their own rows. */
@@ -76,6 +76,16 @@ struct Beam {
 };
 #define BEAMS_MAX 12
 
+/* A change of the sky that runs over it, a slice a beat (sky.c, sky_follow). */
+#define SKY_SLICES 32
+struct SkyTurn {
+  int number;                        /* of the change, 1 ..; 0: nobody leads this scene's sky */
+  int slices;                        /* so many show it already, the others still the one before */
+  int kind;                          /* the horizon */
+  struct Hour was;
+  struct Hour next;
+};
+
 /* What the pictures of the world need besides the figures: filled in by the game while the
  * picture before is drawn. */
 struct Scene {
@@ -84,11 +94,13 @@ struct Scene {
   unsigned char style[256];          /* 0..16, of the lamp light of a chunk: Chunk.style */
   unsigned char hidden[128];         /* a bit for each chunk: not there now (gates, films, what broke) */
   unsigned char old;                 /* 0..16: how bright the old lamps are; 0: old roads are not there */
-  unsigned char spare[3];
+  unsigned char turn;                /* the state of the pictures that have several (textures_turn) */
+  unsigned char spare[2];
   int time;                          /* ticks, for what moves by itself */
   int rush;                          /* 0..256: how fast one is; lamps are drawn out into lines */
   int nbeam;
   struct Beam beam[BEAMS_MAX];
+  struct SkyTurn turn_sky;
 };
 
 /* The buffers of the picture being drawn. */
@@ -106,6 +118,8 @@ extern unsigned short* g_film;
 int hour_set(struct Hour* h, char* name);
 /* Reserve this process's memory and work out tables. 0, or -1. */
 int draw_init(void);
+/* The sky of this scene, after the one of the picture before: once for each picture, by whoever fills it in. */
+void sky_follow(struct Scene* s, int kind);
 /* Can any active projector chunk reach this picture at full effort? */
 int draw_has_screen(struct Scene* s);
 /* What depends on the hour, when it has changed (every process by itself). */

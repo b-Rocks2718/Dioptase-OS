@@ -14,6 +14,8 @@
 #include "photo.h"
 #include "map.h"
 #include "save.h"
+#include "gp.h"
+#include "gp_page.h"
 #include "plat.h"
 #include "things.h"
 #include "figures.h"
@@ -91,25 +93,36 @@ static void eye_beat(void){
   int away = CM(aways[me.view]);
   if (me.view != CAMERA_BONNET) away += fx_mul(CM(70), fast) + (c->rushing ? CM(40) : 0);
   eye.away += (away - eye.away) / 16;
-  eye.height += (CM(heights[me.view]) - eye.height) / 16;
+  /* It looks over whoever sits on our tail. */
+  int high = CM(heights[me.view]) + (gp_runs() && me.view == CAMERA_BEHIND ? CM(80) / 256 * gp_tailed() : 0);
+  eye.height += (high - eye.height) / 16;
   eye.swing += (fx_turn(c->at.yaw, c->course) / 3 - eye.swing) / 12;
   int focal = FOCAL * 256 - fx_mul(fast, c->rushing ? 9200 : 5200);
   eye.focal += (focal - eye.focal) / (c->rushing ? 10 : 24);
   for (int k = 0; k < 3; ++k) eye.up[k] += (c->lie.up[k] - eye.up[k]) / 6;
 }
 
+/* `anew`: it stands where it belongs at once instead of gliding there. */
+void game_eye(int anew){
+  if (anew) eye_settle();
+  else eye_beat();
+}
+
 /* Round the car, slowly, a little above its waistline: behind the title. */
 static void eye_round(struct Camera* cam){
   struct Lie* l = &me.car.lie;
   int a = g_beats * 24 + 9000;
+  /* Longer cars are looked at from farther away. */
+  int who = prix_shows() >= 0 ? prix_shows() : gp_runs() ? g_racers[0].who : 0;
+  int away = CM(620) + CM(g_drivers[who].half - 220) * 3;
   int v[3];
   short up[3];
-  cam->x = l->x + BYDIR(CM(620), fx_cos(a));
-  cam->y = l->y + BYDIR(CM(620), fx_sin(a));
+  cam->x = l->x + BYDIR(away, fx_cos(a));
+  cam->y = l->y + BYDIR(away, fx_sin(a));
   cam->z = l->z + CM(150) + BYDIR(CM(40), fx_sin(g_beats * 61));
   v[0] = l->x - cam->x + BYDIR(CM(150), fx_sin(a));
   v[1] = l->y - cam->y - BYDIR(CM(150), fx_cos(a));
-  v[2] = l->z + CM(95) - cam->z;
+  v[2] = l->z + CM(95 - prix_aims()) - cam->z;
   unit(v, cam->ahead);
   up[0] = up[1] = 0;
   up[2] = DIR_ONE;
@@ -188,6 +201,10 @@ static void eye_place(struct Camera* cam){
   cam->x = a.x;
   cam->y = a.y;
   cam->z = a.z;
+  /* The eye does not follow a car into the depth: below the sea and below a road there is nothing to see. */
+  static int brink;
+  if (!c->fall) brink = a.z;
+  else cam->z = fx_max(a.z, brink - M(3));
   if (me.shake && g_shakes){
     int k = me.shake * 90;
     cam->x += fx_sin(g_beats * 17000) * k >> 14;
@@ -268,7 +285,7 @@ void me_draught(void){
 
 #define JUMP_PATIENCE 16             /* beats for which a wish to jump aside holds */
 /* The keys as a hand on the wheel. */
-static void hands(struct Drive* d, struct Input* in){
+void game_hands(struct Drive* d, struct Input* in){
   d->steer = in->turn ? in->turn : ((in->held & IN_RIGHT) != 0) * 256 - ((in->held & IN_LEFT) != 0) * 256;
   d->gas = in->held & IN_GAS ? 256 : 0;
   d->brake = in->held & IN_BRAKE ? 256 : 0;
@@ -304,7 +321,7 @@ static void powder(struct Car* c, int ground, int* back, int* right, int vx, int
 }
 
 /* Sparks, smoke, dust and noises of what the car has just done. */
-static void car_noises(struct Car* c, struct Drive* d){
+void game_noises(struct Car* c, struct Drive* d){
   struct Lie* l = &c->lie;
   int back[3];
   int right[3];
@@ -517,6 +534,10 @@ void game_leave(int region, int start){
 void game_beat(struct Input* in){
   struct Drive d;
   struct Car* c = &me.car;
+  if (gp_runs()){
+    gp_beat(in);
+    return;
+  }
   if (photo_runs()){
     g_beats += 1;
     photo_beat();
@@ -558,7 +579,7 @@ void game_beat(struct Input* in){
     }
   }
   if (me.arrive) me.arrive -= 1;
-  hands(&d, in);
+  game_hands(&d, in);
   if (me.dark){
     d.steer = d.gas = d.brake = d.drift = d.rush = d.shunt = 0;
     if (++me.dark > DARK_LONG){
@@ -602,7 +623,7 @@ void game_beat(struct Input* in){
   car_tick(c, &d);
   if (c->did & DID_SHUNT) me.jump = me.jump_left = 0;
   swing_round(c);
-  car_noises(c, &d);
+  game_noises(c, &d);
   traffic_beat();
   rival_beat();
   c->did |= blocks_meet(c, 1);
@@ -743,13 +764,13 @@ int paint_colour(int tin){
 }
 
 /* Our own car: poses by what it does, lamps by what burns, parts that have been won. */
-static void me_draw(struct Frame* f){
+struct FigureDraw* game_draw_us(struct Frame* f){
   struct Car* c = &me.car;
   unsigned lamps = me.burning & 255;
   if (c->dive > 100) lamps |= SEVEN_LAMP_BRAKE_L | SEVEN_LAMP_BRAKE_R;
   lamps |= SEVEN_LAMP_TAIL_L | SEVEN_LAMP_TAIL_R;
   struct FigureDraw* d = car_draw(f, c, FIG_SEVEN, lamps, paint_colour(st.paint));
-  if (!d) return;
+  if (!d) return NULL;
   int steer = c->slide ? 0 : c->wheel;
   if (c->sink < -CM(3)){ d->pose2 = SEVEN_LAND; d->mix = (short)fx_min(-c->sink / 60, 256); }
   else if (c->slide){ d->pose2 = c->slide < 0 ? SEVEN_DRIFT_L : SEVEN_DRIFT_R; d->mix = (short)fx_min(fx_abs(c->slip) / 24, 256); }
@@ -784,6 +805,7 @@ static void me_draw(struct Frame* f){
     stroke_add(f, from, to, 8, 0xFFF);
     glow_add(f, from[0], from[1], from[2], 70, dimmed(colour, 10), GLOW_ROUND, 1);
   }
+  return d;
 }
 
 void beam_add(struct Frame* f, struct Car* c, int lamps, int out, int reach, unsigned colour){
@@ -831,7 +853,8 @@ void mirror_show(struct Frame* f){
   hud_icon(f, ICON_MIRROR, 104, 20, 0);
 }
 
-void game_draw(struct Frame* f){
+/* All that a picture shows. */
+static void fill_in(struct Frame* f){
   f->figures = f->glows = f->strokes = f->flats = 0;
   f->fade = f->tint_by = f->edges = f->crackle = 0;
   f->effort_most = ending_runs();
@@ -840,15 +863,23 @@ void game_draw(struct Frame* f){
   f->scene.hour = g_hour;
   f->scene.time = g_beats;
   f->scene.old = (unsigned char)me.old;
+  f->scene.turn = 0;
   for (int i = 0; i < 256; ++i) f->scene.style[i] = g_style[i];
   for (int i = 0; i < 128; ++i) f->scene.hidden[i] = g_hidden[i];
   f->scene.rush = fx_clamp((me.car.v - SPEED(50)) / (SPEED(38) >> 8), 0, 256);
   eye_place(&f->scene.cam);
+  if (gp_runs()){
+    gp_draw(f);
+    return;
+  }
   if (photo_runs()) photo_eye(&f->scene.cam);
   /* A blow: all our lamps go out for a moment and come back flickering, but for one. */
   int blow = me.hurt ? HURT_BEATS - me.hurt : HURT_BEATS;
   if (blow > 34 || (blow > 5 && blow % 9 > 3)) beam_add(f, &me.car, me_lamps(), ~me.burning & ((1 << st.lamps) - 1), me.flash ? 85 : 58, me.old ? 0xB0FFD8 : me.flash ? 0xFFFFFF : 0xFFE6B8);
-  if (me.view != CAMERA_BONNET || photo_runs()) me_draw(f);
+  if (me.view != CAMERA_BONNET || photo_runs()){
+    if (prix_shows() > 0) gp_draw_shown(f, prix_shows());
+    else game_draw_us(f);
+  }
   if (blow < BURST_BEATS && !photo_runs()){
     int at[3];
     struck_at(at);
@@ -898,6 +929,11 @@ void game_draw(struct Frame* f){
   if (me.leave) f->fade = fx_min(me.leave * 16 / 24, 16);
   if (me.arrive) f->fade = fx_max(f->fade, me.arrive * 16 / 40);
   if (ending_runs()) ending_draw(f);
+}
+
+void game_draw(struct Frame* f){
+  fill_in(f);
+  sky_follow(&f->scene, g_region.head ? g_region.head->horizon : 0);
 }
 
 /* ---- Regions ---- */

@@ -21,5 +21,10 @@
 #define THING_TITLE 17
 #define THING_PHOTO 18
 #define THING_STRETCH 19
+#define THING_GRID 20
+#define THING_PAD 21
+#define THING_BULBS 22
+#define THING_TAPES 23
+#define THING_CUT 24
 
 #endif

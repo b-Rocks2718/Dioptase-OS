@@ -24,6 +24,7 @@ void picture_draw(struct Frame* f, int row0, int row1){
     figures_draw(f,row0,row1,1);
     break;
   }
+  figures_prepared(0);               /* the glass sees them from elsewhere */
   if (f->mirror.on && row0 < MIRROR_Y+MIRROR_H && row1 > MIRROR_Y) mirror_draw(f);
   flats_draw(f,row0,row1);
 }

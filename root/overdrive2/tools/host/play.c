@@ -1,7 +1,7 @@
 /* Plays the game on the development machine by a script: the same beats and the same picture as on
  * the machine, without a display, without time.
  *
- *   play [-root OVERDRIVE2] [-pics DIR] [-save DIR] [-hear] SCRIPT
+ *   play [-root OVERDRIVE2] [-pics DIR] [-save DIR] [-hear] [-bands] SCRIPT
  *
  * One command a line, # begins a remark:
  *   day                       give the car all parts and open the roads by daylight
@@ -33,7 +33,9 @@
  *   bot SKILL SECONDS [SEED]    somebody plays: careful, middling, careless (bot.c); until a duel is over
  *   fight SKILL SECONDS         the same until the duel is won, however often one has to begin again
  *   duels SKILL MANY            that many duels from where the rival waits, each until one has won: a table
- *   check REGION BEATS          deterministic headless run for REGION; prints its checksum
+ *   check REGION BEATS          deterministic headless run for REGION, or a race on gp_NAME; prints its checksum
+ *   cost 5 [LESS] ... cost    count what the pictures between the two cost
+ *   gp ...                    the Grand Prix (bot_gp.c)
  *   expect WHAT ...             clock N | flag N | ghost 0/1/2 | edge NAME | over SPEED | lamps N | rival LAMPS | other EDGE (where the
  *                               rival is) | photo N | met BIT | parts BITS | across FROM TO (metres) :
  *                               else say so and end with 1 */
@@ -53,6 +55,8 @@
 #include "../../texture.h"
 #include "../../things.h"
 #include "../../photo.h"
+#include "../../gp.h"
+#include "../../span.h"
 #include "way.h"
 
 extern int stand_in_tell;
@@ -73,16 +77,68 @@ int region_take(char* path){
   return region_take_over(file, bytes);
 }
 
-static void shoot(char* path){
-  course_draw(&frame);
+/* The whole picture at once, or (-bands) prepared and in eight bands, as the crew on the machine draws it: both must
+ * give the same points. */
+static int bands;
+static void paint(void){
+  int edges[9] = {0, 21, 60, 85, 108, 124, 150, 190, VIEW_H};
+  int next = 0, all;
   g_pic = picture;
   g_deep = depth;
-  picture_draw(&frame, 0, VIEW_H);
+  if (!bands){
+    picture_draw(&frame, 0, VIEW_H);
+    return;
+  }
+  draw_prepare(&frame, 0, 8, edges, &next, &all);
+  for (int i = 0; i < 8; ++i){
+    draw_band_is(i);
+    picture_draw(&frame, edges[i], edges[i + 1]);
+  }
+}
+
+/* The picture of this moment as a file. */
+static void shoot(char* path){
+  course_draw(&frame);
+  paint();
   if (path) host_png(path, picture, VIEW_W, VIEW_H, 2);
+}
+
+/* What pictures cost: counted on this machine, weighed by what the same things take on the other (profiles of the emulator,
+ * 27 December). It leaves out what is the same in every picture. */
+static int cost_half;                /* only the 118 rows in the middle: one of two views, one above the other */
+static int cost_every, cost_less, cost_sum[8], cost_most, cost_n, cost_at;
+static char cost_where[64];
+#define COST_BINS 128                /* fifty metres of a lap each: the dearest picture that was taken there */
+static int cost_bin[COST_BINS];
+static void cost_beat(void){
+  if (!cost_every || g_beats % cost_every) return;
+  course_draw(&frame);
+  frame.reduction = cost_less;
+  memset(&g_count, 0, sizeof g_count);
+  if (cost_half){
+    g_pic = picture;
+    g_deep = depth;
+    picture_draw(&frame, 59, 177);
+  } else paint();
+  frame.reduction = 0;
+  struct DrawCount* c = &g_count;
+  int all = (c->pixels * 40 + c->lost * 14 + c->shown * 1300 + c->corners * 170 + c->faces * 200) / 1000;
+  int n[8] = {c->chunks - c->poor, c->poor, c->corners, c->faces, c->shown, c->pixels, c->lost, all};
+  for (int i = 0; i < 8; ++i) cost_sum[i] += n[i];
+  ++cost_n;
+  if (gp_runs()){
+    int bin = fx_clamp(g_racers[0].at / M(50), 0, COST_BINS - 1);
+    cost_bin[bin] = fx_max(cost_bin[bin], all);
+  }
+  if (all <= cost_most) return;
+  cost_most = all;
+  cost_at = me.car.at.along >> 16;
+  sprintf(cost_where, "%s", region_name(g_region.edges[me.car.at.edge].name));
 }
 
 /* After every beat: the next picture of a film; a photograph, if one has been taken in it. */
 static void after_beat(void){
+  cost_beat();
   if (film_every && (film_act < 0 || g_rival.act == film_act) && (photo_runs() ? photo_runs() % film_every == 0 : g_ticks % film_every == 0)){
     char path[600];
     sprintf(path, "%s/f%04d.png", pics, film_count++);
@@ -538,6 +594,24 @@ static void command(char* line){
     extern int day_run(int number, char* skill, int pull, int drift, void (*picture)(void));
     if (day_run(atoi(w[1]),w[2],n > 3 ? atoi(w[3]) : 36,n > 4 ? atoi(w[4]) : 0,after_beat))
       not_so("day trial did not finish: check region, line number and route");
+  } else if (!strcmp(w[0], "cost")){  /* cost 5: count what is drawn, every 5 x 6 beats; cost: say how much it was; cost 5 8: at the lowest detail; cost 5 8 1: half the rows */
+    if (w[1][0]){ cost_every = atoi(w[1]) * 6; memset(cost_bin, 0, sizeof cost_bin); cost_less = atoi(w[2]); cost_half = atoi(w[3]); memset(cost_sum, 0, sizeof cost_sum); cost_most = cost_n = 0; }
+    else {
+      int n = cost_n ? cost_n : 1;
+      printf("  %d pictures: %d near and %d far pieces, %d corners, %d faces, %d of them seen, %d points, %d hidden; about %d.%02d million instructions, at most %d.%02d at %s %d m\n", cost_n, cost_sum[0] / n, cost_sum[1] / n, cost_sum[2] / n, cost_sum[3] / n, cost_sum[4] / n, cost_sum[5] / n, cost_sum[6] / n,
+             cost_sum[7] / n / 1000, cost_sum[7] / n / 10 % 100, cost_most / 1000, cost_most / 10 % 100, cost_where, cost_at);
+      for (int k = 0; k < 6 && gp_runs(); ++k){
+        int best = 0;
+        for (int i = 1; i < COST_BINS; ++i) if (cost_bin[i] > cost_bin[best]) best = i;
+        if (cost_bin[best]) printf("    %d.%02d at %d to %d m of the lap\n", cost_bin[best] / 1000, cost_bin[best] / 10 % 100, best * 50, best * 50 + 50);
+        cost_bin[best] = 0;
+      }
+      cost_every = 0;
+    }
+  } else if (!strcmp(w[0], "gp")){
+    extern char* gp_command(char w[6][100], int n, void (*after)(void));
+    char* wrong = gp_command(w, n, after_beat);
+    if (wrong) not_so(wrong);
   } else if (!strcmp(w[0], "enter")){
     int r = 0;
     while (r < REGIONS && strcmp(g_region_file[r], w[1])) ++r;
@@ -631,6 +705,14 @@ static void command(char* line){
     int r = 0;
     while (r < REGION_HOME && strcmp(g_region_file[r], w[1])) ++r;
     int beats = atoi(w[2]);
+    int track = 0;
+    while (track < TRACKS && strcmp(g_tracks[track].file, w[1])) ++track;
+    if (track < TRACKS){
+      unsigned race = check_prix(track, beats);
+      if (!race){ printf("check failed for %s\n", w[1]); exit(2); }
+      printf("overdrive2: %s %d %08x\n", w[1], beats, race);
+      return;
+    }
     if (r >= REGION_HOME || beats <= 0){ printf("no region %s\n", w[1]); exit(2); }
     unsigned sum = check_run(r, beats);
     if (!sum){ printf("check failed for %s\n", w[1]); exit(2); }
@@ -661,13 +743,14 @@ int main(int argc, char** argv){
     else if (!strcmp(argv[i], "-save")) host_saves = argv[++i];
     else if (!strcmp(argv[i], "-pics")) sprintf(pics, "%s", argv[++i]);
     else if (!strcmp(argv[i], "-hear")) stand_in_tell = 1;
+    else if (!strcmp(argv[i], "-bands")) bands = 1;
     else script = argv[i];
   }
   if (!host_saves){
     /* Nights of a script are its own and begin empty. */
-    static char* written[3] = {"save0.dat", "save1.dat", "photos.dat"};
+    static char* written[4] = {"save0.dat", "save1.dat", "photos.dat", "prix.dat"};
     char old[420];
-    for (int i = 0; i < 3; ++i){
+    for (int i = 0; i < 4; ++i){
       sprintf(old, "%s/%s", pics, written[i]);
       remove(old);
     }
@@ -677,6 +760,7 @@ int main(int argc, char** argv){
   glow_init();
   figures_load();
   if (pictures_load("/overdrive2/data/pictures.tex")){ printf("no pictures under %s\n", host_root); return 2; }
+  if (bands && draw_pool()) return 2;
   if (draw_init() || picture_init() || icons_load("/overdrive2/data/icons.dat")) return 2;
   game_new();
   if (game_enter(REGION_COAST, 0)){ printf("no coast under %s\n", host_root); return 2; }

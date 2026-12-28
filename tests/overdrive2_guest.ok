@@ -5,5 +5,7 @@
 *** overdrive2: pass 1500 1422f565
 *** overdrive2: tide 1500 dc78c8ec
 *** overdrive2: ring 1500 40267574
+*** overdrive2: gp_test 3100 8bcdee08
+*** overdrive2: gp_signal 3100 fc36a558
 *** overdrive2: assembly and C draw the same views
 ***PASS overdrive2 guest

@@ -19,16 +19,16 @@ FAILURES = ("1 road, 2 tables or Seven, 3 texture, 4 slowdown, 5 parked eye, "
 # Order follows check.c. The fixtures are the committed road, DTEX and
 # Seven. Review the pictures before accepting any intentional art change.
 EXPECTED = {
-    "day": "bdd57352",
-    "rain, mirror and noise": "680b240b",
-    "rain and traffic at minimum effort": "8069da24",
+    "day": "a5696b34",
+    "rain, mirror and noise": "e1080f1f",
+    "rain and traffic at minimum effort": "e0c4d87d",
     # Flake count alone leaves the sky visible. Only the short ramp
     # replaces the dome, and its colour comes from the night hour.
-    "heavy snow with visible sky": "60a9b4d0",
-    "night whiteout": "2ec81e10",
-    "lamp cone and dust": "a40ab11e",
-    "wet salt and off-axis beam": "aca50628",
-    "sun path on water": "7c4db1dd",
+    "heavy snow with visible sky": "04f19f0c",
+    "night whiteout": "d79756a2",
+    "lamp cone and dust": "d1a263ed",
+    "wet salt and off-axis beam": "2e8e973b",
+    "sun path on water": "32c17e35",
 }
 # The full emulator reads word addresses in its sparse RAM image. Mirror
 # check.c's three 16 MiB slots with one page for each size header.

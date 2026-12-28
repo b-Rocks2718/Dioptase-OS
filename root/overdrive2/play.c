@@ -14,6 +14,8 @@
 #include "map.h"
 #include "texture.h"
 #include "figure.h"
+#include "gp.h"
+#include "gp_page.h"
 
 #define BEATS_MOST 4                 /* for one picture: below 15 a second time goes slower */
 
@@ -36,6 +38,7 @@ static int elapsed(void){
   }
   int n = now - last_refresh;
   last_refresh = now;
+  crew_thinks();
   return fx_clamp(n, 1, BEATS_MOST);
 }
 
@@ -105,13 +108,11 @@ static void say_number(int n){
   say(text);
 }
 
-int play_drive(char* region, int seconds){
+/* Watches the pictures a second while something drives by itself: `prix`: a race that nobody plays, else the one who only
+ * follows the road. */
+static void measure(int seconds, int prix){
   struct Drive d;
   struct Input in;
-  int r = 0;
-  if (game_new()) return 1;
-  while (region && r < REGIONS && !streq(g_region_file[r], region)) ++r;
-  if (r == REGIONS || game_enter(r, 0)) return 1;
   int since = get_vga_frame_counter();
   int began = since;
   int shown = crew_shown();
@@ -121,10 +122,10 @@ int play_drive(char* region, int seconds){
   last_refresh = since;
   while (!plat_interrupted && last_refresh - began < seconds * 60){
     for (int n = elapsed(); n > 0; --n){
-      drive_follow(&me.car, &d, 0, CRUISE);
-      in.held = (d.gas ? IN_GAS : 0) | (d.brake ? IN_BRAKE : 0);
+      if (!prix) drive_follow(&me.car, &d, 0, CRUISE);
+      in.held = prix ? 0 : (d.gas ? IN_GAS : 0) | (d.brake ? IN_BRAKE : 0);
       in.pressed = 0;
-      in.turn = d.steer ? d.steer : 1;
+      in.turn = prix ? 0 : d.steer ? d.steer : 1;
       game_beat(&in);
     }
     struct Frame* f = crew_frame();
@@ -151,8 +152,76 @@ int play_drive(char* region, int seconds){
   say_number((crew_shown() - first) * 60 / fx_max(last_refresh - began, 1));
   say(" a second, slowest three seconds ");
   say_number(slowest);
+  say(", bands even to ");
+  say_number(crew_even() * 100 / fx_max(crew_busy(), 1));
+  say(" percent, pictures ");
+  say_number(crew_shown() - first);
+  say(", beats ");
+  say_number(g_ticks);
   say("\n");
   crew_wait();
   plat_write_file("/overdrive2/drive.txt", report, length);
+}
+
+int play_drive(char* region, int seconds){
+  int r = 0;
+  if (game_new()) return 1;
+  while (region && r < REGIONS && !streq(g_region_file[r], region)) ++r;
+  if (r == REGIONS || game_enter(r, 0)) return 1;
+  measure(seconds, 0);
+  return 0;
+}
+
+#define FINISH_LONGEST (5 * 60 * 60) /* refreshes after which a race counts as one that hangs */
+#define FINISH_STANDS (5 * 60)
+
+int play_finish(char* track){
+  struct Input in;
+  int t = 0, stands = 0;
+  while (t < TRACKS && !streq(g_tracks[t].file + 3, track)) ++t;
+  if (t == TRACKS || game_new()) return 1;
+  prix_watch(t);
+  last_refresh = get_vga_frame_counter();
+  int began = last_refresh, first = crew_shown(), time = 0, laps = 0, place = 0;
+  in.held = in.pressed = in.turn = 0;
+  while (!plat_interrupted && stands < FINISH_STANDS && last_refresh - began < FINISH_LONGEST){
+    for (int n = elapsed(); n > 0; --n){
+      if (!course_beat(&in)) break;
+      if (prix_page() == PRIX_RESULT) ++stands;
+      else {
+        time = g_racers[0].done;
+        laps = g_racers[0].laps;
+        place = g_racers[0].place;
+      }
+    }
+    struct Frame* f = crew_frame();
+    course_draw(f);
+    show();
+  }
+  say(track);
+  say(stands ? ": the results stand, " : ": NO RESULTS, ");
+  say_number(laps);
+  say(" laps in ");
+  say_number(time);
+  say(" beats, place ");
+  say_number(place);
+  say("; ");
+  say_number((crew_shown() - first) * 60 / fx_max(last_refresh - began, 1));
+  say(" pictures a second over ");
+  say_number((last_refresh - began) / 60);
+  say(" seconds\n");
+  crew_wait();
+  plat_write_file("/overdrive2/drive.txt", report, length);
+  return 0;
+}
+
+int play_prix(char* track, int seconds, int less){
+  int t = 0;
+  if (game_new()) return 1;
+  while (t < TRACKS && !streq(g_tracks[t].file + 3, track)) ++t;
+  if (t == TRACKS || gp_start(t, 1, 10, less >> 2 & 1, 0)) return 1;
+  g_prix.less = less;
+  g_prix.shown = 1;
+  measure(seconds, 1);
   return 0;
 }

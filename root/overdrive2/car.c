@@ -47,13 +47,13 @@ void car_place(struct Car* c, int edge, int along, int across, int back){
 static int speed_after(struct Car* c, struct Drive* d, int ground, int uphill){
   int v = c->v;
   int top = c->top + c->kick;
-  if (c->rushing) top = fx_max(top, RUSH);
+  if (c->rushing) top = fx_max(top, c->fastest ? c->fastest : RUSH);
   if (!c->air){
     if (d->gas && v < top) v += FXMUL(top - v, c->rushing ? 640 : 380) + PULL(2) * d->gas / 256;
     else if (d->gas) v -= FXMUL(v - top, 900);
     else v -= FXMUL(v, 130) + PULL(1);
     if (d->brake) v -= BRAKES / 256 * d->brake * grips[ground] / 256;
-    v -= FXMUL(v, drags[ground]);
+    v -= FXMUL(v, c->hold ? drags[ground] / 2 : drags[ground]);
     v -= BYDIR(GRAVITY, uphill);
   } else v -= BYDIR(GRAVITY, uphill);
   if (v < 0) v = d->brake && !d->gas ? fx_max(v, -SPEED(9)) : 0;
@@ -63,6 +63,16 @@ static int speed_after(struct Car* c, struct Drive* d, int ground, int uphill){
 /* Begin, hold and end a drift. Returns how fast the course turns, angle a tick. */
 static int drift_turn(struct Car* c, struct Drive* d, int hold){
   int side = c->wheel > 90 ? 1 : c->wheel < -90 ? -1 : 0;
+  if (c->hold){
+    /* In the Grand Prix the key that is held counts, not where the wheel still is on its way from the last bend; and as long
+     * as the tail has hardly come round, a drift to the wrong side turns over with it. */
+    int key = d->steer > 90 ? 1 : d->steer < -90 ? -1 : 0;
+    if (key) side = key;
+    if (c->slide && key && key != c->slide && !c->charge){
+      c->slide = key;
+      c->slip = 0;
+    }
+  }
   if (!c->slide){
     if (d->drift && side && c->v > DRIFT_LEAST && !c->air && !c->stun){
       c->slide = side;
@@ -90,6 +100,9 @@ static int drift_turn(struct Car* c, struct Drive* d, int hold){
   int before = car_stage(c);
   if (!c->air && fx_abs(c->slip) > DEGREES(13)) c->charge += 1 + (fx_abs(c->slip) > DEGREES(26));
   if (car_stage(c) > before) c->did |= DID_STAGE;
+  /* In the Grand Prix a drift really goes round the bend. The night's cars have always been driven with a quotient that
+   * is 0 at speed: there a drift only turns when one lets go, and all its bends and times were made with that. */
+  if (c->hold) return c->slide * (hold * (150 + into * 130 / 256) / 256);
   return c->slide * (hold / 256 * (150 + into * 130 / 256));
 }
 
@@ -163,6 +176,7 @@ static void sides(struct Car* c){
 void car_tick(struct Car* c, struct Drive* d){
   struct Lie* lie = &c->lie;
   int ground = c->lie.sample->ground;
+  if (c->floats && ground != GROUND_NOTHING) ground = GROUND_ASPHALT;
   int hold = GRIP * grips[ground] / 256 * c->grip / 256;
   if (c->fall){
     /* Off the road: on in the same direction and down. */
@@ -196,7 +210,7 @@ void car_tick(struct Car* c, struct Drive* d){
   /* Which way it goes. */
   int turn = 0;
   if (!c->air){
-    int most = fx_min(fx_muldiv(c->slide ? GRIP_DRIFT * grips[ground] / 256 : hold, 10430, fast), TURN_MOST);
+    int most = fx_min(fx_muldiv(c->slide ? GRIP_DRIFT * grips[ground] / 256 * (c->hold ? c->hold : 256) / 256 : hold, 10430, fast), TURN_MOST);
     turn = drift_turn(c, d, most);
     if (!c->slide){
       turn = most * c->wheel / 256;

@@ -220,7 +220,7 @@ static void draw_key(struct Frame* f){
 
 /* ---- The dial ---- */
 
-static void draw_dial(struct Frame* f){
+void hud_dial(struct Frame* f){
   struct Car* c = &me.car;
   int all = DIAL_LAMPS + fx_clamp(st.valves, 0, DIAL_MOST - DIAL_LAMPS);
   int full = (c->bar * all + FIX_ONE - 1) >> 16;
@@ -274,7 +274,7 @@ static void draw_rival(struct Frame* f){
 }
 
 void hud_draw(struct Frame* f){
-  if (!me.scene) draw_dial(f);
+  if (!me.scene) hud_dial(f);
   if (!me.scene && lamps_shown) draw_lamps(f);
   if (me.title){
     int icon = ICON_PLACE_COAST + st.region;

@@ -1,56 +1,41 @@
-/* Each edge and row interpolates 1/z, u/z and v/z. At adaptive intervals
- * (shorter at grazing angles) divide back to texels, then step linearly.
- * The top and left edges own ties, including edges shared across chunks. */
+/* Cutting at the near plane, the tables of light and haze, and the painter for what facet.c does not know: faces of the film
+ * and of memory. In that one each edge and row interpolates 1/z, u/z and v/z. At adaptive intervals (shorter at grazing angles)
+ * divide back to texels, then step linearly. The top and left edges own ties, including edges shared across chunks. */
 #include "span.h"
+#include "facet.h"
 #include "plat.h"
 
 #define NEAR (UNITS_PER_M / 2)
 #define HAZE_STEPS 16
-int draw_reference;
 static unsigned short* haze;
-/* One page for 32 lights x 32 inks x four dither phases. Store
- * twice the channel value so their packed sum is a haze byte offset. */
-static unsigned char* shade;
-static int fog_at[4096];             /* indexed by nearness, near 8 m and closer stay clear */
-static int close_haze;
-static int grain[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+/* span_shade is one page for 32 lights x 32 inks x four dither phases. Store
+ * twice the channel value so their packed sum is a haze byte offset.
+ * span_fog gives the step of haze by nearness, near 8 m and closer stay clear. */
+extern unsigned char span_shade[4096];
+extern unsigned char span_fog[4096];
 
-#ifndef HOST_BUILD
-/* One interval in the order consumed by span.s, with 8 fractional
- * bits on colour and 14 on depth. Dither pairs wrap every four columns. */
-struct Run {
-  unsigned u; int v; int q;
-  unsigned du; int dv; int dq;
-  int r; int g; int b;
-  int dr; int dg; int db;
-  int mask; int shift;
-  unsigned char* texels;
-  unsigned* palette;
-  unsigned short* haze;
-  int flags;
-  int vshift;
-};
-#define PAIR_STRIDE 264              /* 128 pixels plus any initial phase */
-static unsigned pairs[1056];
-/* Per-process table addresses for the assembler. The camera selects
- * the output page before each band, so the two page addresses are indirect. */
-struct LineTables {
-  unsigned short** pic;
-  unsigned short** deep;
-  unsigned char* material;
-  unsigned* dots;
-  int* fog;
-  unsigned short* haze;
-  int limit;                       /* maximum interval across sloping close fog */
-  int far_q;                       /* below this reciprocal depth both ends are far */
-};
+/* The words and tables which drawing looks up all the time. On the machine
+ * hot.s defines them, close together on few pages. Sizes there must agree. */
+#ifdef HOST_BUILD
+unsigned char span_shade[4096];
+unsigned char span_fog[4096];
+unsigned char span_mist[512];
+unsigned short* g_pic;
+unsigned short* g_deep;
+int top_row; int end_row;
+struct Scene* drawing;
+int draw_reference;
+int band_materials;
+int g_effort;
+int lamp_level;
+int snow_limit;
+int light_count;
+struct DrawCount g_count;
 struct LineTables span_tables;
-/* A null palette means attenuate by the shadow mask. */
-void span_patch(struct Run* run, int n, unsigned short* pic, unsigned short* deep,
-                unsigned char* material, unsigned char* mask, unsigned* palette);
-/* Return the number of samples hidden by closer geometry. */
-int span_opaque(struct Run* run, int count, unsigned short* pic, unsigned short* deep, unsigned char* material, unsigned* dots);
+unsigned span_pairs[1056];
 #endif
+int span_close;
+static int grain[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
 
 /* The dither threshold is shared by the sky and the horizon. */
 int display_colour(unsigned rgb, int x, int y){
@@ -63,32 +48,24 @@ int display_colour(unsigned rgb, int x, int y){
 
 /* Raise low lamp levels gently, keeping level 16 at the painted value. */
 int span_init(void){
-  shade = (unsigned char*)plat_alloc(4096);
-  if (!shade) return -1;
   static int tone[32] = {0,35,57,77,94,111,126,141,155,169,183,195,208,220,233,244,
     256,267,279,290,301,311,322,332,343,353,363,373,383,393,403,412};
   for (int i = 0; i < 1024; ++i)
     for (int k = 0; k < 4; ++k){
       int c = fx_min(15, ((i & 31)*tone[i >> 5]*15/31 + 32 + k*64) >> 8);
-      shade[k*1024+i] = c*2;
+      span_shade[k*1024+i] = c*2;
     }
-#ifndef HOST_BUILD
   for (int y = 0; y < 4; ++y)
     for (int x = 0; x < 132; ++x){
       int k = grain[y*4+(x & 3)];
-      pairs[y*PAIR_STRIDE+2*x] = k*0x401004u;
-      pairs[y*PAIR_STRIDE+2*x+1] = (unsigned)(shade+(3-(k >> 2))*1024);
+      span_pairs[y*PAIR_STRIDE+2*x] = k*0x401004u;
+      span_pairs[y*PAIR_STRIDE+2*x+1] = (unsigned)(span_shade+(3-(k >> 2))*1024);
     }
-#endif
   haze = (unsigned short*)plat_alloc(HAZE_STEPS * 4096 * 2);
-#ifndef HOST_BUILD
-  span_tables.pic = &g_pic;
-  span_tables.deep = &g_deep;
   span_tables.material = surface;
-  span_tables.dots = pairs;
-  span_tables.fog = fog_at;
+  span_tables.dots = span_pairs;
+  span_tables.fog = span_fog;
   span_tables.haze = haze;
-#endif
   return haze ? 0 : -1;
 }
 
@@ -103,22 +80,17 @@ void draw_hour(struct Hour* h){
   static int start = -1;
   static int stop = -1;
   far_q = g_effort <= 4 ? DEEP_AT_1M*256/(12+8*g_effort) : 0;
-#ifndef HOST_BUILD
-  span_tables.far_q = far_q;
-#endif
   if (start != h->haze_near || stop != h->haze_far){
     start = h->haze_near;
     stop = h->haze_far;
-    close_haze = stop < 60;
-#ifndef HOST_BUILD
-    span_tables.limit = close_haze ? 8 : 128;
-#endif
+    span_close = stop < 60;
     /* Keep fractional metres in a short ramp. Rounding the distance
      * first can skip entire shades in a twenty-metre whiteout. */
     for (int i = 1; i < 4096; ++i){
-      int distance = close_haze ? DEEP_AT_1M*16/i : (DEEP_AT_1M/i)*16;
-      fog_at[i] = fx_clamp((distance-start*16)/fx_max(1,stop-start),0,15)*4096;
+      int distance = span_close ? DEEP_AT_1M*16/i : (DEEP_AT_1M/i)*16;
+      span_fog[i] = fx_clamp((distance-start*16)/fx_max(1,stop-start),0,15);
     }
+    for (int i = 0; i < 512; ++i) span_mist[i] = span_fog[i < 256 ? i : (i-256)*16+8 & 4095];
   }
   int rgb = display_colour(h->haze, 1, 0);
   if (last == rgb) return;
@@ -136,17 +108,18 @@ void draw_hour(struct Hour* h){
 /* Small vehicles occupy one haze step. Their origin is in front. */
 unsigned short* panel_haze(int z){
   int index = (DEEP_AT_1M*UNITS_PER_M)/z;
-  return index < 4096 ? haze+fog_at[index] : haze;
+  return index < 4096 ? haze+span_fog[index]*4096 : haze;
 }
 
-/* q has eight more fraction bits than the stored depth. A corner behind
- * the near plane gets only that outcode, so clipping always sees it. */
+/* q has eight more fraction bits than the stored depth, which stays below
+ * its largest value however a painter rounds. A corner behind the near
+ * plane gets only that outcode, so clipping always sees it. */
 void project_point(struct Vertex* p){
   if (p->z < NEAR){ p->outside = BEHIND; return; }
   int f = drawing->cam.focal * 16;
   p->sx = VIEW_W*8 + p->x*f/p->z;
   p->sy = VIEW_H*8 + p->y*f/p->z;
-  p->q = p->z == NEAR ? 0xffffff : 0x80000000u / (unsigned)p->z;
+  p->q = p->z == NEAR ? 0xfffe00 : 0x80000000u / (unsigned)p->z;
   p->outside = (p->sx < 0) | ((p->sx >= VIEW_W*16) << 1)
     | ((p->sy < top_row*16) << 2) | ((p->sy >= end_row*16) << 3);
 }
@@ -159,23 +132,17 @@ struct Point {
   int r; int g; int b;
 };
 
-#ifndef HOST_BUILD
-/* The fast walker consumes sorted endpoints and returns written pixels. */
-int span_edges(struct Point* a, struct Point* b, struct Point* c, int first, int last, struct Picture* tex, int flags, int side);
-#endif
-
 /* Prepare the endpoints once per triangle. */
-static void endpoint(struct Point* a, struct Vertex* p, int u, int v, int flags){
+static void endpoint(struct Point* a, struct Vertex* p, int u, int v){
   a->x = p->sx;
   a->y = p->sy;
   a->q = p->q;
   a->u = FXMUL(u*128,p->q);
   a->v = FXMUL(v*128,p->q);
   int q = p->q >> 3;
-  if (flags & CAST_LENS){ a->r = a->g = a->b = 495*q; return; }
-  a->r = (flags & (FACE_GLOW | FACE_OLD) ? 256 : p->r)*q;
-  a->g = (flags & (FACE_GLOW | FACE_OLD) ? 256 : p->g)*q;
-  a->b = (flags & (FACE_GLOW | FACE_OLD) ? 256 : p->b)*q;
+  a->r = 256*q;
+  a->g = 256*q;
+  a->b = 256*q;
 }
 
 /* A fraction of a segment in 2.30. Use the high product even for a long
@@ -299,10 +266,10 @@ int span_row(struct Point* a, struct Point* b, int x, int end, int y, struct Pic
       sample_at(&e,a,b,t+steps*dt);
       /* A long chord is still exact in front of the fog, behind it
        * or within a single shade. Split only across a visible change. */
-      if (close_haze && n > 8 && !(flags & (CAST_BEAM | CAST_SHADOW))){
+      if (span_close && n > 8){
         int d0 = s.q >> 8;
         int d1 = e.q >> 8;
-        if ((d0 < 4096 ? fog_at[d0] : 0) != (d1 < 4096 ? fog_at[d1] : 0)){
+        if ((d0 < 4096 ? span_fog[d0] : 0) != (d1 < 4096 ? span_fog[d1] : 0)){
           n = steps = 8;
           sample_at(&e,a,b,t+steps*dt);
         }
@@ -318,19 +285,6 @@ int span_row(struct Point* a, struct Point* b, int x, int end, int y, struct Pic
     int dq = ((e.q-s.q)*64)/steps;
     int q = s.q*64;
     t += n*dt;
-#ifndef HOST_BUILD
-    if (!draw_reference && (flags & (CAST_BEAM | CAST_SHADOW))){
-      struct Run patch;
-      patch.u = s.u; patch.v = s.v; patch.q = q;
-      patch.du = du; patch.dv = dv; patch.dq = dq;
-      int i = at+x;
-      span_patch(&patch,n,g_pic+i,g_deep+i,surface+i,tex->level[0],
-                 flags & CAST_SHADOW ? NULL : tex->palette);
-      x += n;
-      s = e;
-      continue;
-    }
-#endif
     int dr = (e.r-s.r)*256/steps;
     int dg = (e.g-s.g)*256/steps;
     int db = (e.b-s.b)*256/steps;
@@ -345,7 +299,7 @@ int span_row(struct Point* a, struct Point* b, int x, int end, int y, struct Pic
     if (tex->flags & PICTURE_SEA) depth *= 4;
     int material = tex->flags & PICTURE_SEA ? SEA_PIXEL : flags & (FACE_WET | FACE_ROAD);
     if (tex->flags & PICTURE_MIRROR) material |= MIRROR_PIXEL;
-    unsigned short* table = depth < 4096 ? haze+fog_at[depth] : haze;
+    unsigned short* table = depth < 4096 ? haze+span_fog[depth]*4096 : haze;
     /* Projectors supply fully lit display colours. Take the shared
      * frame directly, with distance haze and normal depth ownership. */
     if (flags & FACE_FILM){
@@ -368,81 +322,32 @@ int span_row(struct Point* a, struct Point* b, int x, int end, int y, struct Pic
     int size = tex->log2;
     int mip = 0;
     int delta = fx_max(fx_abs(du),fx_abs(dv));
-    if (flags & (CAST_BEAM | CAST_SHADOW)) delta = 0;
     while (delta > 1600 && size > 4){ ++mip; --size; delta >>= 1; }
     int mask = (1 << size)-1;
     unsigned char* data = tex->level[mip];
-#ifndef HOST_BUILD
-    if (!draw_reference && !(flags & (FACE_FILM | FACE_OLD | CAST_GLASS | CAST_BEAM | CAST_SHADOW))){
-      struct Run run;
-      int shift = 32-10-tex->log2;
-      run.u = (unsigned)u << shift; run.v = v; run.q = q;
-      run.du = (unsigned)du << shift; run.dv = dv; run.dq = dq;
-      run.r = r; run.g = g; run.b = b0;
-      run.dr = dr; run.dg = dg; run.db = db;
-      run.mask = mask << size;
-      run.shift = 32-size;
-      run.texels = data;
-      run.palette = tex->palette;
-      run.haze = table;
-      /* Keep the transparency bit above the stored surface byte. */
-      run.flags = material | ((flags & FACE_CLEAR) << 8);
-      run.vshift = 10+mip-size;
-      int i = at+x;
-      int lost = span_opaque(&run,n,g_pic+i,g_deep+i,surface+i,pairs+(y & 3)*PAIR_STRIDE+(x & 3)*2);
-      g_count.lost += lost;
-      drawn += n-lost;
-      x += n;
-      s = e;
-      continue;
-    }
-#endif
-    /* Preserve the high precision for glass. For the common
-     * opaque case keep one half-step of light in each ten-bit channel,
-     * centring any residual across the row rather than at its end. */
-    if (!(flags & (FACE_FILM | CAST_GLASS | CAST_BEAM | CAST_SHADOW))){
-      r += (dr%128)*(n-1) >> 1;
-      g += (dg%128)*(n-1) >> 1;
-      b0 += (db%128)*(n-1) >> 1;
-      dr = dr/128*128;
-      dg = dg/128*128;
-      db = db/128*128;
-    }
+    /* Keep one half-step of light in each ten-bit channel, centring any
+     * residual across the row rather than at its end. */
+    r += (dr%128)*(n-1) >> 1;
+    g += (dg%128)*(n-1) >> 1;
+    b0 += (db%128)*(n-1) >> 1;
+    dr = dr/128*128;
+    dg = dg/128*128;
+    db = db/128*128;
     for (; n--; ++x){
       int d = fx_min(65535,q >> 14);
       int i = at+x;
-      if (flags & (CAST_BEAM | CAST_SHADOW)){
-        /* The projected patch follows the road samples, while the mesh
-         * joins corners with chords. Allow a small disagreement on bends. */
-        if ((surface[i] & FACE_ROAD) && fx_abs(d-g_deep[i]) <= 3+(d >> 3)){
-          int k = data[(fx_clamp(v >> 10,0,63) << 6) + fx_clamp(u >> 10,0,63)];
-          if (flags & CAST_SHADOW){
-            int col = g_pic[i];
-            int scale = 16-k;
-            g_pic[i] = (((col & 0xf0f)*scale >> 4) & 0xf0f) | (((col & 0xf0)*scale >> 4) & 0xf0);
-          } else g_pic[i] = light_add(g_pic[i],tex->palette[k]);
-        }
-      } else if ((flags & FACE_OLD) && !remembered(x,y,d)) ++g_count.lost;
-      else if (d < g_deep[i] || (d == g_deep[i] && !(flags & CAST_GLASS))) g_count.lost++;
-      else {
-        int k = data[((v >> (10+mip) & mask) << size) + (u >> (10+mip) & mask)];
-        if (k || !(flags & FACE_CLEAR)){
-          int grain_at = grain[(y & 3)*4 + (x & 3)];
-          unsigned l = ((unsigned)(r >> 8) << 2) | ((unsigned)(g >> 8) << 12) | ((unsigned)(b0 >> 8) << 22);
-          unsigned w = ((l + grain_at*0x401004u) & LIGHT_BITS) | tex->palette[k];
-          unsigned char* tab = shade+(3-(grain_at >> 2))*1024;
-          int col = (tab[w >> 1 & 1023] >> 1) | (tab[w >> 11 & 1023] << 3) | (tab[w >> 21 & 1023] << 7);
-          if (flags & CAST_GLASS){
-            unsigned old = g_pic[i];
-            unsigned tint = table[col];
-            g_pic[i] = ((old & 0xeee) >> 1) + ((tint & 0xeee) >> 1) + (old & tint & 0x111);
-          } else {
-            g_pic[i] = table[col];
-            g_deep[i] = d;
-            surface[i] = material;
-          }
-          ++drawn;
-        }
+      int k = 0;
+      if (d > g_deep[i] && remembered(x,y,d))
+        k = data[((v >> (10+mip) & mask) << size) + (u >> (10+mip) & mask)] + 1;
+      if (k > (flags & FACE_CLEAR)){
+        int grain_at = grain[(y & 3)*4 + (x & 3)];
+        unsigned l = ((unsigned)(r >> 8) << 2) | ((unsigned)(g >> 8) << 12) | ((unsigned)(b0 >> 8) << 22);
+        unsigned w = ((l + grain_at*0x401004u) & LIGHT_BITS) | tex->palette[k-1];
+        unsigned char* tab = span_shade+(3-(grain_at >> 2))*1024;
+        g_pic[i] = table[(tab[w >> 1 & 1023] >> 1) | (tab[w >> 11 & 1023] << 3) | (tab[w >> 21 & 1023] << 7)];
+        g_deep[i] = d;
+        surface[i] = material;
+        ++drawn;
       }
       u += du; v += dv; q += dq;
       r += dr; g += dg; b0 += db;
@@ -510,48 +415,40 @@ static void triangle(struct Point* a, struct Point* b, struct Point* c, struct P
     if (first >= last) return;
   }
   int written = 0;
-#ifndef HOST_BUILD
-  if (!draw_reference) written = span_edges(a,b,c,first,last,tex,flags,side);
-  else
-#endif
-  {
-    int inv = 0x40000000/height;
-    for (int y = first; y < last; ++y){
-      /* Intersect both edges at the pixel centre. Keep six extra bits on
-       * x so a nearly vertical edge follows its neighbours exactly. */
-      int sy = y*16+8;
-      struct Point* start = sy < b->y ? a : b;
-      struct Point* stop = sy < b->y ? b : c;
-      int t = (sy-a->y)*inv;
-      int u = (sy-start->y)*(0x40000000/(stop->y-start->y));
-      int long_x = (a->x << 6) + MULH(bx << 8,t);
-      int short_x = (start->x << 6) + MULH((stop->x-start->x) << 8,u);
-      int x = ((side ? short_x : long_x)+511) >> 10;
-      int end = ((side ? long_x : short_x)+511) >> 10;
-      if (x < 0) x = 0;
-      if (end > VIEW_W) end = VIEW_W;
-      if (end <= x) continue;
-      /* A covered row needs no perspective attributes. A bound on depth
-       * from the two row intersections also handles near-clipped faces. */
-      if (!(flags & (CAST_BEAM | CAST_GLASS | CAST_SHADOW))){
-        unsigned short* d = g_deep+y*VIEW_W;
-        int q0 = LERP(a->q,c->q,t);
-        int q1 = LERP(start->q,stop->q,u);
-        int limit = (q0 > q1 ? q0 : q1) >> 8;
-        int i = x;
-        while (i < end && d[i] >= limit) ++i;
-        if (i == end){ g_count.lost += end-x; continue; }
-      }
-      struct Point p;
-      struct Point q;
-      p.x = long_x;
-      q.x = short_x;
-      between(&p,a,c,t);
-      between(&q,start,stop,u);
-      struct Point* left = side ? &q : &p;
-      struct Point* right = side ? &p : &q;
-      written += span_row(left,right,x,end,y,tex,flags);
-    }
+  int inv = 0x40000000/height;
+  for (int y = first; y < last; ++y){
+    /* Intersect both edges at the pixel centre. Keep six extra bits on
+     * x so a nearly vertical edge follows its neighbours exactly. */
+    int sy = y*16+8;
+    struct Point* start = sy < b->y ? a : b;
+    struct Point* stop = sy < b->y ? b : c;
+    int t = (sy-a->y)*inv;
+    int u = (sy-start->y)*(0x40000000/(stop->y-start->y));
+    int long_x = (a->x << 6) + MULH(bx << 8,t);
+    int short_x = (start->x << 6) + MULH((stop->x-start->x) << 8,u);
+    int x = ((side ? short_x : long_x)+511) >> 10;
+    int end = ((side ? long_x : short_x)+511) >> 10;
+    if (x < 0) x = 0;
+    if (end > VIEW_W) end = VIEW_W;
+    if (end <= x) continue;
+    /* A covered row needs no perspective attributes. A bound on depth
+     * from the two row intersections also handles near-clipped faces. */
+    unsigned short* d = g_deep+y*VIEW_W;
+    int q0 = LERP(a->q,c->q,t);
+    int q1 = LERP(start->q,stop->q,u);
+    int limit = (q0 > q1 ? q0 : q1) >> 8;
+    int i = x;
+    while (i < end && d[i] >= limit) ++i;
+    if (i == end){ g_count.lost += end-x; continue; }
+    struct Point p;
+    struct Point q;
+    p.x = long_x;
+    q.x = short_x;
+    between(&p,a,c,t);
+    between(&q,start,stop,u);
+    struct Point* left = side ? &q : &p;
+    struct Point* right = side ? &p : &q;
+    written += span_row(left,right,x,end,y,tex,flags);
   }
   g_count.pixels += written;
   if (written){
@@ -571,7 +468,7 @@ static void cut(struct Point* p, struct Vertex* a, struct Vertex* b, struct Face
   v.g = a->g + FXMUL(b->g-a->g,t);
   v.b = a->b + FXMUL(b->b-a->b,t);
   project_point(&v);
-  endpoint(p,&v,f->u[i]+FXMUL(f->u[j]-f->u[i],t),f->v[i]+FXMUL(f->v[j]-f->v[i],t),f->flags);
+  endpoint(p,&v,f->u[i]+FXMUL(f->u[j]-f->u[i],t),f->v[i]+FXMUL(f->v[j]-f->v[i],t));
 }
 
 /* A clipped triangle can become a quadrangle. Split non-planar road
@@ -598,9 +495,9 @@ static void part(struct Vertex* pts, struct Face* f, struct Picture* tex, int mi
       int by = third->sy-first->sy;
       if (BACK_FACE(ax,ay,bx,by)) return;
     }
-    endpoint(p,first,f->u[0],f->v[0],f->flags);
-    endpoint(p+1,second,f->u[mid],f->v[mid],f->flags);
-    endpoint(p+2,third,f->u[mid+1],f->v[mid+1],f->flags);
+    endpoint(p,first,f->u[0],f->v[0]);
+    endpoint(p+1,second,f->u[mid],f->v[mid]);
+    endpoint(p+2,third,f->u[mid+1],f->v[mid+1]);
     triangle(p,p+1,p+2,tex,f->flags);
     return;
   }
@@ -611,16 +508,80 @@ static void part(struct Vertex* pts, struct Face* f, struct Picture* tex, int mi
     struct Vertex* b = pts+f->corner[j];
     if (a->z >= NEAR){
       if (b->z < NEAR) cut(p+n++,b,a,f,j,i);
-      endpoint(p+n++,a,f->u[i],f->v[i],f->flags);
+      endpoint(p+n++,a,f->u[i],f->v[i]);
     } else if (b->z >= NEAR) cut(p+n++,a,b,f,i,j);
     j = i;
   }
   for (int i = 2; i < n; ++i) triangle(p,p+i-1,p+i,tex,f->flags);
 }
 
-/* Reject a face wholly beyond one screen edge before preparing UVs. */
+/* Where the edge from a behind the near plane to b in front of it crosses it.
+ * Always from the one to the other, so that neighbouring faces agree. */
+static void cross(struct Vertex* v, int* uv, struct Vertex* a, struct Vertex* b, struct Face* f, int i, int j){
+  int t = fx_div(NEAR-a->z,b->z-a->z);
+  v->x = a->x + FXMUL(b->x-a->x,t);
+  v->y = a->y + FXMUL(b->y-a->y,t);
+  v->z = NEAR;
+  v->r = a->r + FXMUL(b->r-a->r,t);
+  v->g = a->g + FXMUL(b->g-a->g,t);
+  v->b = a->b + FXMUL(b->b-a->b,t);
+  project_point(v);
+  uv[0] = f->u[i]+FXMUL(f->u[j]-f->u[i],t);
+  uv[1] = f->v[i]+FXMUL(f->v[j]-f->v[i],t);
+}
+
+/* Cut half `mid` of a face off at the near plane. What is left, up to four
+ * corners, becomes a face of its own. Returns 0 if nothing is. */
+int span_cut(struct Piece* o, struct Vertex* pts, struct Face* f, int mid){
+  int uv[8];
+  int n = 0;
+  int j = mid+1;
+  for (int i = 0; i <= mid+1; i += i == 0 ? mid : 1){
+    struct Vertex* a = pts+f->corner[i];
+    struct Vertex* b = pts+f->corner[j];
+    if ((a->z < NEAR) != (b->z < NEAR)){
+      if (b->z < NEAR) cross(o->v+n,uv+2*n,b,a,f,j,i);
+      else cross(o->v+n,uv+2*n,a,b,f,i,j);
+      ++n;
+    }
+    if (a->z >= NEAR){ o->v[n] = *a; uv[2*n] = f->u[i]; uv[2*n+1] = f->v[i]; ++n; }
+    j = i;
+  }
+  if (n < 3) return 0;
+  o->f.flags = f->flags;
+  o->f.tex = f->tex;
+  for (int i = 0; i < 4; ++i){
+    j = fx_min(i,n-1);
+    o->f.corner[i] = j;
+    o->f.u[i] = uv[2*j];
+    o->f.v[i] = uv[2*j+1];
+  }
+  return 1;
+}
+
+/* Ordinary faces go to facet.c (facet.s), and what of them reaches behind the near plane is cut off first. Faces of the film
+ * and of memory are painted here, unless they lie wholly beyond one screen edge. */
 void paint_face(struct Vertex* pts, struct Face* f, struct Picture* tex){
+  if (!(f->flags & FACE_SPECIAL)){
+    int halves = facet_face(pts,f,tex);
+    for (int i = 1; halves; ++i, halves >>= 1){
+      struct Piece piece;
+      if ((halves & 1) && span_cut(&piece,pts,f,i)) facet_face(piece.v,&piece.f,tex);
+    }
+    return;
+  }
   int out = pts[f->corner[0]].outside & pts[f->corner[2]].outside;
   if (!(out & pts[f->corner[1]].outside)) part(pts,f,tex,1);
   if (f->corner[2] != f->corner[3] && !(out & pts[f->corner[3]].outside)) part(pts,f,tex,2);
+}
+
+/* The same for one triangle of a figure, whose corners do not count in bytes. */
+void paint_three(struct Vertex* a, struct Vertex* b, struct Vertex* c, struct Face* f, struct Picture* tex){
+  if (!facet_three(a,b,c,f,tex)) return;
+  struct Vertex v[3];
+  v[0] = *a; v[1] = *b; v[2] = *c;
+  struct Face own;
+  own = *f;
+  own.corner[0] = 0; own.corner[1] = 1; own.corner[2] = own.corner[3] = 2;
+  paint_face(v,&own,tex);
 }

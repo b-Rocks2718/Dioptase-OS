@@ -1,7 +1,7 @@
 /* Clip the sampling interval near a light, preserving both winding and
  * texture phase. Distant stand-ins need only fit the file's local offsets.
  * Bisection across opposite edges keeps a road strip made of quads. */
-#define LIT_STEP 5
+static int lit_step=5; /* metres; more with -coarse: light in larger tiles, fewer corners */
 #define WALL_RANGE 8
 #define TILE 128 /* A whole period for both picture sizes in texture.h. */
 ARRAY(Prim, refined);
@@ -97,7 +97,7 @@ static void refine(Prim p,int style,int depth){
   V size=sub(hi,lo);
   p.mid=mul(add(lo,hi),.5);
   int split=!fits(size,p.mid,0);
-  if (!split && length>LIT_STEP && p.layer!=2 && !(p.flags&FACE_GLOW) &&
+  if (!split && length>lit_step && p.layer!=2 && !(p.flags&FACE_GLOW) &&
       ((p.flags&FACE_ROAD) || upright_wall(&p))){
     for (int i=0;i<lights.n;i++){
       Light l=lights.v[i];

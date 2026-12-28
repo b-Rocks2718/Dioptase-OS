@@ -54,12 +54,17 @@ def build_bram():
   add_car_greenhouse(m, 0.68, 0.20, -0.78, -1.16, 0.83, 1.38, 0.86, 0.70,
                      bone="body", c_pillar_w=0.18, has_b_pillar=True, glass=True, roof_part=MAT_WHITE)
 
-  # Dark cabin interior floor & seat backrest silhouette.
+  # Dark cabin interior floor & Sergeant Bram's shoulders/head/police cap visible through rear glass (12 tris).
   p0 = m.add_vert((-1.08, -0.78, 0.32), bone="body")
   p1 = m.add_vert((-1.08, 0.78, 0.32), bone="body")
   p2 = m.add_vert((0.58, 0.78, 0.32), bone="body")
   p3 = m.add_vert((0.58, -0.78, 0.32), bone="body")
   m.add_quad(p0, p1, p2, p3, part=MAT_UNDER, importance=0.3)
+  _hb = [(-0.34, 0.14, 0.82), (0.04, 0.14, 0.82), (0.04, 0.52, 0.82), (-0.34, 0.52, 0.82), (-0.34, 0.14, 0.82)]
+  _ht = [(-0.30, 0.18, 1.28), (0.00, 0.18, 1.28), (0.00, 0.48, 1.28), (-0.30, 0.48, 1.28), (-0.30, 0.18, 1.28)]
+  m.merge(quad_strip(_hb, _ht, bone="body", part=MAT_RIDER, flags=TRI_BOTH, importance=1.2))
+  v0, v1, v2, v3 = [m.add_vert(p, bone="body") for p in _ht[:4]]
+  m.add_quad(v0, v1, v2, v3, part=MAT_HELMET, importance=1.2)
 
   # Heavy steel front push-bar / ram guard + rear bumper.
   rx, fx = slices[0][0], slices[-1][0]
@@ -74,7 +79,7 @@ def build_bram():
     m.merge(box((-0.24, sgn * 0.40, 1.52), (0.20, 0.34, 0.14), bone="body",
                 part=MAT_LAMP_BLUE, lamp=bname, smooth=True, importance=1.5))
 
-  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=8)
+  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=6)
 
   # Quad front headlights + amber corner blinkers.
   fz = 0.57
@@ -160,6 +165,16 @@ def build_bram():
     rgb[is_b] = np.where((on_door | stripe)[:, None], wht, navy)
     is_paint[is_b] = ~(on_door | stripe)
     rgb[part == MAT_WHITE] = wht
+    # Bram's uniform shoulders, warm face, and peaked police cap inside rear glass.
+    is_r = (part == MAT_RIDER)
+    if np.any(is_r):
+      cap = P[is_r, 2] > 1.15
+      skin = (P[is_r, 2] > 0.98) & (~cap)
+      col = np.tile(np.array([0.14, 0.18, 0.30]), (int(is_r.sum()), 1))
+      col[skin] = np.array([0.84, 0.64, 0.48])
+      col[cap] = np.array([0.92, 0.94, 0.96])
+      rgb[is_r] = col
+    rgb[part == MAT_HELMET] = np.array([0.12, 0.16, 0.30])
 
     paint_wheel_materials(P, N, part, rgb, shine, wc, wr, rim_col=(0.24, 0.26, 0.30), spokes=6)
     paint_standard_lamps_and_glass(P, N, part, rgb, shine)
@@ -313,10 +328,17 @@ def build_veit():
   add_car_hull(m, slices, bone="body")
   add_car_greenhouse(m, 0.56, 0.26, -1.32, -1.66, 0.90, 1.56, 0.76, 0.64,
                      bone="body", c_pillar_w=0.14, has_b_pillar=True, glass=True)
-  # Roof mail/luggage basket rack on top!
+  # Roof mail/luggage basket rack + strapped black spare rally tyre on top (unmistakable tall alpine profile!).
   m.merge(box((-0.52, 0.0, 1.62), (1.28, 1.12, 0.10), bone="body", part=MAT_TRIM, smooth=True, importance=0.7))
+  m.merge(box((-0.78, -0.18, 1.76), (0.64, 0.64, 0.20), bone="body", part=MAT_ACCENT, smooth=True, importance=1.4))
+  # Veit's white rally helmet & shoulders visible through the tall rear hatch window (10 tris).
+  _vb = [(-0.46, 0.10, 0.92), (-0.08, 0.10, 0.92), (-0.08, 0.48, 0.92), (-0.46, 0.48, 0.92), (-0.46, 0.10, 0.92)]
+  _vt = [(-0.42, 0.14, 1.42), (-0.12, 0.14, 1.42), (-0.12, 0.44, 1.42), (-0.42, 0.44, 1.42), (-0.42, 0.14, 1.42)]
+  m.merge(quad_strip(_vb, _vt, bone="body", part=MAT_HELMET, flags=TRI_BOTH, importance=1.4))
+  v0, v1, v2, v3 = [m.add_vert(p, bone="body") for p in _vt[:4]]
+  m.add_quad(v0, v1, v2, v3, part=MAT_HELMET, importance=1.2)
 
-  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=8)
+  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=6)
   rx, fx = slices[0][0], slices[-1][0]
 
   # ONE BIG ROUND CENTRAL RALLY LAMP on the nose (`head_l` — brief: "one round lamp")!
@@ -371,12 +393,23 @@ def build_veit():
     opaque = np.ones(k, dtype=bool)
     is_paint = np.zeros(k, dtype=bool)
 
-    # Bright alpine postal yellow with snowy road-salt crust along the lower sills!
+    # Vivid alpine postal yellow with crisp lower road-salt frost on the bottom sill only!
     is_b = (part == MAT_BODY)
-    snow = smoothstep(0.46, 0.30, P[:, 2]) * 0.60
-    yell = np.array([0.96, 0.78, 0.14])
-    rgb[is_b] = yell[None, :] * (1.0 - snow[is_b, None]) + np.array([0.88, 0.92, 0.96])[None, :] * snow[is_b, None]
+    snow = smoothstep(0.40, 0.28, P[:, 2]) * 0.42
+    yell = np.array([0.98, 0.84, 0.08])
+    rgb[is_b] = yell[None, :] * (1.0 - snow[is_b, None]) + np.array([0.90, 0.94, 0.98])[None, :] * snow[is_b, None]
     is_paint[is_b] = True
+
+    # Roof spare rally wheel (dark tread with bright yellow rally rim) & Veit's crisp white helmet + red stripe!
+    is_a = (part == MAT_ACCENT)
+    if np.any(is_a):
+      r2 = (P[is_a, 0] + 0.78) ** 2 + (P[is_a, 1] + 0.18) ** 2
+      rgb[is_a] = np.where((r2 < 0.035)[:, None], np.array([0.96, 0.82, 0.12]), np.array([0.14, 0.14, 0.16]))
+    is_h = (part == MAT_HELMET)
+    if np.any(is_h):
+      stripe = np.abs(P[is_h, 1] - 0.29) < 0.04
+      rgb[is_h] = np.where(stripe[:, None], np.array([0.94, 0.18, 0.14]), np.array([0.96, 0.96, 0.96]))
+      shine[is_h] = 18
 
     paint_wheel_materials(P, N, part, rgb, shine, wc, wr, rim_col=(0.76, 0.78, 0.80), spokes=4)
     # Chunky silver snow-chain cross-links wrapped visibly across all 4 tyre treads!
@@ -420,18 +453,23 @@ def build_sal():
       (2.48,  0.04, 0.34, 0.08, 0.82, 0.06, 0.88, False),  # pointed boat bow!
   ]
   add_car_hull(m, slices, bone="body", front_part=MAT_HULL, rear_part=MAT_HULL)
-  # Car greenhouse perched cleanly atop the boat deck!
+  # Car greenhouse perched cleanly atop the boat deck + Sal's skipper cap & head inside rear window (10 tris)!
   add_car_greenhouse(m, 0.64, 0.20, -0.74, -1.04, 0.86, 1.44, 0.84, 0.68,
                      bone="body", c_pillar_w=0.14, has_b_pillar=True, glass=True)
-  # Stern brass propeller hub & rudder hanging below the boat transom!
+  _sb = [(-0.40, 0.12, 0.88), (-0.02, 0.12, 0.88), (-0.02, 0.48, 0.88), (-0.40, 0.48, 0.88), (-0.40, 0.12, 0.88)]
+  _st = [(-0.36, 0.16, 1.34), (-0.06, 0.16, 1.34), (-0.06, 0.44, 1.34), (-0.36, 0.44, 1.34), (-0.36, 0.16, 1.34)]
+  m.merge(quad_strip(_sb, _st, bone="body", part=MAT_RIDER, flags=TRI_BOTH, importance=1.2))
+  v0, v1, v2, v3 = [m.add_vert(p, bone="body") for p in _st[:4]]
+  m.add_quad(v0, v1, v2, v3, part=MAT_HELMET, importance=1.2)
+  # Stern brass propeller hub & wider rudder blades!
   rx, fx = slices[0][0], slices[-1][0]
-  m.merge(rod((rx + 0.04, 0.0, 0.36), (rx - 0.16, 0.0, 0.36), r0=0.06, r1=0.04, sides=5,
+  m.merge(rod((rx + 0.04, 0.0, 0.36), (rx - 0.20, 0.0, 0.36), r0=0.07, r1=0.05, sides=5,
               bone="body", part=MAT_ACCENT, smooth=True))
-  m.merge(quad_strip([(rx - 0.15, -0.18, 0.36), (rx - 0.15, 0.18, 0.36)],
-                     [(rx - 0.15, -0.18, 0.44), (rx - 0.15, 0.18, 0.44)],
+  m.merge(quad_strip([(rx - 0.19, -0.26, 0.36), (rx - 0.19, 0.26, 0.36)],
+                     [(rx - 0.19, -0.26, 0.46), (rx - 0.19, 0.26, 0.46)],
                      bone="body", part=MAT_ACCENT, flags=TRI_BOTH))
 
-  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=8)
+  add_four_wheels(m, fx_w, rx_w, tr, wr, ww, sides=6)
 
   # Front marine lamps mounted high on the flared bow deck + green diving fogs!
   for sgn, hl, fl in ((1.0, "head_l", "fog_l"), (-1.0, "head_r", "fog_r")):
@@ -485,18 +523,24 @@ def build_sal():
     opaque = np.ones(k, dtype=bool)
     is_paint = np.zeros(k, dtype=bool)
 
-    # Anti-fouling rust-red hull bottom below waterline (z < 0.56), sea-foam/slate upper hull & car roof!
+    # Anti-fouling rust-red hull bottom below waterline (z < 0.58), rich deep sea-emerald upper hull & car roof!
     is_b = (part == MAT_BODY) | (part == MAT_HULL)
     z = P[is_b, 2]
-    keel = z < 0.54
-    wline = (z >= 0.54) & (z < 0.60)
-    upper = np.array([0.42, 0.60, 0.58])
-    c = np.where(keel[:, None], np.array([0.64, 0.22, 0.18]), upper)
-    c = np.where(wline[:, None], np.array([0.92, 0.92, 0.88]), c)
+    keel = z < 0.58
+    wline = (z >= 0.58) & (z < 0.65)
+    upper = np.array([0.10, 0.56, 0.44])
+    c = np.where(keel[:, None], np.array([0.74, 0.22, 0.16]), upper)
+    c = np.where(wline[:, None], np.array([0.96, 0.96, 0.92]), c)
     rgb[is_b] = c
     is_paint[is_b] = (~keel) & (~wline)
 
-    rgb[part == MAT_ACCENT] = np.array([0.82, 0.66, 0.24])  # brass propeller
+    # Sal's warm face/sweater and crisp white skipper's cap inside rear glass.
+    is_r = (part == MAT_RIDER)
+    if np.any(is_r):
+      cap = P[is_r, 2] > 1.22
+      rgb[is_r] = np.where(cap[:, None], np.array([0.96, 0.96, 0.92]), np.array([0.82, 0.62, 0.46]))
+    rgb[part == MAT_HELMET] = np.array([0.96, 0.96, 0.92])
+    rgb[part == MAT_ACCENT] = np.array([0.92, 0.74, 0.24])  # bright brass propeller
     paint_wheel_materials(P, N, part, rgb, shine, wc, wr, rim_col=(0.66, 0.70, 0.72), spokes=4)
     paint_standard_lamps_and_glass(P, N, part, rgb, shine)
     # Underwater green-tinted diving fog lamps!

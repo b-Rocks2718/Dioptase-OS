@@ -3,6 +3,7 @@
  * therefore follow a bank or a loop without a special case for the roof.
  * Each process keeps its own pose scratch and recoloured palette. */
 #include "span.h"
+#include "facet.h"
 #include "plat.h"
 #include "figure.h"
 #include "figure_normals.h"
@@ -15,9 +16,11 @@ static int name_at[FIGURES_MAX];
 static unsigned char patch[4096];
 static struct Picture shadow;
 
+static int desk_set(void);
+
 /* Index the generated names and make a soft elliptical shadow once. */
 int figures_load(void){
-  if (FIG_COUNT > FIGURES_MAX) return -1;
+  if (FIG_COUNT > FIGURES_MAX || desk_set()) return -1;
   int pos = 0;
   for (int i = 0; i < FIG_COUNT; ++i){
     name_at[i] = pos;
@@ -129,33 +132,80 @@ void figure_lights(struct Frame* f){
   }
 }
 
-static struct Vertex scratch[FIG_VERTS];
-/* Projected corners stay immutable until every band is finished. The
- * shared slot contains no pointers into a process's private file maps. */
+/* The faces of a figure and the corners that they need: as made, or welded
+ * together for a distance. Every process makes its own when it first needs
+ * them and keeps them. */
+struct Shape {
+  int faces;                         /* negative: there is no such shape */
+  int corners;
+  struct FigTri* tri;                /* its corners count within `corner` */
+  short* corner;                     /* numbers in a pose, or NULL: all in order */
+};
+#define ON_TOP 0x4000                /* a corner of a lens, which the welded body must not swallow */
+/* Up to this radius in pixels the cells of a degree are not seen: they are
+ * an eighth, a quarter and a half of the radius wide. */
+#define WELDS 3
+static int blurred[WELDS] = {16,8,4};
+static struct Shape shapes[FIGURES_MAX][WELDS];
+
+/* The visible faces of the nearer figures and their projected corners, each worked out once by whoever claims it before
+ * the bands are drawn, and immutable until every band is finished. A slot contains no pointers into a process's private
+ * file maps. */
+#define POSES 16
+#define POSE_BANDS 8
 struct CarPose {
   int ready;
-  int first;
-  int last;
+  int count[POSE_BANDS];
+  short list[POSE_BANDS][FIG_TRIS];  /* solid faces first, then glass */
+  unsigned palette[256];
+  struct Pane pane[FIG_TRIS];
   struct Vertex point[FIG_VERTS];
 };
-static struct CarPose* car_pose;
-static struct FigureDraw* leading;
+static struct CarPose* poses;
+
+/* Private memory of a process that is too large to lie beside its code. */
+#define GRID 16384
+struct Desk {
+  struct CarPose own;                /* for whoever draws alone */
+  struct Vertex gleaming[FIG_VERTS]; /* the corners which shine, in the light of this band's lamps */
+  unsigned gleams[FIG_VERTS];        /* for which figure, a value of serial */
+  /* For welded(). */
+  short grid[GRID];
+  short rep[FIG_VERTS];
+  short lens[FIG_VERTS];             /* the same corner for a lens, or -1 */
+  struct FigTri tri[FIG_TRIS];
+  unsigned list[FIG_VERTS];
+};
+static struct Desk* desk;
+/* Every process needs one of its own, before its first figure. 0, or -1. */
+static int desk_set(void){
+  if (!desk) desk = (struct Desk*)plat_alloc(sizeof(struct Desk));
+  return desk ? 0 : -1;
+}
 
 /* Called by the parent in user mode before the crew forks. The direct
  * path needs no shared state and uses private scratch for every model. */
 int figure_pool(void){
-  car_pose = (struct CarPose*)plat_shared_pages(sizeof(struct CarPose));
-  return car_pose ? 0 : -1;
+  poses = (struct CarPose*)plat_shared_pages(POSES*sizeof(struct CarPose));
+  return poses ? 0 : -1;
 }
-static unsigned palette[256];
+static int prepared;                 /* this process draws a picture whose poses have been worked out */
+
+void figures_prepared(int are){ prepared = are; }
+/* The same for whoever else reads what the crew's preparation has left. */
+int bands_prepared(void){ return prepared; }
+
+/* Whether a figure does not have the colours of its file. */
+static int painted(struct FigHeader* h, struct FigureDraw* d){
+  return (d->paint >= 0 && h->paint_count) || d->look == LOOK_TINTED || d->look == LOOK_GHOST;
+}
 
 /* Preserve the value of paint swatches and their emissive bits. Other
  * colours, including glass and tyres, stay independent of the paint. */
-static void repaint(struct Picture* skin, struct FigHeader* h, struct FigureDraw* d){
-  *skin = skins[d->fig];
-  if ((d->paint < 0 || !h->paint_count) && d->look != LOOK_TINTED && d->look != LOOK_GHOST) return;
+static void repaint(unsigned* palette, struct FigHeader* h, struct FigureDraw* d){
+  unsigned* from = skins[d->fig].palette;
   for (int i = 0; i < 256; ++i){
-    unsigned w = skin->palette[i];
+    unsigned w = from[i];
     int value = fx_max(w >> 1 & 31,fx_max(w >> 11 & 31,w >> 21 & 31));
     unsigned out = w & 0x7c1f07c0;
     for (int j = 0; j < 3; ++j){
@@ -168,7 +218,6 @@ static void repaint(struct Picture* skin, struct FigHeader* h, struct FigureDraw
     }
     palette[i] = out;
   }
-  skin->palette = palette;
 }
 
 /* Draw the patch in the plane of the axles. A depth test in span.c
@@ -286,9 +335,52 @@ static void highlight(struct Vertex* p, int index, struct FigureDraw* d){
   p->b = fx_min(495,p->b+h->b);
 }
 
+/* How the corners of a pose get into the picture. */
+struct Moves {
+  int mat[9];                        /* packed coordinates to right, down and ahead in 1/65536 units */
+  int org[3];
+  int focal;                         /* sixteenths of a pixel */
+  unsigned* a;                       /* corners of the pose, */
+  unsigned* b;                       /* and of another one that is mixed in, or NULL */
+  int mix;
+  short* corner;                     /* which corners, or NULL: all in order */
+  unsigned char* normals;
+  struct Tint* lamp;                 /* the light that falls on the whole figure */
+  short* way;                        /* fig_normal, for the assembly */
+};
+#ifndef HOST_BUILD
+/* What corners() does, in facet.s. */
+void figure_corners(struct Vertex* out, int n, struct Moves* m);
+#else
+static void corners(struct Vertex* p, int n, struct Moves* m){
+  for (int k = 0; k < n; ++k, ++p){
+    int i = m->corner ? m->corner[k] & 0x3fff : k;
+    unsigned w = m->a[i];
+    int x = w & 1023;
+    int y = w >> 10 & 1023;
+    int z = w >> 20;
+    if (m->b){
+      w = m->b[i];
+      x += ((int)(w & 1023)-x)*m->mix >> 8;
+      y += ((int)(w >> 10 & 1023)-y)*m->mix >> 8;
+      z += ((int)(w >> 20)-z)*m->mix >> 8;
+    }
+    p->x = (m->org[0]+((m->mat[0]*x+m->mat[1]*y+m->mat[2]*z) >> 8)) >> 8;
+    p->y = (m->org[1]+((m->mat[3]*x+m->mat[4]*y+m->mat[5]*z) >> 8)) >> 8;
+    p->z = (m->org[2]+((m->mat[6]*x+m->mat[7]*y+m->mat[8]*z) >> 8)) >> 8;
+    project_point(p);
+    if (m->corner && (m->corner[k] & ON_TOP)) p->q += p->q >> 5;
+    int scale = 204+(fig_normal[m->normals[i]][2] >> 8);
+    p->r = fx_min(495,m->lamp->r*scale >> 8);
+    p->g = fx_min(495,m->lamp->g*scale >> 8);
+    p->b = fx_min(495,m->lamp->b*scale >> 8);
+  }
+}
+#endif
+
 /* Bake the camera and model axes into one matrix. One pose interpolation
  * then supplies a projected corner for every triangle that shares it. */
-static void transform(struct FigureDraw* d, struct FigHeader* h, unsigned char* normals, struct Vertex* vertex){
+static void transform(struct FigureDraw* d, struct FigHeader* h, unsigned char* normals, struct Shape* shape, struct Vertex* vertex){
   unsigned* a = (unsigned*)((char*)h+h->at_frames)+d->pose*h->nvert;
   unsigned* b = d->mix && (unsigned)d->pose2 < (unsigned)h->nframe ?
     (unsigned*)((char*)h+h->at_frames)+d->pose2*h->nvert : a;
@@ -307,121 +399,22 @@ static void transform(struct FigureDraw* d, struct FigHeader* h, unsigned char* 
     org[i] = (i == 0 ? o.x : i == 1 ? o.y : o.z)*256 + DOT(row,h->org)*d->scale;
     for (int j = 0; j < 3; ++j) row[j] = FXMUL(row[j]*4,step);
   }
-  for (int i = 0; i < h->nvert; ++i){
-    int x = a[i] & 1023;
-    int y = a[i] >> 10 & 1023;
-    int z = a[i] >> 20;
-    if (d->mix){
-      x += ((int)(b[i] & 1023)-x)*d->mix >> 8;
-      y += ((int)(b[i] >> 10 & 1023)-y)*d->mix >> 8;
-      z += ((int)(b[i] >> 20)-z)*d->mix >> 8;
-    }
-    struct Vertex* p = vertex+i;
-    p->x = (org[0]+((mat[0]*x+mat[1]*y+mat[2]*z) >> 8)) >> 8;
-    p->y = (org[1]+((mat[3]*x+mat[4]*y+mat[5]*z) >> 8)) >> 8;
-    p->z = (org[2]+((mat[6]*x+mat[7]*y+mat[8]*z) >> 8)) >> 8;
-    project_point(p);
-    int scale = 204+(fig_normal[normals[i]][2] >> 8);
-    p->r = fx_min(495,d->light.r*scale >> 8);
-    p->g = fx_min(495,d->light.g*scale >> 8);
-    p->b = fx_min(495,d->light.b*scale >> 8);
-  }
-}
-
-/* Worker zero takes this job before claiming road chunks. Its writes,
- * including ready, precede the sequentially consistent prepared barrier
- * in draw_band. Every reader has acquired that barrier before model().
- * Each process sets its own leading pointer, never shared between forks.
- * A host strip runs the same calls in order, starting with band zero. */
-void figure_prepare(struct Frame* f, int who){
-  leading = f->figure;
-  if (who) return;
-  car_pose->ready = 0;
-  if (!f->figures || leading->fig != FIG_SEVEN || leading->look != LOOK_PLAIN || !leading->scale) return;
-  struct FigHeader* h = figure_file(leading->fig);
-  if (!h || (unsigned)leading->pose >= (unsigned)h->nframe) return;
-  struct Vertex origin;
-  eye_point(&origin,leading->x,leading->y,leading->z);
-  if (origin.z*35 >= h->reach*drawing->cam.focal) return;
-  unsigned char* normals = (unsigned char*)h+h->at_normals+leading->pose*((h->nvert+3) & ~3);
-  transform(leading,h,normals,car_pose->point);
-  int first = VIEW_H*16;
-  int last = 0;
-  for (int i = 0; i < h->nvert; ++i){
-    struct Vertex* v = car_pose->point+i;
-    if (v->outside & BEHIND){ first = 0; last = VIEW_H*16; break; }
-    if (v->sy < first) first = v->sy;
-    if (v->sy > last) last = v->sy;
-  }
-  car_pose->first = (first+7) >> 4;
-  car_pose->last = (last+7) >> 4;
-  car_pose->ready = 1;
-}
-
-/* Draw an opaque shell and its interior first, then blend the glass
- * without changing depth. Figure indices can exceed the road's byte
- * indices, so gather only the three corners used by the current face. */
-static void model(struct FigureDraw* d, struct FigHeader* h){
-  struct Vertex* vertex = scratch;
-  if (d == leading && car_pose->ready){
-    if (end_row <= car_pose->first || top_row >= car_pose->last) return;
-    vertex = car_pose->point;
-  }
-  struct Picture skin;
-  repaint(&skin,h,d);
-  unsigned char* normals = (unsigned char*)h+h->at_normals+d->pose*((h->nvert+3) & ~3);
-  if (vertex == scratch) transform(d,h,normals,vertex);
-  unsigned mask = d->parts;
-  if (!(mask & FIG_PARTS_EXPLICIT)) mask |= h->default_parts;
-  struct Face f;
-  f.corner[0] = 0; f.corner[1] = 1; f.corner[2] = f.corner[3] = 2;
-  for (int pass = 0; pass <= 1; ++pass){
-    struct FigTri* t = (struct FigTri*)((char*)h+h->at_tris);
-    for (int i = 0; i < h->ntri; ++i, ++t){
-      if (!!(t->flags & TRI_GLASS) != pass) continue;
-      if (t->part && !(mask & (1u << (t->part-1)))) continue;
-      if (vertex[t->a].outside & vertex[t->b].outside & vertex[t->c].outside) continue;
-      /* Cull the backs and subpixel parts of a distant car before
-       * copying its three corners and evaluating paint highlights. */
-      struct Vertex* a = vertex+t->a;
-      struct Vertex* b = vertex+t->b;
-      struct Vertex* c = vertex+t->c;
-      if (!((a->outside|b->outside|c->outside) & BEHIND)){
-        /* Shared outcodes use the whole display. Exclude triangles
-         * outside this band before highlights and face conversion. */
-        if (vertex != scratch &&
-            ((a->sy < top_row*16 && b->sy < top_row*16 && c->sy < top_row*16) ||
-             (a->sy >= end_row*16 && b->sy >= end_row*16 && c->sy >= end_row*16))) continue;
-        if (((a->sy+7) >> 4) == ((b->sy+7) >> 4) && ((a->sy+7) >> 4) == ((c->sy+7) >> 4)) continue;
-        if (((a->sx+7) >> 4) == ((b->sx+7) >> 4) && ((a->sx+7) >> 4) == ((c->sx+7) >> 4)) continue;
-        if (!(t->flags & TRI_BOTH)){
-          int ax = b->sx-a->sx;
-          int ay = b->sy-a->sy;
-          int bx = c->sx-a->sx;
-          int by = c->sy-a->sy;
-          if (BACK_FACE(ax,ay,bx,by)) continue;
-        }
-      }
-      struct Vertex v[3];
-      v[0] = vertex[t->a]; v[1] = vertex[t->b]; v[2] = vertex[t->c];
-      if ((t->flags & TRI_SHINY) && d->shine){
-        highlight(v,normals[t->a],d);
-        highlight(v+1,normals[t->b],d);
-        highlight(v+2,normals[t->c],d);
-      }
-      f.u[0] = t->ua*32; f.v[0] = t->va*32;
-      f.u[1] = t->ub*32; f.v[1] = t->vb*32;
-      f.u[2] = t->uc*32; f.v[2] = t->vc*32;
-      f.flags = t->flags & TRI_BOTH ? FACE_BOTH : 0;
-      if (t->flags & TRI_CLEAR) f.flags |= FACE_CLEAR;
-      if (pass || d->look == LOOK_GHOST) f.flags |= CAST_GLASS;
-      if (t->lamp && (d->lamps & (1u << (t->lamp-1)))){
-        struct FigLamp* bulbs = (struct FigLamp*)((char*)h+h->at_lamps);
-        if (t->lamp <= h->nlamp && lens_level(bulbs[t->lamp-1].kind)) f.flags |= CAST_LENS;
-      }
-      paint_face(v,&f,&skin);
-    }
-  }
+  struct Moves m;
+  m.a = a;
+  m.b = d->mix ? b : NULL;
+  m.corner = shape->corner;
+  m.normals = normals;
+  m.mix = d->mix;
+  m.lamp = &d->light;
+  m.way = fig_normal[0];
+  for (int i = 0; i < 9; ++i) m.mat[i] = mat[i];
+  for (int i = 0; i < 3; ++i) m.org[i] = org[i];
+  m.focal = drawing->cam.focal*16;
+#ifndef HOST_BUILD
+  figure_corners(vertex,shape->corners,&m);
+#else
+  corners(vertex,shape->corners,&m);
+#endif
 }
 
 /* A distant vehicle needs the outline of its roof, deck and bumpers.
@@ -431,7 +424,7 @@ struct Profile {
   int rear; int nose; int half;
   int belt; int roof; int back; int front; int paint;
 };
-static struct Profile profiles[10] = {
+static struct Profile profiles[16] = {
   {-548,558,240,202,305,-218,14,0x23a},     /* Seven */
   {-565,585,236,197,312,-192,22,0xbbb},    /* Odette */
   {-574,565,230,231,384,-496,58,0x565},    /* estate */
@@ -441,8 +434,273 @@ static struct Profile profiles[10] = {
   {-580,578,245,235,420,-72,112,0x458},    /* pickup */
   {-1092,1092,303,392,697,-1086,1086,0x775}, /* bus */
   {-550,530,232,247,445,113,353,0x975},    /* milk float */
-  {-559,559,230,221,354,-200,41,0x28b}     /* taxi */
+  {-559,559,230,221,354,-200,41,0x28b},    /* taxi */
+  {-592,585,240,215,350,-230,50,0x853},    /* Bram */
+  {-285,270,70,200,350,-120,60,0x4a4},     /* Pim */
+  {-436,430,220,235,400,-330,60,0x3ce},    /* Veit */
+  {-610,600,250,220,370,-60,240,0x773},    /* Sal */
+  {-790,790,300,330,820,60,560,0x26d},     /* Haul */
+  {-548,558,240,202,305,-218,14,0x23a}     /* the other Seven */
 };
+
+/* Which of the profiles belongs to a figure, or -1: it is always drawn whole.
+ * So is Pim's motorbike: a box of panels looks like anything but that, and
+ * it is so short that it would be one from a few metres on. */
+static int profile_of(int fig){
+  if (fig <= FIG_TAXI) return fig;
+  return fig == FIG_BRAM ? 10 : fig == FIG_VEIT ? 12 : fig == FIG_SAL ? 13 : fig == FIG_HAUL ? 14 : fig == FIG_TWIN ? 15 : -1;
+}
+
+/* From this distance on a shell of panels stands for a car (distant), nearer
+ * a figure with fewer faces, and our own car is always whole. */
+#define SHELL_M 80
+static int far_away(struct FigureDraw* d, int z, int traffic){
+  return traffic && profile_of(d->fig) >= 0 && d->scale == 256 && d->look == LOOK_PLAIN && z >= SHELL_M*UNITS_PER_M;
+}
+
+int figure_jobs(struct Frame* f){ return fx_min(f->figures,POSES); }
+
+/* Private memory for shapes, side by side. It is never given back. */
+#define STORE 65536
+static void* store(int bytes){
+  static char* at;
+  static int left;
+  bytes = (bytes+3) & ~3;
+  if (bytes > left){
+    at = (char*)plat_alloc(STORE);
+    left = at ? STORE : 0;
+    if (!at || bytes > left) return NULL;
+  }
+  void* p = at;
+  at += bytes;
+  left -= bytes;
+  return p;
+}
+
+/* Whether three corners of the first pose, given one way and another, look
+ * to the same side. */
+static int same_side(unsigned* a, int* p, int* q){
+  int n[6], e[6];
+  for (int k = 0; k < 6; k += 3){
+    int* c = k ? q : p;
+    unsigned o = a[c[0]], u = a[c[1]], v = a[c[2]];
+    e[0] = (int)(u & 1023)-(int)(o & 1023); e[3] = (int)(v & 1023)-(int)(o & 1023);
+    e[1] = (int)(u >> 10 & 1023)-(int)(o >> 10 & 1023); e[4] = (int)(v >> 10 & 1023)-(int)(o >> 10 & 1023);
+    e[2] = (int)(u >> 20)-(int)(o >> 20); e[5] = (int)(v >> 20)-(int)(o >> 20);
+    n[k] = (e[1]*e[5]-e[2]*e[4]) >> 10;
+    n[k+1] = (e[2]*e[3]-e[0]*e[5]) >> 10;
+    n[k+2] = (e[0]*e[4]-e[1]*e[3]) >> 10;
+  }
+  return n[0]*n[3]+n[1]*n[4]+n[2]*n[5] > 0;
+}
+
+/* Far away several hundred corners project onto the same few pixels. Weld
+ * those of the first pose that share a cell of the packed cube, 64, 128 or
+ * 256 steps wide, onto that of them which is farthest from the middle, so
+ * that the outline stays. It is a real corner: movement, paint, texels and
+ * shading still follow the figure. A face that has turned over is seen
+ * from both sides. Lenses stay as they are, a little in front, as one has
+ * to see others brake. A degree that hardly saves anything does not exist. */
+static struct Shape* welded(struct FigHeader* h, int fig, int degree){
+  short* grid = desk->grid;
+  short* rep = desk->rep;
+  short* lens = desk->lens;
+  struct FigTri* tri = desk->tri;
+  unsigned* list = desk->list;
+  struct Shape* s = &shapes[fig][degree];
+  if (s->faces) return s->faces < 0 ? NULL : s;
+  s->faces = -1;
+  unsigned* a = (unsigned*)((char*)h+h->at_frames);
+  fill_words((unsigned*)grid,0,GRID/2);
+  int cell = 6+degree;
+  int least[3], most[3];
+  for (int j = 0; j < 3; ++j){ least[j] = 4096; most[j] = 0; }
+  for (int i = 0; i < h->nvert; ++i)
+    for (int j = 0; j < 3; ++j){
+      int p = a[i] >> (10*j) & (j == 2 ? 4095 : 1023);
+      if (p < least[j]) least[j] = p;
+      if (p > most[j]) most[j] = p;
+    }
+  int count = 0;
+  for (int i = 0; i < h->nvert; ++i){
+    int at = 0, far = 0;
+    for (int j = 0; j < 3; ++j){
+      int p = a[i] >> (10*j) & (j == 2 ? 4095 : 1023);
+      at = at << (j == 2 ? 6 : 4) | p >> cell;
+      far += fx_abs(p*2-least[j]-most[j]);
+    }
+    int k = grid[at];
+    if (!k){
+      grid[at] = k = ++count;
+      list[k-1] = 0;
+    }
+    /* The distance waits above the number until all have been seen. */
+    if (far >= (int)(list[k-1] >> 16)) list[k-1] = far << 16 | i;
+    rep[i] = k-1;
+    lens[i] = -1;
+  }
+  struct FigTri* t = (struct FigTri*)((char*)h+h->at_tris);
+  int n = 0;
+  for (int i = 0; i < h->ntri; ++i, ++t){
+    int x = rep[t->a], y = rep[t->b], z = rep[t->c];
+    if (t->lamp){
+      int c[3];
+      c[0] = t->a; c[1] = t->b; c[2] = t->c;
+      for (int k = 0; k < 3; ++k) if (lens[c[k]] < 0){
+        if (count == FIG_VERTS) return NULL;
+        list[count] = c[k] | ON_TOP;
+        lens[c[k]] = count++;
+      }
+      x = lens[t->a]; y = lens[t->b]; z = lens[t->c];
+    }
+    if (x == y || x == z || y == z) continue;
+    int was[3], is[3];
+    was[0] = t->a; was[1] = t->b; was[2] = t->c;
+    is[0] = list[x] & 0x3fff; is[1] = list[y] & 0x3fff; is[2] = list[z] & 0x3fff;
+    tri[n] = *t;
+    tri[n].a = x; tri[n].b = y; tri[n].c = z;
+    if (!same_side(a,was,is)) tri[n].flags |= TRI_BOTH;
+    ++n;
+  }
+  if (n < 8 || n*5 > h->ntri*4) return NULL;
+  s->tri = (struct FigTri*)store(n*sizeof(struct FigTri)+count*2);
+  if (!s->tri) return NULL;
+  s->corner = (short*)(s->tri+n);
+  for (int i = 0; i < n; ++i) s->tri[i] = tri[i];
+  for (int i = 0; i < count; ++i) s->corner[i] = list[i] & 65535;
+  s->corners = count;
+  s->faces = n;
+  return s;
+}
+
+/* Corners, colours and visible faces of a figure, for `hands` bands between
+ * `edges`. Its shape is as made if `whole`. */
+static void work_out(struct FigureDraw* d, struct FigHeader* h, struct CarPose* pose, int z, int whole, int hands, int* edges){
+  struct Shape made;
+  struct Shape* shape = &made;
+  made.faces = h->ntri; made.corners = h->nvert; made.corner = NULL;
+  made.tri = (struct FigTri*)((char*)h+h->at_tris);
+  if (!whole){
+    /* The coarsest that is fine enough, or the next one to it that exists. */
+    int radius = h->reach*d->scale/256*drawing->cam.focal/fx_max(z,1);
+    if (g_effort <= 3) radius = radius*5/8;   /* where time is short the coarser ones come sooner */
+    for (int k = WELDS-1; k >= 0; --k) if (radius < blurred[k]){
+      struct Shape* s = welded(h,d->fig,k);
+      if (s){ shape = s; break; }
+    }
+  }
+  if (painted(h,d)) repaint(pose->palette,h,d);
+  unsigned char* normals = (unsigned char*)h+h->at_normals+d->pose*((h->nvert+3) & ~3);
+  transform(d,h,normals,shape,pose->point);
+  for (int t = 0; t < hands; ++t) pose->count[t] = 0;
+  unsigned mask = d->parts;
+  if (!(mask & FIG_PARTS_EXPLICIT)) mask |= h->default_parts;
+  struct Vertex* vertex = pose->point;
+  int n = 0;
+  for (int pass = 0; pass <= 1; ++pass){
+    struct FigTri* t = shape->tri;
+    for (int i = 0; i < shape->faces; ++i, ++t){
+      if (!!(t->flags & TRI_GLASS) != pass) continue;
+      if (t->part && !(mask & (1u << (t->part-1)))) continue;
+      struct Vertex* a = vertex+t->a;
+      struct Vertex* b = vertex+t->b;
+      struct Vertex* c = vertex+t->c;
+      if (a->outside & b->outside & c->outside) continue;
+      int lo = 0;
+      int hi = VIEW_H;
+      if (!((a->outside|b->outside|c->outside) & BEHIND)){
+        int y = (a->sy+7) >> 4;
+        lo = hi = y;
+        y = (b->sy+7) >> 4;
+        if (y < lo) lo = y; else hi = y;
+        y = (c->sy+7) >> 4;
+        if (y < lo) lo = y; else if (y > hi) hi = y;
+        if (lo == hi) continue;
+        y = (a->sx+7) >> 4;
+        if (y == ((b->sx+7) >> 4) && y == ((c->sx+7) >> 4)) continue;
+        if (!(t->flags & TRI_BOTH)){
+          int ax = b->sx-a->sx;
+          int ay = b->sy-a->sy;
+          int bx = c->sx-a->sx;
+          int by = c->sy-a->sy;
+          if (BACK_FACE(ax,ay,bx,by)) continue;
+        }
+      }
+      struct Pane* p = pose->pane+n;
+      struct Face* f = &p->face;
+      f->u[0] = t->ua*32; f->v[0] = t->va*32;
+      f->u[1] = t->ub*32; f->v[1] = t->vb*32;
+      f->u[2] = t->uc*32; f->v[2] = t->vc*32;
+      int flags = t->flags & TRI_BOTH ? FACE_BOTH : 0;
+      if (t->flags & TRI_CLEAR) flags |= FACE_CLEAR;
+      if (pass || d->look == LOOK_GHOST) flags |= CAST_GLASS;
+      if (t->lamp && (d->lamps & (1u << (t->lamp-1)))){
+        struct FigLamp* bulbs = (struct FigLamp*)((char*)h+h->at_lamps);
+        if (t->lamp <= h->nlamp && lens_level(bulbs[t->lamp-1].kind)) flags |= CAST_LENS;
+      }
+      f->flags = flags;
+      p->corner[0] = t->a; p->corner[1] = t->b; p->corner[2] = t->c;
+      p->shiny = (t->flags & TRI_SHINY) && d->shine;
+      if (p->shiny){
+        for (int k = 0; k < 3; ++k)
+          p->normal[k] = normals[shape->corner ? shape->corner[p->corner[k]] & 0x3fff : p->corner[k]];
+      }
+      for (int k = 0; k < hands; ++k)
+        if (lo < edges[k+1] && hi > edges[k]) pose->list[k][pose->count[k]++] = n;
+      ++n;
+    }
+  }
+}
+
+/* Whoever claims a figure works it out for everybody. The writes,
+ * including ready, precede the sequentially consistent count of finished
+ * jobs in crew.c, and every reader has seen that complete before model().
+ * A host strip runs the same calls in order. Our own car, the first of all
+ * figures, keeps every face. */
+void figure_prepare(struct Frame* f, int i, int hands, int* edges){
+  struct CarPose* pose = poses+i;
+  struct FigureDraw* d = f->figure+i;
+  pose->ready = 0;
+  if (d->look == LOOK_NEAR || !d->scale) return;
+  struct FigHeader* h = figure_file(d->fig);
+  if (!h || (unsigned)d->pose >= (unsigned)h->nframe) return;
+  if (!draw_sees(d->x,d->y,d->z,(h->reach+h->height/2)*d->scale)) return;
+  struct Vertex origin;
+  eye_point(&origin,d->x,d->y,d->z);
+  if (far_away(d,origin.z,i != 0)) return;
+  work_out(d,h,pose,origin.z,i == 0,hands,edges);
+  pose->ready = 1;
+}
+
+static int here;                     /* the band that this process draws */
+void figure_band(int which){ here = which; }
+
+/* Light the corners of a shining face with this band's lamps, each of them once. */
+static void gleam(struct CarPose* pose, struct Pane* p, struct FigureDraw* d){
+  for (int i = 0; i < 3; ++i){
+    int k = p->corner[i];
+    if (desk->gleams[k] == serial) continue;
+    desk->gleams[k] = serial;
+    struct Vertex* v = desk->gleaming+k;
+    *v = pose->point[k];
+    highlight(v,p->normal[i],d);
+  }
+}
+
+/* Draw what has been worked out: an opaque shell and its interior first,
+ * then the glass, which does not change the depth. */
+static void model(struct FigureDraw* d, struct FigHeader* h, struct CarPose* pose, int which){
+  struct Picture skin;
+  skin = skins[d->fig];
+  if (painted(h,d)) skin.palette = pose->palette;
+  int n = pose->count[which];
+  short* next = pose->list[which];
+  if (d->shine){
+    highlights(d,road_lights);
+    for (int i = 0; i < n; ++i) if (pose->pane[next[i]].shiny) gleam(pose,pose->pane+next[i],d);
+  }
+  facet_panes(pose->pane,next,n,pose->point,desk->gleaming,&skin);
+}
 
 /* A small convex panel has at most two intersections on each raster
  * row. Store them at pixel centres and interpolate reciprocal depth,
@@ -518,11 +776,8 @@ static void belt(struct FigureDraw* d, struct Vertex* v, int rear, int front, in
  * half-length falls below 35 pixels. Keep the first car at that
  * threshold even when traffic starts using shells a little closer. */
 static int distant(struct FigureDraw* d, struct FigHeader* h, int z, int traffic){
-  int pixels = 35;
-  if (traffic && g_effort <= 2) pixels += (3-g_effort)*6;
-  if ((unsigned)d->fig > FIG_TAXI || d->scale != 256 || d->look != LOOK_PLAIN ||
-      z*pixels < h->reach*drawing->cam.focal || z < h->reach+UNITS_PER_M) return 0;
-  struct Profile* p = profiles+d->fig;
+  if (!far_away(d,z,traffic)) return 0;
+  struct Profile* p = profiles+profile_of(d->fig);
   struct Vertex v[28];
   int w = p->half;
   int back = fx_max(p->rear,p->back-145);
@@ -586,7 +841,8 @@ static int distant(struct FigureDraw* d, struct FigHeader* h, int z, int traffic
 }
 
 /* Draw farther figures first so nearer windscreens include the traffic
- * behind them. Each visible object is transformed only once per band. */
+ * behind them. What the crew's preparation has worked out is only painted here; everything else, and all of it without a
+ * crew, is worked out first. */
 void figures_draw(struct Frame* f, int row0, int row1, int near){
   int order[DRAWN_FIGURES];
   int distance[DRAWN_FIGURES];
@@ -612,7 +868,14 @@ void figures_draw(struct Frame* f, int row0, int row1, int near){
     struct FigHeader* h = files[d->fig];
     if (!near && d->look != LOOK_GHOST && distance[i] < 40*UNITS_PER_M) shade_ground(d,h);
     if (!near && distant(d,h,distance[i],order[i] != 0)) continue;
-    if (d->shine) highlights(d,road_lights);
-    model(d,h);
+    if (prepared && order[i] < POSES && poses[order[i]].ready){
+      struct CarPose* pose = poses+order[i];
+      if (pose->count[here]) model(d,h,pose,here);
+      continue;
+    }
+    int whole[2];
+    whole[0] = 0; whole[1] = VIEW_H;
+    work_out(d,h,&desk->own,distance[i],near || order[i] == 0,1,whole);
+    model(d,h,&desk->own,0);
   }
 }

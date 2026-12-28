@@ -2,10 +2,9 @@
  * chosen; what lies behind is the game itself, standing still. The title is no picture of its own: our
  * car stands where the night goes on, and the eye goes round it. */
 #include "menu.h"
-#include "hud.h"
+#include "panel.h"
 #include "save.h"
 #include "radio.h"
-#include "icons.h"
 #include "plat.h"
 
 #define LINES_MOST 7
@@ -47,17 +46,23 @@ void menu_open(int which){
   }
 }
 
+static int keys_night;               /* which page of keys: that of the Grand Prix, 1 that of the night */
+
 int menu_page(void){ return page; }
 
 /* The words of the open page; returns how many lines there are. */
 static int words(char** w){
   int n = 0;
   if (page == PAGE_TITLE){
-    if (have) w[n++] = "Go on";
-    w[n++] = have ? "Another night" : "Drive";
+    w[n++] = "Grand Prix";
+    w[n++] = "The Night";
     w[n++] = "Keys";
     w[n++] = "Settings";
     w[n++] = "Leave";
+  } else if (page == PAGE_NIGHT){
+    w[n++] = "Go on";
+    w[n++] = "Another night";
+    w[n++] = "Back";
   } else if (page == PAGE_PAUSE){
     w[n++] = "Go on";
     w[n++] = "Glove box";
@@ -104,12 +109,25 @@ static int back(void){
 /* A line of the title or the pause has been chosen. */
 static int choose(char* what){
   sound(SFX_MENU_PICK);
+  if (*what == 'G' && what[1] == 'r'){
+    page = PAGE_NONE;
+    return MENU_PRIX;
+  }
+  if (*what == 'T'){
+    if (have){
+      turn_to(PAGE_NIGHT);
+      return MENU_STAYS;
+    }
+    page = PAGE_NONE;
+    return MENU_NEW;
+  }
+  if (*what == 'B' && what[1] == 'a') return back();
   if (*what == 'G' && what[1] == 'o'){
-    int title = page == PAGE_TITLE;
+    int title = page == PAGE_NIGHT;
     page = PAGE_NONE;
     return title ? MENU_GO_ON : MENU_DRIVES_ON;
   }
-  if (*what == 'D' || *what == 'B'){
+  if (*what == 'B'){
     page = PAGE_NONE;
     return MENU_NEW;
   }
@@ -374,8 +392,12 @@ int menu_beat(struct Input* in){
     box_beat(in);
     return MENU_STAYS;
   }
-  if (page == PAGE_KEYS) return in->pressed & ~(IN_GAS | IN_LEFT | IN_RIGHT | IN_BRAKE) ? back() : MENU_STAYS;
-  if (page == PAGE_TITLE && beats < 40) return MENU_STAYS;
+  if (page == PAGE_KEYS){
+    /* From the title there are two pages of them, side by side. */
+    if (before == PAGE_TITLE && in->pressed & (IN_LEFT | IN_RIGHT)) keys_night = !keys_night, sound(SFX_MENU_MOVE);
+    return in->pressed & ~(IN_GAS | IN_LEFT | IN_RIGHT | IN_BRAKE | IN_UP | IN_DOWN) ? back() : MENU_STAYS;
+  }
+  if (page == PAGE_TITLE && beats < 12) return MENU_STAYS;
   if (in->pressed & (IN_DOWN | IN_BRAKE)) at = (at + 1) % n, sound(SFX_MENU_MOVE);
   else if (in->pressed & (IN_UP | IN_GAS)) at = (at + n - 1) % n, sound(SFX_MENU_MOVE);
   if (page == PAGE_SETTINGS && at < 3){
@@ -390,6 +412,21 @@ int menu_beat(struct Input* in){
   if (!(in->pressed & IN_OK)) return MENU_STAYS;
   if (page == PAGE_SETTINGS) return back();
   return choose(w[at]);
+}
+
+/* The keys of the Grand Prix, where some of them do something else than at night. */
+#define PRIX_KEYS 10
+static void prix_keys_draw(struct Frame* f){
+  static short icon[PRIX_KEYS] = {ICON_KEY_W, ICON_KEY_A, ICON_KEY_SPACE, 0, ICON_KEY_SHIFT, ICON_KEY_F, 0, ICON_KEY_Q, ICON_KEY_Z, ICON_KEY_P};
+  static short second[PRIX_KEYS] = {ICON_KEY_S, ICON_KEY_D, 0, 0, 0, 0, 0, ICON_KEY_E, ICON_KEY_C, 0};
+  static char* does[PRIX_KEYS] = {"go, brake", "steer", "in a bend: hold, drift, let go", "as the ground ends: a trick", "overdrive", "play the cassette",
+    "hold: drag it as a shield", "throw the car aside", "look back, another view", "pause"};
+  for (int i = 0; i < PRIX_KEYS; ++i){
+    int y = 40 + i * 17;
+    if (icon[i]) hud_icon(f, icon[i], 58, y, 0);
+    if (second[i]) hud_icon(f, second[i], 73, y, 0);
+    ink_text(f, ICON_NOTE, 106, y + 2, does[i], icon[i] ? INK_WHITE : INK_SOFT, 0);
+  }
 }
 
 #define KEY_ROWS 10
@@ -407,10 +444,10 @@ static void keys_draw(struct Frame* f){
   does[5] = st.parts & PART_OLD_LAMPS ? "flash; held, the old lamps" : "flash the lamps";
   does[6] = "next cassette";
   does[7] = "look back";
-  does[8] = "other eye";
+  does[8] = "another view";
   does[9] = "map, pause";
   for (int i = 0; i < KEY_ROWS; ++i){
-    int y = 30 + i * 18;
+    int y = 40 + i * 17;
     if (i == 4 && !(st.parts & PART_SHUNT)){
       /* Somebody out there still has that one. */
       hud_icon(f, icon[i], 62, y, 11);
@@ -424,34 +461,55 @@ static void keys_draw(struct Frame* f){
   }
 }
 
+/* The rows of a page on its pane, and the light that glides behind the chosen one. */
+static void rows_draw(struct Frame* f, char** w, int n, int x, int y, int wide){
+  row_light(f, 200 + page, x + 3, y + 3 + at * LINE_HIGH, wide - 6, LINE_HIGH, GLASS_WARM, INK_AMBER);
+  hud_tinted(f, ICON_SIGN_POINTER, x + 10 + (fx_sin(beats * 900) >> 13), y + 7 + at * LINE_HIGH, INK_WHITE, 0);
+  for (int i = 0; i < n; ++i) ink_text(f, ICON_SPORT, x + 24, y + 5 + i * LINE_HIGH, w[i], i == at ? INK_GOLD : INK_SOFT, 0);
+}
+
+/* The title: the name flies in over our car, then the pane opens at its side. */
+static void title_draw(struct Frame* f, char** w, int n){
+  int in = 256 - ease_in(beats, 26), y = VIEW_H - 14 - n * LINE_HIGH;
+  hud_icon(f, ICON_TITLE, 40 + in, 14 - in / 2, 0);
+  if (beats < 24) return;
+  if (pane_opens(f, 10, y, 138, n * LINE_HIGH + 6, GLASS_DUSK, INK_AMBER, 1, beats - 24)) rows_draw(f, w, n, 10, y, 138);
+  ink_right(f, ICON_NOTE, 314, 224, "a demo by Claude Opus 5.6", INK_PALE);
+}
+
+/* Every other page of rows stands in the middle; the settings have their values at the right. */
+static void list_draw(struct Frame* f, char** w, int n){
+  int wide = page == PAGE_SETTINGS ? 214 : 190, x = (VIEW_W - wide) / 2, y = 118 - n * LINE_HIGH / 2;
+  if (!pane_opens(f, x, y - 3, wide, n * LINE_HIGH + 12, GLASS_DUSK, INK_AMBER, 1, beats)) return;
+  rows_draw(f, w, n, x, y, wide);
+  if (page != PAGE_SETTINGS) return;
+  for (int i = 0; i < 2; ++i) gauge_draw(f, x + 112, y + 8 + i * LINE_HIGH, 88, 8, settings[i + 1] * 32, 0, at == i ? INK_GOLD : INK_AMBER, 11);
+  ink_right(f, ICON_SPORT, x + 200, y + 5 + 2 * LINE_HIGH, settings[SET_SHAKE] ? "YES" : "NO", at == 2 ? INK_GOLD : INK_AMBER);
+}
+
 void menu_draw(struct Frame* f){
   if (!page) return;
   char* w[LINES_MOST];
   int n = words(w);
   if (page != PAGE_TITLE) hud_dim(f, 0, 0, VIEW_W, VIEW_H, page == PAGE_PAUSE || page == PAGE_SURE ? 9 : 5);
   if (page == PAGE_KEYS){
-    keys_draw(f);
+    int night = keys_night || before != PAGE_TITLE;
+    if (before == PAGE_TITLE) for (int i = 0; i < 2; ++i){
+      int x = 58 + i * 126;
+      if (i == night) pane_draw(f, x - 10, 14, i ? 104 : 118, 17, GLASS_WARM, INK_AMBER, 1);
+      ink_text(f, ICON_SPORT, x, 17, i ? "THE NIGHT" : "GRAND PRIX", i == night ? INK_GOLD : INK_DULL, 0);
+    }
+    if (night) keys_draw(f);
+    else prix_keys_draw(f);
     return;
   }
   if (page == PAGE_BOX){
     box_draw(f);
     return;
   }
-  int top = page == PAGE_TITLE ? 236 - 12 - n * LINE_HIGH : 118 - n * LINE_HIGH / 2;
-  int fade = page == PAGE_TITLE ? fx_clamp(16 - (beats - 30) / 3, 0, 16) : 0;
   if (page == PAGE_TITLE){
-    hud_icon(f, ICON_TITLE, 40, 16, fx_clamp(16 - beats / 3, 0, 16));
-    hud_icon(f, ICON_MADE_BY, 85, 98, fade);
+    title_draw(f, w, n);
+    return;
   }
-  for (int i = 0; i < n; ++i){
-    int wide = hud_width(ICON_MENU, w[i]);
-    int x = page == PAGE_TITLE ? 24 : (VIEW_W - wide) / 2;
-    int y = top + i * LINE_HIGH;
-    /* A shadow, so that it can be read over a bright sky. */
-    hud_text(f, ICON_MENU, x + 1, y + 1, w[i], 0x211, fade);
-    hud_text(f, ICON_MENU, x, y, w[i], i == at ? 0x7DF : 0xBAA, fade);
-    if (i == at) hud_icon(f, beats >> 4 & 1 ? ICON_MENU_MARK_ON : ICON_MENU_MARK_OFF, x - 17, y, fade);
-    if (page == PAGE_SETTINGS && i < 2) for (int k = 0; k < 8; ++k) hud_icon(f, k < settings[i + 1] ? ICON_LAMP_ON : ICON_LAMP_OFF, x + wide + 10 + k * 7, y + 3, 0);
-    if (page == PAGE_SETTINGS && i == 2) hud_icon(f, settings[3] ? ICON_LAMP_ON : ICON_LAMP_OFF, x + wide + 10, y + 3, 0);
-  }
+  list_draw(f, w, n);
 }

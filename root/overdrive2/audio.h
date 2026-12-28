@@ -155,7 +155,14 @@ void audio_other(int slot, int kind, int speed, int dist_m, int closing, int pan
 #define MUSIC_TITLE 22               /* title: engine off, evening, 24 bars standalone */
 #define MUSIC_HOME 23                /* last road: bare title piece shedding voices by layer */
 #define MUSIC_CREDITS 24             /* end: morning, everybody together */
-#define MUSIC_COUNT 25
+/* Grand Prix music (25..30). */
+#define MUSIC_GP_LAMP 25             /* Lamp Cup: sunny, bright coastal sprint (148 BPM) */
+#define MUSIC_GP_NEON 26             /* Neon Cup: electric wet night synth drive (154 BPM) */
+#define MUSIC_GP_SNOW 27             /* Snow Cup: crisp alpine rush with bells (150 BPM) */
+#define MUSIC_GP_MIDNIGHT 28         /* Midnight Cup: dark driving choir-pad sprint (160 BPM) */
+#define MUSIC_GP_MENU 29             /* Grand Prix title and menu paddock groove (138 BPM) */
+#define MUSIC_GP_RESULTS 30          /* Grand Prix race results cooldown groove (128 BPM) */
+#define MUSIC_COUNT 31
 
 #define MUSIC_CASSETTE_FIRST 1
 #define MUSIC_CASSETTE_COUNT 14
@@ -181,6 +188,11 @@ void audio_tune(int piece);
 
 /* Set active layer bitmask for the current piece; fades softly both up and down. */
 void audio_layers(int mask);
+
+/* Toggle Grand Prix last-lap mode: on=1 plays a 1-bar fanfare then pitches the
+ * active piece up one whole tone (+2 semitones) and speeds it up by ~8%.
+ * Resets automatically on audio_music() or audio_last_lap(0). */
+void audio_last_lap(int on);
 
 /* Shape the radio signal: `reception` 0..255 (255 clean, lower adds static),
  * `tunnel` 0..255 (thins radio bandwidth and adds tunnel crackle), `stall`
@@ -242,6 +254,25 @@ int audio_say_busy(void);
  * 6 (slight kink, shortest); `flags` is a bitmask of PACE_*. */
 void audio_pace(int dir, int grade, int flags);
 
+/* Grand Prix driver indices matching g_drivers[0..11] in gp_driver.c. */
+#define SHOUT_KIT 0
+#define SHOUT_ODETTE 1
+#define SHOUT_BRAM 2
+#define SHOUT_INES 3
+#define SHOUT_TWINS 4
+#define SHOUT_VEIT 5
+#define SHOUT_SAL 6
+#define SHOUT_SEVEN 7
+#define SHOUT_OLE 8
+#define SHOUT_BELL 9
+#define SHOUT_REX 10
+#define SHOUT_LOU 11
+#define SHOUT_COUNT 12
+
+/* Speak a brief character shout (< 0.4 s) for a Grand Prix driver (0..11):
+ * `hit` is 0 when passing us and 1 when hit or spun. Zero idle CPU cost. */
+void audio_shout(int driver, int hit);
+
 /* ---- Acoustic spaces and continuous ambient beds ----------------------- */
 
 /* Acoustic spaces: 0..4 match ROOM_* in road_format.h so sample->room can be
@@ -282,7 +313,9 @@ void audio_room(int kind);
 #define HUM_TRACTOR 16               /* daytime: distant lazy two-cylinder farm tractor chugging */
 #define HUM_CHILDREN 17              /* daytime: distant village voices and playful laughter */
 #define HUM_CROWD 18                 /* old ring stands: warm distant 40-year-old crowd cheer */
-#define HUM_COUNT 19
+#define HUM_GP_GHOST 19              /* GP ghost lamp: airy light-body shimmer while active */
+#define HUM_GP_BUS 20                /* GP night bus: heavy diesel bus engine while riding */
+#define HUM_COUNT 21
 
 /* Update a continuous ambient or set-piece hum (near: 0 silent .. 255 close). */
 void audio_hum(int which, int near);
@@ -366,10 +399,61 @@ void audio_hum(int which, int near);
 #define SFX_BARK 75                  /* friendly village dog double bark */
 #define SFX_MOPED_HORN 76            /* cheeky little high-pitched moped horn */
 #define SFX_LAUGH_FAR 77             /* three people laughing warmly far away in the night */
-#define SFX_COUNT 78
+/* Grand Prix race effects (78..96). */
+#define SFX_GP_COUNT 78              /* start gantry lamp beat (3, 2, 1; one a second) */
+#define SFX_GP_GO 79                 /* green gantry go signal surge */
+#define SFX_GP_BULB 80               /* bulb picked up (use audio_bulb(count) for rising pitch) */
+#define SFX_GP_TAPE_TAKE 81          /* cassette snatched from road into radio deck */
+#define SFX_GP_TAPE_RATTLE 82        /* ~1 s cassette-deck reel rattle while picking item */
+#define SFX_GP_TAPE_LOCK 83          /* crisp deck latch click when item locks in */
+#define SFX_GP_PAD 84                /* speed pad electric floor boost whoosh */
+#define SFX_GP_HOP 85                /* short springy suspension hop */
+#define SFX_GP_TRICK 86              /* bright mid-air ramp trick flourish */
+#define SFX_GP_TRICK_LAND 87         /* trick landing thump with crisp boost snap */
+#define SFX_GP_SLINGSHOT 88          /* slipstream air-pocket break and forward surge */
+#define SFX_GP_SPIN 89               /* blow impact and spinning tumble */
+#define SFX_GP_WINCH 90              /* breakdown lorry hook clank and electric winch hoist */
+#define SFX_GP_PLACE_UP 91           /* very short rising glint on gaining a place */
+#define SFX_GP_PLACE_DOWN 92         /* very short falling sigh on losing a place */
+#define SFX_GP_LAP 93                /* crossing the lap line chime */
+#define SFX_GP_LAST_LAP_BELL 94      /* bright double trackside bell for the last lap */
+#define SFX_GP_FINISH 95             /* checkered finish line celebratory chord */
+#define SFX_GP_FLARE_WARN 96         /* short crisp incoming-flare warning chirp */
+/* Grand Prix pickup effects (97..115). */
+#define SFX_GP_NITRO 97              /* nitro flame burst and turbine surge */
+#define SFX_GP_FLARE_LAUNCH 98       /* flare striker pop and whistling launch */
+#define SFX_GP_FLARE_PASS 99         /* flare zipping past our car with Doppler hiss */
+#define SFX_GP_FLARE_HIT 100         /* flare crack-pop detonation and sizzle */
+#define SFX_GP_OIL_GLUG 101          /* oil can glugging onto the asphalt */
+#define SFX_GP_OIL_SLIP 102          /* tyres hydroplaning and skidding through oil */
+#define SFX_GP_WORKS_DROP 103        /* roadworks cones and barrier clattering down */
+#define SFX_GP_WORKS_CRASH 104       /* smashing through cones and wooden barrier */
+#define SFX_GP_ROPE_THROW 105        /* tow rope whip-zing and hook clamping on */
+#define SFX_GP_ROPE_TAUT 106         /* steel tow cable pulling taut under tension */
+#define SFX_GP_ROPE_RELEASE 107      /* tow rope snapping free into slingshot pass */
+#define SFX_GP_MEGA_HORN 108         /* massive shockwave horn throwing nearby cars aside */
+#define SFX_GP_BLACKOUT_ON 109       /* blackout breaker cut and lamps dying out */
+#define SFX_GP_BLACKOUT_SPUTTER 110  /* ~3 s misfiring engine sputter during blackout */
+#define SFX_GP_BLACKOUT_BACK 111     /* blackout ending: relay click and power restoring */
+#define SFX_GP_GHOST_ON 112          /* ghost lamp turning light and ethereal */
+#define SFX_GP_GHOST_OFF 113         /* ghost lamp settling back into solid car */
+#define SFX_GP_BUS_DOOR 114          /* night bus pneumatic doors hissing shut */
+#define SFX_GP_BUS_HORN 115          /* night bus huge cheerful double blast horn */
+/* Grand Prix jingles (116..122). */
+#define SFX_GP_WIN 116               /* 1st place race win triumphant fanfare (~2.6 s) */
+#define SFX_GP_PODIUM 117            /* 2nd/3rd place warm celebratory cadence (~2.1 s) */
+#define SFX_GP_BACK 118              /* 4th..12th place kind, jaunty, warm cadence (~1.9 s) */
+#define SFX_GP_CUP_WIN 119           /* cup won grand drive-of-honour fanfare (~5.4 s) */
+#define SFX_GP_RECORD 120            /* new track record sparkling ascending chime (~1.5 s) */
+#define SFX_GP_POINT_TICK 121        /* crisp short tick as race points count up */
+#define SFX_GP_POINTS_DONE 122       /* warm confirming chime when point count finishes */
+#define SFX_COUNT 123
 
 /* Play a one-shot sound effect at loudness 0..255 (0 is ignored). */
 void audio_effect(int sound, int loud);
+
+/* Play a bulb-pickup chime rising cleanly with `count` (1..10 in hand). */
+void audio_bulb(int count);
 
 /* Sound a blinker tick: `side` is -1 (left), 0 (hazard), or 1 (right); `rival`
  * is 0 for our car and 1 for a rival's warning blinker. */

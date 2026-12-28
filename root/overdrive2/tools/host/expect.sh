@@ -7,6 +7,7 @@ OS_ROOT="$(cd "$ROOT/../.." && pwd)"
 PLAY="$ROOT/build/host/play"
 OK="$OS_ROOT/tests/overdrive2_guest.ok"
 BEATS="${1:-1500}"
+RACE=3100                            # from the grid once round
 
 make -C "$ROOT" build/host/play >/dev/null
 
@@ -21,11 +22,13 @@ check flats $BEATS
 check pass $BEATS
 check tide $BEATS
 check ring $BEATS
+check gp_test $RACE
+check gp_signal $RACE
 EOF
 
 "$PLAY" -root "$ROOT" -pics "$TMP_DIR" "$SCRIPT" | awk '/^overdrive2: / { print "*** " $0 }' > "$TMP_DIR/ok.tmp"
-if [ "$(wc -l < "$TMP_DIR/ok.tmp")" -ne 7 ]; then
-  echo "expect.sh: expected 7 region lines from host player" >&2
+if [ "$(wc -l < "$TMP_DIR/ok.tmp")" -ne 9 ]; then
+  echo "expect.sh: expected 7 region lines and 2 races from host player" >&2
   cat "$TMP_DIR/ok.tmp" >&2
   exit 1
 fi

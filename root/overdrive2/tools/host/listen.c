@@ -140,13 +140,16 @@ static void run_order(char** f, int n){
   else if (!strcmp(what, "music")) synth_music(a);
   else if (!strcmp(what, "tune")) synth_tune(a);
   else if (!strcmp(what, "layers")) synth_layers(a);
+  else if (!strcmp(what, "lastlap")) synth_last_lap(a);
   else if (!strcmp(what, "radio")) synth_radio(a, b, c);
   else if (!strcmp(what, "say")) synth_say(a, n > 4 ? f[4] : "", b);
   else if (!strcmp(what, "saystop")) synth_say_stop();
   else if (!strcmp(what, "pace")) synth_pace(a, b, c);
+  else if (!strcmp(what, "shout")) synth_shout(a, b);
   else if (!strcmp(what, "room")) synth_room(a);
   else if (!strcmp(what, "hum")) synth_hum(a, b);
   else if (!strcmp(what, "effect")) synth_effect(a, n > 3 ? b : 255);
+  else if (!strcmp(what, "bulb")) synth_bulb(a);
   else if (!strcmp(what, "blinker")) synth_blinker(a, b);
   else if (!strcmp(what, "levels")) synth_levels(a, b);
   else {

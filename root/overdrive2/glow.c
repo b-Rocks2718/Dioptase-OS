@@ -114,6 +114,7 @@ static int clip_side(int p, int q, int* t0, int* t1){
 /* A round glow, or a ring. */
 static void round_glow(struct Glow* g, int x, int y, int near, int r, int row0, int row1){
   unsigned shade[64];
+  int deep_in = g->kind == GLOW_RING ? 40 * 64 : 0;      /* nearer the middle than the root of this a ring shows nothing */
   int y0 = fx_max(row0, (y - r + 7) >> 4);
   int y1 = fx_min(row1, ((y + r + 7) >> 4));
   int x0 = fx_max(0, (x - r + 7) >> 4);
@@ -128,7 +129,25 @@ static void round_glow(struct Glow* g, int x, int y, int near, int r, int row0, 
     int dy = (row * 16 + 8 - y) * k2 >> 8;
     unsigned short* pic = g_pic + row * VIEW_W;
     unsigned short* deep = g_deep + row * VIEW_W;
-    for (int col = x0; col < x1; ++col){
+    int lo = x0, hi = x1, gap = x1, on = x1;
+    if (r > 400){
+      /* Of a large one take only the columns between its rims, and leave out the inside of a ring: the horn's rings may
+       * be wider than the picture. All bounds are a step too wide; what a pixel gets is still decided below. */
+      int left = 4096 - dy * dy;
+      if (left <= 0) continue;
+      int reach = (fx_isqrt(left) + 2) * 256 / k2;
+      lo = fx_max(x0, (x - reach) >> 4);
+      hi = fx_min(x1, ((x + reach) >> 4) + 1);
+      left = deep_in - dy * dy;
+      if (left > 9){
+        reach = (fx_isqrt(left) - 2) * 256 / k2;
+        gap = fx_max(lo, ((x - reach) >> 4) + 1);
+        on = fx_min(hi, (x + reach) >> 4);
+      }
+    }
+    for (int col = lo; col < hi; ++col){
+      if (col == gap && on > gap) col = on;
+      if (col >= hi) break;
       int dx = (col * 16 + 8 - x) * k2 >> 8;
       int k = (dx * dx + dy * dy) >> 6;
       if (k > 63 || (!g->over && deep[col] > near)) continue;
@@ -163,7 +182,8 @@ static void square(struct Glow* g, int x, int y, int near, int r, int row0, int 
 /* A stroke between two points of the picture, r wide to each side, brightest along its
  * middle, with nearness interpolated from near0 to near1. */
 static void stroke(int x0, int y0, int near0, int x1, int y1, int near1, int r, int colour, int over, int row0, int row1){
-  unsigned shade[64];
+  static unsigned shade[64];
+  static int shaded = -1;            /* the colour of that table */
   int dx = x1 - x0;
   int dy = y1 - y0;
   int len = fx_hypot(dx, dy);
@@ -172,7 +192,11 @@ static void stroke(int x0, int y0, int near0, int x1, int y1, int near1, int r, 
   int left = fx_max(0, (fx_min(x0, x1) - r + 7) >> 4);
   int right = fx_min(VIEW_W, (fx_max(x0, x1) + r + 7) >> 4);
   if (top >= end || left >= right) return;
-  for (int k = 0; k < 64; ++k) shade[k] = dimmed(colour, k < 8 ? 16 : fall[k] + 2);
+  /* What covers has one colour. Sparks of one kind come one after the other. */
+  if (!(colour & STROKE_COVERS) && colour != shaded){
+    for (int k = 0; k < 64; ++k) shade[k] = dimmed(colour, k < 8 ? 16 : fall[k] + 2);
+    shaded = colour;
+  }
   int ux = len ? dx * 256 / len : 256;
   int uy = len ? dy * 256 / len : 0;
   int dn = len ? (near1 - near0) * 256 / len : 0;
@@ -211,7 +235,6 @@ static void stroke(int x0, int y0, int near0, int x1, int y1, int near1, int r, 
 }
 
 
-int light_count;
 struct Glow lights[LIGHT_SLOTS];
 
 /* This pool belongs to the worker, never to the shared Frame. */
@@ -227,7 +250,7 @@ void light_put(int x, int y, int z, int size, int colour, int mirrors){
 /* The beam texture is an envelope along the road times the overlapping
  * lobes of the working lamps. A broken lamp leaves a notch in that edge. */
 static unsigned char cone[2][4096];
-static unsigned beam_col[16];
+static unsigned beam_col[16];        /* the channels a byte apart, as facet.s wants them */
 static struct Picture beam_tex;
 static int pattern[2];
 static int burning[2];
@@ -237,7 +260,7 @@ static int burning[2];
  * separately. The longitudinal envelope is independent of lamp count. */
 static void focus(struct Beam* b){
   int colour = display_colour(b->colour,1,0);
-  for (int k = 0; k < 16; ++k) beam_col[k] = dimmed(colour,k);
+  for (int k = 0; k < 16; ++k) beam_col[k] = (dimmed(colour,k)*0x1001) & 0xf0f0f;
   int slot = b->lamps == 2 && !b->left_out;
   beam_tex.palette = beam_col;
   beam_tex.level[0] = cone[slot];
@@ -269,26 +292,52 @@ static void focus(struct Beam* b){
   }
 }
 
+/* Where a beam lies in the picture: its left and its right edge at every
+ * road sample, and how far along the texture each of these is. */
+#define STRIP_NODES 64               /* 250 m, more than any lamp reaches */
+struct Strip {
+  int count;
+  struct Vertex v[128];              /* two a node */
+  int uv[STRIP_NODES];
+};
+static struct Strip strip;           /* for whoever draws without a crew */
+/* One for each beam of the picture, for all bands. A job of the crew's
+ * preparation fills it in; its writes precede the count of finished jobs,
+ * and nobody draws before that is complete. NULL without a crew. */
+static struct Strip* strips;
+
+/* A stroke of the frame in the picture, cut to what can be seen, and a glow.
+ * They cover rows top to end; none if that is not more. */
+struct Line { int x0; int y0; int near0; int x1; int y1; int near1; int r; int top; int end; };
+struct Point { int x; int y; int near; int unit; int top; int end; };
+/* For all bands like the strips, filled in by the crew's preparation. */
+struct Sparks {
+  struct Line line[STROKES_MAX];
+  struct Point point[GLOWS_MAX];
+};
+static struct Sparks* sparks;
+
+/* Reserve them before the workers are forked. */
+int beam_pool(void){
+  strips = (struct Strip*)plat_shared_pages(BEAMS_MAX*sizeof(struct Strip));
+  sparks = (struct Sparks*)plat_shared_pages(sizeof(struct Sparks));
+  return strips && sparks ? 0 : -1;
+}
+
 /* Sample a strip one road interval at a time, crossing ordinary junctions
  * in either direction. Follow curvature even when the road stands on end. */
-static void beam(struct Beam* b){
+static void beam_nodes(struct Beam* b, struct Strip* to){
+  to->count = 0;
   if (!b->lamps || b->reach <= 0 || (unsigned)b->edge >= (unsigned)g_region.head->nedge) return;
-  focus(b);
   int wide = g_region.edges[b->edge].flags & EDGE_WIDE;
-  struct Vertex v[4];
-  struct Face f;
+  struct Vertex* v = to->v;
   struct Spot s;
   s.edge = b->edge;
   s.along = b->along;
   s.across = b->across;
   s.over = 0;
   s.yaw = b->way < 0 ? ANGLE_HALF : 0;
-  f.flags = FACE_BOTH | CAST_BEAM;
-  f.u[0] = f.u[1] = 0;
-  f.u[2] = f.u[3] = 63*32;
-  int old = 0;
   int way = b->way;
-  int prev = 0;
   struct Lie l;
   int ahead[3], right[3], origin[3];
   if (wide){
@@ -302,7 +351,7 @@ static void beam(struct Beam* b){
     for (int k = 0; k < 3; ++k) l.right[k] = right[k];
     way = 1;
   }
-  for (int dist = 0; ; dist = fx_min(b->reach,dist+SAMPLE_M)){
+  for (int dist = 0; to->count < STRIP_NODES; dist = fx_min(b->reach,dist+SAMPLE_M)){
     if (wide){
       l.x = origin[0]+BYDIR(M(2+dist),ahead[0]);
       l.y = origin[1]+BYDIR(M(2+dist),ahead[1]);
@@ -314,25 +363,42 @@ static void beam(struct Beam* b){
     }
     int width = M(1) + M(b->wide)/b->reach*dist;
     int slide = wide ? 0 : BYDIR(M(dist),fx_sin(b->yaw));
-    int next = old ^ 2;
-    for (int side = 0; side < 2; ++side){
+    for (int side = 0; side < 2; ++side, ++v){
       int dx = way*(slide+(side ? width : -width));
-      eye_point(v+next+side,l.x+BYDIR(dx,l.right[0]),l.y+BYDIR(dx,l.right[1]),l.z+BYDIR(dx,l.right[2]));
-      v[next+side].r = v[next+side].g = v[next+side].b = 0;
-      project_point(v+next+side);
+      eye_point(v,l.x+BYDIR(dx,l.right[0]),l.y+BYDIR(dx,l.right[1]),l.z+BYDIR(dx,l.right[2]));
+      v->r = v->g = v->b = 0;
+      project_point(v);
     }
-    int uv = dist*(63*32)/b->reach;
-    if (dist){
-      f.corner[0] = old; f.corner[1] = next;
-      f.corner[2] = next+1; f.corner[3] = old+1;
-      f.v[0] = f.v[3] = prev;
-      f.v[1] = f.v[2] = uv;
-      paint_face(v,&f,&beam_tex);
-    }
+    to->uv[to->count++] = dist*(63*32)/b->reach;
     if (dist == b->reach) break;
-    prev = uv;
-    old = next;
     s.along += way*M(fx_min(SAMPLE_M,b->reach-dist));
+  }
+}
+
+/* The job of the crew's preparation for beam i, with the scene selected. */
+void beam_prepare(int i){ beam_nodes(drawing->beam+i,strips+i); }
+
+/* Lay what is seen of a beam in this band over the road. */
+static void beam(struct Beam* b, struct Strip* at){
+  int ready = 0;
+  struct Face f;
+  f.flags = FACE_BOTH | CAST_BEAM;
+  f.u[0] = f.u[1] = 0;
+  f.u[2] = f.u[3] = 63*32;
+  f.corner[0] = 0; f.corner[1] = 2; f.corner[2] = 3; f.corner[3] = 1;
+  for (int i = 0; i+1 < at->count; ++i){
+    struct Vertex* v = at->v+2*i;
+    if (!((v[0].outside | v[1].outside | v[2].outside | v[3].outside) & BEHIND)){
+      int top = top_row*16;
+      int end = end_row*16;
+      if (v[0].sy < top && v[1].sy < top && v[2].sy < top && v[3].sy < top) continue;
+      if (v[0].sy >= end && v[1].sy >= end && v[2].sy >= end && v[3].sy >= end) continue;
+    }
+    if (!ready) focus(b);
+    ready = 1;
+    f.v[0] = f.v[3] = at->uv[i];
+    f.v[1] = f.v[2] = at->uv[i+1];
+    paint_face(v,&f,&beam_tex);
   }
 }
 
@@ -438,7 +504,14 @@ static void reflection(struct Glow* g, struct Lie* road){
 void draw_shine(void){
   if (!g_region.head || (unsigned)drawing->cam.edge >= (unsigned)g_region.head->nedge) return;
   if (band_materials & FACE_ROAD)
-    for (int i = 0; i < drawing->nbeam; ++i) beam(drawing->beam+i);
+    for (int i = 0; i < drawing->nbeam; ++i){
+      struct Strip* at = strips+i;
+      if (!bands_prepared()){
+        at = &strip;
+        beam_nodes(drawing->beam+i,at);
+      }
+      beam(drawing->beam+i,at);
+    }
   if (!drawing->hour.wet || !(band_materials & FACE_WET)) return;
   struct Spot s;
   struct Lie l;
@@ -448,12 +521,77 @@ void draw_shine(void){
   road_lie(&l,&s);
   for (int i = 0; i < light_count; ++i) if (lights[i].mirrors) reflection(lights+i,&l);
 }
-/* Clip luminous strokes and point effects to this band of the picture. */
-void glows_draw(struct Frame* f, int row0, int row1){
+/* Find a stroke in the picture. */
+static void line_find(struct Frame* f, struct Stroke* s, struct Line* o){
+  int ax;
+  int ay;
+  int az;
+  int bx;
+  int by;
+  int bz;
+  o->top = o->end = 0;
+  to_eye(s->x0, s->y0, s->z0, s->over, &ax, &ay, &az);
+  to_eye(s->x1, s->y1, s->z1, s->over, &bx, &by, &bz);
+  if (az < 256 && bz < 256) return;
+  if (az < 256) clip_near(&ax, &ay, &az, bx, by, bz);
+  else if (bz < 256) clip_near(&bx, &by, &bz, ax, ay, az);
   int x;
   int y;
   int near;
   int unit;
+  int x1;
+  int y1;
+  int near1;
+  int unit1;
+  from_eye(f, ax, ay, az, &x, &y, &near, &unit);
+  from_eye(f, bx, by, bz, &x1, &y1, &near1, &unit1);
+  int r = fx_clamp(s->size * ((unit + unit1) >> 1) >> 8, 12, 320);
+  int pad = r + 32;
+  int t0 = 0;
+  int t1 = 16384;
+  int dx = x1 - x;
+  int dy = y1 - y;
+  if (!clip_side(-dx, x + pad, &t0, &t1) || !clip_side(dx, VIEW_W * 16 + pad - x, &t0, &t1)) return;
+  if (!clip_side(-dy, y + pad, &t0, &t1) || !clip_side(dy, VIEW_H * 16 + pad - y, &t0, &t1)) return;
+  o->x0 = x + MULH(dx << 2, t0 << 16);
+  o->y0 = y + MULH(dy << 2, t0 << 16);
+  int n = near + MULH((near1 - near) << 2, t0 << 16);
+  o->near0 = n + (n >> 5);
+  o->x1 = x + MULH(dx << 2, t1 << 16);
+  o->y1 = y + MULH(dy << 2, t1 << 16);
+  n = near + MULH((near1 - near) << 2, t1 << 16);
+  o->near1 = n + (n >> 5);
+  o->r = r;
+  o->top = (fx_min(o->y0,o->y1) - r + 7) >> 4;
+  o->end = (fx_max(o->y0,o->y1) + r + 7) >> 4;
+}
+
+/* Find a glow in the picture. At speed a round one is drawn out by up to a
+ * quarter of its way from the middle, up to 64 sixteenths wide. */
+static void point_find(struct Frame* f, struct Glow* g, struct Point* o){
+  o->top = o->end = 0;
+  if (!project(f, g->x, g->y, g->z, g->over, &o->x, &o->y, &o->near, &o->unit)) return;
+  int r = fx_clamp(g->size * o->unit >> 8, 64, 8192);
+  int y = o->y+((o->y-VIEW_H*8)*drawing->rush >> 10);
+  o->top = (fx_min(o->y,y) - r - 9) >> 4;
+  o->end = (fx_max(o->y,y) + r + 23) >> 4;
+}
+
+/* The jobs of the crew's preparation: up to sixteen strokes or glows each. */
+#define BUNCH 16
+int glow_jobs(struct Frame* f){ return (f->strokes+BUNCH-1)/BUNCH+(f->glows+BUNCH-1)/BUNCH; }
+void glow_prepare(struct Frame* f, int i){
+  int lines = (f->strokes+BUNCH-1)/BUNCH;
+  if (i < lines){
+    for (int k = i*BUNCH; k < f->strokes && k < (i+1)*BUNCH; ++k) line_find(f,f->stroke+k,sparks->line+k);
+    return;
+  }
+  i -= lines;
+  for (int k = i*BUNCH; k < f->glows && k < (i+1)*BUNCH; ++k) point_find(f,f->glow+k,sparks->point+k);
+}
+
+/* Clip luminous strokes and point effects to this band of the picture. */
+void glows_draw(struct Frame* f, int row0, int row1){
   if ((band_materials & FACE_WET) && drawing->hour.wet && g_region.head && (unsigned)drawing->cam.edge < (unsigned)g_region.head->nedge){
     struct Spot s;
     struct Lie l;
@@ -463,46 +601,28 @@ void glows_draw(struct Frame* f, int row0, int row1){
     road_lie(&l,&s);
     for (int i = 0; i < f->glows; ++i) if (f->glow[i].mirrors) reflection(f->glow+i,&l);
   }
+  int ready = bands_prepared();
   for (int i = 0; i < f->strokes; ++i){
     struct Stroke* s = &f->stroke[i];
-    int ax;
-    int ay;
-    int az;
-    int bx;
-    int by;
-    int bz;
-    to_eye(s->x0, s->y0, s->z0, s->over, &ax, &ay, &az);
-    to_eye(s->x1, s->y1, s->z1, s->over, &bx, &by, &bz);
-    if (az < 256 && bz < 256) continue;
-    if (az < 256) clip_near(&ax, &ay, &az, bx, by, bz);
-    else if (bz < 256) clip_near(&bx, &by, &bz, ax, ay, az);
-    int x1;
-    int y1;
-    int near1;
-    int unit1;
-    from_eye(f, ax, ay, az, &x, &y, &near, &unit);
-    from_eye(f, bx, by, bz, &x1, &y1, &near1, &unit1);
-    int r = fx_clamp(s->size * ((unit + unit1) >> 1) >> 8, 12, 320);
-    int pad = r + 32;
-    int t0 = 0;
-    int t1 = 16384;
-    int dx = x1 - x;
-    int dy = y1 - y;
-    if (!clip_side(-dx, x + pad, &t0, &t1) || !clip_side(dx, VIEW_W * 16 + pad - x, &t0, &t1)) continue;
-    if (!clip_side(-dy, y + pad, &t0, &t1) || !clip_side(dy, VIEW_H * 16 + pad - y, &t0, &t1)) continue;
-    int nx0 = x + MULH(dx << 2, t0 << 16);
-    int ny0 = y + MULH(dy << 2, t0 << 16);
-    int nn0 = near + MULH((near1 - near) << 2, t0 << 16);
-    int nx1 = x + MULH(dx << 2, t1 << 16);
-    int ny1 = y + MULH(dy << 2, t1 << 16);
-    int nn1 = near + MULH((near1 - near) << 2, t1 << 16);
-    stroke(nx0, ny0, nn0 + (nn0 >> 5), nx1, ny1, nn1 + (nn1 >> 5), r, s->colour, s->over, row0, row1);
+    struct Line own;
+    struct Line* at = &own;
+    if (ready) at = sparks->line+i;
+    else line_find(f,s,&own);
+    if (at->top >= row1 || at->end <= row0) continue;
+    stroke(at->x0,at->y0,at->near0,at->x1,at->y1,at->near1,at->r,s->colour,s->over,row0,row1);
   }
   for (int i = 0; i < f->glows + light_count; ++i){
     struct Glow* g = i < f->glows ? f->glow+i : lights+(i-f->glows);
-    if (!project(f, g->x, g->y, g->z, g->over, &x, &y, &near, &unit)) continue;
+    struct Point own;
+    struct Point* at = &own;
+    if (ready && i < f->glows) at = sparks->point+i;
+    else point_find(f,g,&own);
+    if (at->top >= row1 || at->end <= row0) continue;
+    int x = at->x;
+    int y = at->y;
+    int near = at->near;
     if (!g->over && near < snow_limit) continue;
-    int r = g->size * unit >> 8;
+    int r = g->size * at->unit >> 8;
     if (i >= f->glows && g_effort <= 6 && near < DEEP_AT_1M/(60+15*g_effort) && r < 24) continue;
     if (g->kind == GLOW_ROUND && drawing->rush > 0 && (g_effort > 3 || near >= DEEP_AT_1M/22)){
       int k = drawing->rush;

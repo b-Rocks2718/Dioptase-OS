@@ -2,6 +2,7 @@
 # lamps, fights until it is won and never is set down anywhere.
 title
 wait 1
+press j
 press !
 trace 1
 go Corniche.1 600
