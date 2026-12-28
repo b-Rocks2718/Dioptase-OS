@@ -56,7 +56,43 @@
  *   lightkeep FILE        write the light in the air to a file
  *   lightdiff FILE        and say where it is another now
  *   save, load
- *   ready                 print "ready": for programs that talk with this one */
+ *   ready                 print "ready": for programs that talk with this one
+ *
+ * In the sandbox (-sand SEED, or -sand SEED survival) all places are those of the window
+ * (win.h) but where it says so:
+ *
+ *   sand SEED [survival]  begin a new world there
+ *   goto X Z [Y]          be at a place of the world, on the ground unless it says how high
+ *   realm N X Z [Y]       the same in another realm: 0 the Surface, 1 the Hollow, 2 the Edge
+ *   hour N                it is that time, in 24ths of a day; 0 is sunrise, 16 sunset
+ *   have ITEM N           (for tests) so many of an item, by number or by the name of a block
+ *   mob KIND [N]          (for tests) that many of a kind of creature, close by
+ *   weather N             0 as it comes, 1 clear, 2 clouds, 3 it falls; at once
+ *   loot ITEM N           (for tests) so many of it fall out of the air three blocks ahead
+ *   hurt N                (for tests) lose so many points of health
+ *   nearest BLOCK [HIGH]  the three nearest of that kind that can be seen from some side, no more
+ *                         than so many blocks above or below
+ *   bar HEART LIFE MOST   (for tests) a guardian's bar for half a second
+ *   sandset NAME VALUE    (for tests) tools, lantern, hearts, health, most, level, day, beaten,
+ *                         beings (1: all are known), hints (-1: none is needed)
+ *   sandtell              where one is in the world, the hour, health and pack
+ *   sandsum SEED          sums over the land of a seed (s_check.c), as geode2 sandsum prints them
+ *   realm N [X Z]         to another realm: 0 the Surface, 1 the Hollow, 2 the Edge
+ *   wintest N SEED        run about at random until the window has moved N times, and compare
+ *                         it with one that is brought up new (wintest.c)
+ *   keepcut N SEED        change and save a world N times, half of them without coming to the end
+ *   sandsave, sandload    save it, go on with what is saved
+ *   key NAME [N]          press a key N times: a letter, a figure, tab enter back space, up
+ *                         down left right
+ *   type WORD             letter by letter
+ *   point X Y             the mouse is there in the picture
+ *   click X Y [right] [shift] [N]   and a button is pressed there, for N ticks
+ *   wheel N               so many steps of it, towards oneself positive
+ *   page NUMBER           a page of menu.h (PAGE_*) opens and gets what key, type, point and
+ *                         click do, until it says that something is to be done
+ *   sandshot              keep a small view of the world, as leaving it does
+ *   arena, foes, ...      fights: see fights.h
+ *   recipes               can everything be made, and nothing out of nothing? (recipes.h) */
 #include "host.h"
 #include "../../game.h"
 #include "../../body.h"
@@ -64,8 +100,14 @@
 #include "../../assets.h"
 #include "../../blocks.h"
 #include "../../replay.h"
+#include "../../sand.h"
+#include "../../menu.h"
+#include "../../s_lore.h"
+#include "../../far.h"
+#include "../../s_mob.h"
 
 char* fgets(char* s, int n, void* f);
+char* strstr(const char* a, const char* b);
 void* fdopen(int fd, const char* mode);
 double strtod(const char* s, char** end);
 int abs(int a);
@@ -88,6 +130,10 @@ static int whale_brace_until;        /* tick until which an active whale call ne
 static int whale_last_ballast = -1;  /* ballast seen on previous tick to tell weight cuts from calls */
 static int whale_last_call;
 static int whale_last_breach;
+
+static void tell_sand(void);
+int win_test(int shifts, unsigned seed, int every);
+int keep_cut_test(int times, unsigned seed);
 
 /* Find the active whale body, or -1 if this world has none. */
 static int find_whale_body(void){
@@ -137,20 +183,33 @@ static void whale_watch_reset(void){
 
 static const char* world_names[WORLD_COUNT] = {"island", "underwood", "still_sea", "drift", "works", "hush", "sampler", "ember", "nursery", "obsidian", "rind", "meadow", "hearts"};
 
-static void shoot(const char* path, int zoom){
-  if (record) return;
-  game_draw(&frame);
-  g_view = frame.view;
+static int pages_shown;             /* a page of the menus is open */
+
+/* Draw what is in a frame into `picture`. */
+static void render(struct Frame* f){
+  g_view = f->view;
   g_sky_pix = g_view->sky;
-  render_begin(&frame.cam);
-  models_begin(&frame);
+  render_begin(&f->cam);
+  models_begin(f);
   for (int i = 0; i < g_view->item_count; ++i){
     render_item(i);
     models_item(i);
   }
   render_present(picture, 0, VIEW_H);
-  overlay_begin(&frame);
-  overlay_rows(&frame, picture, 0, VIEW_H);
+  overlay_begin(f);
+  overlay_rows(f, picture, 0, VIEW_H);
+}
+
+static void shoot(const char* path, int zoom){
+  if (record) return;
+  game_draw(&frame);
+  if (pages_shown){
+    frame.flats = 0;
+    frame.box = 0;
+    pages_draw(&frame);
+  }
+  render(&frame);
+  if (sand_on && lore_wants()) lore_shot(picture);
   host_png(path, picture, VIEW_W, VIEW_H, zoom);
 }
 
@@ -206,6 +265,20 @@ static void watch_calls(void){
 
 /* One tick with these keys down. */
 static void tick(int keys, int turn, int look){
+  if (pages_shown){
+    in.held = keys;
+    in.pressed = keys & ~last_keys;
+    last_keys = keys;
+    g_ticks += 1;
+    int what = pages_tick(&in);
+    if (what) printf("the page says %d\n", what);
+    if (what == PAGES_WORLD && pages_world()) printf("no world\n");
+    if (what) pages_shown = 0;
+    in.scroll = 0;
+    in.key = 0;
+    in.cross = 0;
+    return;
+  }
   in.held = keys;
   in.pressed = keys & ~last_keys;
   in.turn = turn;
@@ -220,6 +293,8 @@ static void tick(int keys, int turn, int look){
   watch_calls();
   in.slot = 0;
   in.scroll = 0;
+  in.key = 0;
+  in.cross = 0;
   int wi = find_whale_body();
   if (wi >= 0){
     int calls = stand_in_heard[SFX_WHALE_CALL];
@@ -237,6 +312,45 @@ static void tick(int keys, int turn, int look){
     sprintf(path, "%s/film%04d.png", pics, film_count++);
     shoot(path, 1);
   }
+}
+
+/* A key of the sandbox by its name, down for four ticks. */
+static void press_key(const char* name){
+  int key = name[1] ? 0 : name[0];
+  int hold = 0;
+  int cross = 0;
+  if (!strcmp(name, "tab")) key = KEY_TAB;
+  if (!strcmp(name, "enter")) key = UI_KEY_ENTER;
+  if (!strcmp(name, "back")) key = UI_KEY_BACK;
+  if (!strcmp(name, "space")) key = ' ';
+  if (!strcmp(name, "right")) cross = 1;
+  if (!strcmp(name, "left")) cross = 2;
+  if (!strcmp(name, "down")) cross = 4;
+  if (!strcmp(name, "up")) cross = 8;
+  if (key == KEY_TAB || key == 'b') hold = IN_PALETTE;
+  if (key == 'm') hold = IN_MAP;
+  if (key == 'n') hold = IN_BOOK;
+  if (key == 'v') hold = IN_PICK;
+  if (key == 'g') hold = IN_BUILD;
+  if (key == 'u') hold = IN_UNDO;
+  if (key == 'y') hold = IN_REDO;
+  if (key == 'z') hold = IN_ROOT;
+  if (key == 'x') hold = IN_BELL;
+  if (key == 't') hold = IN_TIME;
+  if (key == 'f') hold = IN_FLY;
+  if (key == 'e' || key == UI_KEY_ENTER) hold = IN_USE;
+  if (key == 'p' || key == UI_KEY_BACK) hold = IN_MENU;
+  if (key == 'w') hold = IN_FORWARD;
+  if (key == 'a') hold = IN_LEFT;
+  if (key == 's') hold = IN_BACK;
+  if (key == 'd') hold = IN_RIGHT;
+  if (key >= '1' && key <= '9') in.slot = key - '0';
+  in.key = key;
+  for (int i = 0; i < 4; ++i){
+    in.cross = cross;
+    tick(hold, 0, 0);
+  }
+  tick(0, 0, 0);
 }
 
 /* The controls that letters stand for. */
@@ -846,6 +960,10 @@ static void compare_light(const char* path, int keep){
   printf("corners: %d of %d seen are others (glow at most by %d of 63), %d of them in sun or openness\n", corners, seen, corner_most, worst);
 }
 
+#include "sand_names.h"
+#include "recipes.h"
+#include "fights.h"
+
 static void command(char* line, int number){
   char* p = line;
   char word[32];
@@ -1036,13 +1154,131 @@ static void command(char* line, int number){
       player_place(x, y, z, yaw);
       whale_watch_reset();
     }
+  } else if (!strcmp(word, "sand")){
+    sand_new(0, "TEST", (unsigned)v[0], strstr(rest, "survival") ? SB_SURVIVAL : SB_CREATIVE, SB_NORMAL);
+  } else if (!strcmp(word, "goto")){
+    sand_travel(win_realm, (int)v[0], (int)v[2], (int)v[1]);
+    for (int i = 0; i < 60; ++i) tick(0, 0, 0);
+  } else if (!strcmp(word, "realm")){
+    sand_travel((int)v[0], (int)v[1], (int)v[3], (int)v[2]);
+    for (int i = 0; i < 60; ++i) tick(0, 0, 0);
+  } else if (!strcmp(word, "hour")) sky_hour((int)(v[0] * DAY_TICKS / 24));
+  else if (!strcmp(word, "have")){
+    int item = arg[0] >= '0' && arg[0] <= '9' ? atoi(arg) : block_number(arg);
+    pack_add(item, after > 0 ? (int)after : 1);
+  } else if (!strcmp(word, "mob")){
+    for (int i = 0; i < (v[1] > 1 ? (int)v[1] : 1); ++i) mob_new((int)v[0], pl.x + look_x * 6 + i * FIX_ONE, pl.y, pl.z + look_z * 6);
+  } else if (!strcmp(word, "weather")){
+    sb.weather = (int)v[0];
+    for (int i = 0; i < 900; ++i){
+      g_ticks += 1;
+      weather_tick();
+    }
+    sky_hour(sb.time);
+  } else if (!strcmp(word, "loot")){
+    int item = arg[0] >= '0' && arg[0] <= '9' ? atoi(arg) : block_number(arg);
+    loot(pl.x + look_x * 3, pl.y + FIX_ONE * 2, pl.z + look_z * 3, item, after > 0 ? (int)after : 1);
+  } else if (!strcmp(word, "hurt")){
+    pl.safe = 0;
+    sand_hurt((int)v[0], pl.x - look_x, pl.z - look_z, 6000);
+  } else if (!strcmp(word, "nearest")){
+    int type = block_number(arg);
+    int px = pl.x >> 16, py = pl.y >> 16, pz = pl.z >> 16, high = after > 0 ? (int)after : 12;
+    int last = -1;
+    for (int n = 0; n < 3; ++n){
+      int best = 1 << 30, bx = 0, by = 0, bz = 0;
+      for (int z = 4; z < WORLD_W - 4; ++z) for (int x = 4; x < WORLD_W - 4; ++x) for (int y = py - high > 2 ? py - high : 2; y <= py + high && y < WORLD_H - 2; ++y){
+        if (world_get(x, y, z) != type) continue;
+        int far = (x - px) * (x - px) + (z - pz) * (z - pz) + 2 * (y - py) * (y - py);
+        if (far <= last || far >= best) continue;
+        int open = 0;
+        for (int d = 0; d < 6; ++d) open |= !(g_blocks[world_get(x + dir_x[d], y + dir_y[d], z + dir_z[d])].flags & BF_SOLID);
+        if (open){ best = far; bx = x; by = y; bz = z; }
+      }
+      if (best == 1 << 30) break;
+      last = best;
+      printf("%s at %d %d %d, %d away\n", arg, bx, by, bz, (int)fx_isqrt(best));
+    }
+  } else if (!strcmp(word, "bar")){
+    for (int i = 0; i < 30; ++i){
+      sand_hud_guard((int)v[0], (int)v[1], (int)v[2]);
+      tick(0, 0, 0);
+    }
+  } else if (!strcmp(word, "sandset")){
+    int n = (int)after;
+    if (!strcmp(arg, "tools")) sb.tools = n;
+    if (!strcmp(arg, "lantern")) sb.lantern = n;
+    if (!strcmp(arg, "hearts")) sb.hearts = n;
+    if (!strcmp(arg, "health")) sb.health = n;
+    if (!strcmp(arg, "most")) sb.most = n;
+    if (!strcmp(arg, "level")) sb.level = n;
+    if (!strcmp(arg, "day")) sb.day = n;
+    if (!strcmp(arg, "beaten")) sb.beaten = n;
+    if (!strcmp(arg, "beings")) for (int i = 0; i < 24; ++i) sb.beings[i] = (unsigned char)(n ? 255 : 0);
+    if (!strcmp(arg, "hints")) sb.hints = n;
+  } else if (!strcmp(word, "sandsum")){
+    unsigned sums[SUM_WORDS];
+    int count = sand_check((unsigned)v[0], sums);
+    for (int i = 0; i < count; i += 3) printf("sandsum: %x %x %x\n", sums[i], sums[i + 1], sums[i + 2]);
+  } else if (!strcmp(word, "wintest")) failures += win_test((int)v[0], (unsigned)v[1], (int)v[2]);
+  else if (!strcmp(word, "realm")){
+    sand_travel((int)v[0], (int)v[1], 0, (int)v[2]);
+    for (int i = 0; i < 60; ++i) tick(0, 0, 0);
+  } else if (!strcmp(word, "keepcut")) failures += keep_cut_test((int)v[0], (unsigned)v[1]);
+  else if (!strcmp(word, "sandtell")) tell_sand();
+  else if (!strcmp(word, "key")) for (int i = 0; i < (after > 1 ? (int)after : 1); ++i) press_key(arg);
+  else if (!strcmp(word, "type")){
+    for (char* c = arg; *c; ++c){
+      char one[2] = {*c, 0};
+      press_key(one);
+    }
+  } else if (!strcmp(word, "point") || !strcmp(word, "click")){
+    int right = strstr(rest, "right") != 0;
+    int shift = strstr(rest, "shift") ? IN_RUN : 0;
+    int n = (int)v[2] > 1 ? (int)v[2] : 1;
+    in.point_x = (int)v[0];
+    in.point_y = (int)v[1];
+    tick(shift, 0, 0);
+    if (word[0] == 'c'){
+      in.key = right ? KEY_CLICK_RIGHT : KEY_CLICK_LEFT;
+      for (int i = 0; i < n; ++i) tick(shift | (right ? IN_PUT : IN_DIG), 0, 0);
+      tick(0, 0, 0);
+    }
+  } else if (!strcmp(word, "wheel")){
+    in.scroll = (int)v[0];
+    tick(0, 0, 0);
+  } else if (!strcmp(word, "page")){
+    pages_shown = 1;
+    pages_open((int)v[0], 1);
+  } else if (!strcmp(word, "sandshot")){
+    game_draw(&frame);
+    frame.flats = 0;
+    frame.box = 0;
+    render(&frame);
+    pages_shot(picture);
+  } else if (!strcmp(word, "recipes")) failures += recipes_check();
+  else if (!strcmp(word, "sandsave")) sand_save();
+  else if (!strcmp(word, "sandload")){
+    /* As if the program had been begun anew: what is not saved is lost. */
+    win_leave();
+    if (sand_load(0)) printf("nothing saved\n");
   } else if (!strcmp(word, "ready")){
     printf("ready\n");
     fflush(0);
-  } else {
+  } else if (!fight_command(word, arg, v, after, rest)){
     printf("line %d: unknown command %s\n", number, word);
     failures += 1;
   }
+}
+
+/* The state of the sandbox in a few lines. */
+static void tell_sand(void){
+  printf("world %d %.1f %d (window %.1f %.1f), realm %d, biome %d, day %d hour %.1f, health %d of %d%s, tools %d, tiles to come %d\n",
+    win_x + (pl.x >> 16), pl.y / 65536.0, win_z + (pl.z >> 16), pl.x / 65536.0, pl.z / 65536.0, win_realm,
+    terra_biome(win_x + (pl.x >> 16), win_z + (pl.z >> 16)), sb.day, sb.time * 24.0 / DAY_TICKS, sb.health, sb.most, pl.lost ? " LOST" : "", sb.tools, win_waiting());
+  printf("pack:");
+  for (int i = 0; i < PACK; ++i) if (sb.pack[i].count) printf(" %d:%s%s x%d", i, i == sb.slot ? ">" : "", item_name(sb.pack[i].item), sb.pack[i].count);
+  printf("\n");
 }
 
 int main(int argc, char** argv){
@@ -1050,6 +1286,8 @@ int main(int argc, char** argv){
   const char* script = 0;
   int world = -1;
   int free_seed = -1;
+  int sand_seed = -1;
+  int sand_mode = SB_CREATIVE;
   int fresh = 0;
   char* replay = 0;
   char* root = ".";
@@ -1062,6 +1300,13 @@ int main(int argc, char** argv){
     else if (!strcmp(argv[i], "-replay") && i + 1 < argc) replay = argv[++i];
     else if (!strcmp(argv[i], "-new")) fresh = 1;
     else if (!strcmp(argv[i], "-free") && i + 1 < argc) free_seed = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "-sand") && i + 1 < argc){
+      sand_seed = atoi(argv[++i]);
+      if (i + 1 < argc && !strcmp(argv[i + 1], "survival")){
+        ++i;
+        sand_mode = SB_SURVIVAL;
+      }
+    }
     else if (!strcmp(argv[i], "-world") && i + 1 < argc){
       ++i;
       for (int w = 0; w < WORLD_COUNT; ++w) if (!strcmp(argv[i], world_names[w])) world = w;
@@ -1073,8 +1318,8 @@ int main(int argc, char** argv){
   }
   host_root = root;
   fx_init();
-  if (world_init() || light_init() || tables_init() || render_init() || textures_load("/geode2/data/textures.dat") ||
-      models_load("/geode2/data/models.dat") || icons_load("/geode2/data/icons.dat") || held_load("/geode2/data/held.dat") || book_load("/geode2/data/book.dat") || overlay_init() || body_init()) return 2;
+  if (world_init() || win_init() || far_init() || light_init() || tables_init() || render_init() || textures_load(SET_STORY, "/geode2/data/textures.dat") || textures_load(SET_SAND, "/geode2/data/sand.dat") ||
+      models_load("/geode2/data/models.dat") || icons_load("/geode2/data/icons.dat") || sand_icons_load("/geode2/data/sandicons.dat") || held_load("/geode2/data/held.dat") || book_load("/geode2/data/book.dat") || overlay_init() || body_init()) return 2;
   edit_clear();
   if (replay){
     int at = replay_play(replay);
@@ -1082,7 +1327,9 @@ int main(int argc, char** argv){
     else printf("%s: as recorded\n", replay);
     return at != 0;
   }
-  if (free_seed >= 0){
+  if (sand_seed >= 0){
+    if (sand_new(0, "TEST", (unsigned)sand_seed, sand_mode, SB_NORMAL)) return 2;
+  } else if (free_seed >= 0){
     if (free_new(free_seed)) return 2;
   } else if (world >= 0){
     save_new();
@@ -1117,10 +1364,14 @@ int main(int argc, char** argv){
 /* ---- names of blocks, for people ---- */
 #include "block_names.h"
 
-static const char* block_name(int type){ return type >= 0 && type < BLOCK_COUNT ? block_names[type] : "?"; }
+static const char* block_name(int type){
+  if (sand_on) return type >= 0 && type < 256 ? sand_list[type] : "?";
+  return type >= 0 && type < BLOCK_COUNT ? block_names[type] : "?";
+}
 
 static int block_number(const char* name){
-  for (int i = 0; i < BLOCK_COUNT; ++i) if (!strcmp(name, block_names[i])) return i;
+  if (sand_on) for (int i = 0; i < 256; ++i) if (!strcmp(name, sand_list[i])) return i;
+  for (int i = 0; i < BLOCK_COUNT && !sand_on; ++i) if (!strcmp(name, block_names[i])) return i;
   printf("no block is called %s\n", name);
   return 0;
 }

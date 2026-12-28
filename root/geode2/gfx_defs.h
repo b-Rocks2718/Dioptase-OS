@@ -5,8 +5,8 @@
  * .define syntax, so gfx.s exports its actual byte offsets for a check in
  * render_init before the first worker can use them. */
 #ifndef GEO_HOST
-extern int gfx_layout[69];
-/* First band row below a height, for positive distances at zero pitch. */
+extern int gfx_layout[78];
+/* First band row below a height, for positive distances. */
 int gfx_row(struct Col* c, int height, int distance);
 /* Blend or cover a nonempty strip starting from the bottom pixel. */
 void gfx_lay(unsigned short* out, unsigned short* depth, unsigned short* layer,
@@ -14,7 +14,7 @@ void gfx_lay(unsigned short* out, unsigned short* depth, unsigned short* layer,
 /* Use the column's cached material for its primary floor or ceiling. */
 void gfx_own(struct Col* c, int row, int count, int plane, int top);
 /* Pack the four corners of an interior plane and draw it. */
-void gfx_other(struct Col* c, int row, int count, int plane, int top, int tile);
+void gfx_other(struct Col* c, int row, int count, int plane, int top);
 void gfx_flat(struct Col* c, int row, int count, int plane, int top, unsigned corners, int tile, int hue);
 void gfx_wall(struct Col* c, int row, int count, int lo, int hi);
 /* Copy a non-empty interval from the preceding column of this item. */

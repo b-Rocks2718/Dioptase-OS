@@ -1,5 +1,6 @@
 /* Which world's own code is asked: w_*.c each have some of these functions. */
 #include "game.h"
+#include "sand.h"
 
 /* Per-world lifecycle and event hooks implemented in w_*.c:
  *   X_prepare runs during load before column/light tables exist to apply saved progress directly to VOX;
@@ -192,6 +193,7 @@ void world_draw(struct Frame* f){
 }
 
 void world_root(int x, int y, int z){
+  if (sand_on) return;
   if (st.free) free_root(x, y, z);
   else if (st.world == WORLD_UNDERWOOD) underwood_root(x, y, z);
   else if (st.world == WORLD_ISLAND) garden_root(x, y, z);
@@ -215,6 +217,7 @@ void world_current(int x, int y, int z){
 int world_catches(int* x, int* y, int* z, int* yaw){ return st.world == WORLD_DRIFT && !st.free && drift_catches(x, y, z, yaw); }
 
 void world_bell(int pitch, int x, int y, int z){
+  if (sand_on) return;
   if (st.free) free_bell(pitch, x, y, z);
   else if (st.world == WORLD_HUSH) hush_bell(pitch, x, y, z);
 }

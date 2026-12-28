@@ -6,6 +6,7 @@
 #include "icons.h"
 #include "assets.h"
 #include "body.h"
+#include "sand.h"
 
 int g_ticks;
 unsigned g_seed = 1;
@@ -314,6 +315,10 @@ static int falls_for_good(void){
 }
 
 void game_tick(struct Input* in){
+  if (sand_on){
+    sand_tick(in);
+    return;
+  }
   g_ticks += 1;
   st.ticks += 1;
   fx_rand(&g_seed);
@@ -417,7 +422,7 @@ static void draw_title(struct Frame* f){
   }
 }
 
-void game_draw(struct Frame* f){
+void game_camera(struct Frame* f){
   int bob = pl.ground && fx_abs(pl.vx) + fx_abs(pl.vz) > 2000 ? fx_sin(pl.stride >> 5) >> 6 : 0;
   int shake_x = g_quake ? fx_random(&g_seed, g_quake * 60 + 1) - g_quake * 30 : 0;
   int shake_y = g_quake ? fx_random(&g_seed, g_quake * 60 + 1) - g_quake * 30 : 0;
@@ -429,7 +434,7 @@ void game_draw(struct Frame* f){
   f->cam.x = (pl.x + shake_x) | 8;
   f->cam.y = fx_clamp(pl.y + pl.eye + bob + shake_y, 0, (WORLD_H - 1) << FIX_SHIFT);
   f->cam.z = pl.z | 8;
-  f->cam.yaw = ((pl.yaw >> 4) + lean) & ANGLE_MASK;
+  f->cam.yaw = ((pl.yaw >> 4) + lean + (sand_on ? fight_lean() : 0)) & ANGLE_MASK;
   f->cam.pitch = fx_clamp(pl.pitch >> 4, -PITCH_MAX, PITCH_MAX);
   f->view = tables_view(f->cam.y, f->cam.pitch);
   /* The lamp breathes a little; when it goes out, it goes out quickly. */
@@ -438,6 +443,14 @@ void game_draw(struct Frame* f){
   air_water(pl.wet == 2);
   g_lighting->water_time = g_ticks;
   tables_sky(f->view);
+}
+
+void game_draw(struct Frame* f){
+  if (sand_on){
+    sand_draw(f);
+    return;
+  }
+  game_camera(f);
   f->dark = in_light ? 0 : fade * 16 / FADE;
   f->white = in_light ? fade * 16 / FADE : 0;
   if (pl.lost) f->dark = fx_max(f->dark, fx_min(pl.lost / 6, 15));

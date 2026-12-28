@@ -355,6 +355,7 @@ static int air_above;
 static int air_water;
 static int air_sea;                  /* the height of the sea beyond the world, 0 for none */
 static int air_deep;                 /* and its colour */
+static int air_glow = -1;            /* the sky over the horizon, where that is not air_level */
 
 /* Between two colours 0xRRGGBB: t = 0 gives a, 256 gives b. */
 static int mix_rgb(int a, int b, int t){
@@ -374,6 +375,40 @@ void tables_air(int below, int level, int above, int water){
 void tables_sea(int height, int colour){
   air_sea = height;
   air_deep = colour;
+}
+
+static int air_full = STORY_FOG_FULL;
+void tables_fog_full(int eighths){ air_full = eighths; }
+
+void tables_glow(int colour){ air_glow = colour; }
+
+/* 0xRRGGBB as one pixel, rounded as the fog's tables do. */
+static int pixel_of(int rgb){
+  return (((rgb >> 16 & 255) + 8) / 17) | (((rgb >> 8 & 255) + 8) / 17) << 4 | (((rgb & 255) + 8) / 17) << 8;
+}
+
+/* The land beyond the last blocks (far.h). Right behind them it has the colour of the fog, and
+ * the farther it is the more that of the sky: of a plain below the eye each row is farther away
+ * than the one under it. The two layers behind are paler, and in their valleys lies mist. */
+#define PLAIN 52                     /* blocks: the height of most of the land */
+static void haze_rows(struct View* v){
+  v->sky_only = g_lighting->under || air_glow < 0;
+  if (v->sky_only) return;
+  int far = mix_rgb(air_level, air_glow, 90);
+  int over = fx_max((v->eye_y >> FIX_SHIFT) - PLAIN, 5) * FOCAL;
+  for (int r = 0; r < VIEW_H; ++r){
+    int down = 127 - v->sky_step[r];
+    /* `down` rows under the horizon a plain is over / down blocks away; the fog is full at 100. */
+    int rgb = down <= 0 ? air_level : mix_rgb(far, air_level, fx_min(down * 25600 / over, 256));
+    /* Between two colours that the screen has every second pixel takes the other one. */
+    int off = down <= 0 || down * 25600 / over >= 256 ? 0 : 0x040404;
+    v->haze[r] = (unsigned short)pixel_of(rgb + off);
+    v->haze_too[r] = (unsigned short)pixel_of(rgb - (off & (rgb >> 1 & 0x040404 | rgb >> 2 & 0x040404 | rgb >> 3 & 0x040404 | rgb >> 4 & 0x040404 | rgb >> 5 & 0x040404)));
+  }
+  for (int k = 0; k < RIDGE_STEPS; ++k){
+    v->ridge[k] = (unsigned short)pixel_of(mix_rgb(air_level, air_glow, 64 + k * 9));
+    v->ridge[RIDGE_STEPS + k] = (unsigned short)pixel_of(mix_rgb(air_level, air_glow, 138 + k * 9));
+  }
 }
 
 /* How much of the air there is over something so many eighths of a fog level away, 0..256.
@@ -405,7 +440,7 @@ void tables_fog(int from, int to){
     static unsigned char green[16];
     static unsigned char blue[16];
     /* Level 0 is clear, the last one nearly all air. */
-    int t = air_sea && all < FOG_LEVELS ? clear_air(level * 8) : level * 256 / FOG_LEVELS;
+    int t = air_sea && all < FOG_LEVELS ? clear_air(level * 8) : all < FOG_LEVELS ? fx_min(level * 2048 / air_full, 256) : level * 256 / FOG_LEVELS;
     for (int c = 0; c < 16; ++c){
       red[c] = (unsigned char)((c * 17 * (256 - t) + r * t + 2176) / 4352);
       green[c] = (unsigned char)((c * 17 * (256 - t) + g * t + 2176) / 4352);
@@ -417,13 +452,15 @@ void tables_fog(int from, int to){
 }
 
 void tables_sky(struct View* v){
+  int low = air_glow < 0 || g_lighting->under ? air_level : air_glow;
+  haze_rows(v);
   static unsigned char dither[8] = {1, 9, 5, 13, 11, 3, 15, 7};
   v->sea = g_lighting->under || v->eye_y <= air_sea << FIX_SHIFT ? 0 : air_sea;
   for (int r = 0; r < VIEW_H; ++r){
     int step = v->sky_step[r];
     int rgb;
     if (g_lighting->under) rgb = air_water;
-    else if (step >= 128) rgb = mix_rgb(air_level, air_above, (step - 128) * 2);
+    else if (step >= 128) rgb = mix_rgb(low, air_above, (step - 128) * 2);
     else if (air_sea) rgb = sea_at(v->eye_y, -(v->tau[r] >> (TAU_SHIFT - FIX_SHIFT)) * FOCAL >> FIX_SHIFT);
     else rgb = mix_rgb(air_level, air_below, (127 - step) * 2);
     for (int i = 0; i < 4; ++i){

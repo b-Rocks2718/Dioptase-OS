@@ -19,6 +19,8 @@
 #include "../../../root/geode2/body.h"
 #include "../../../root/geode2/bench.h"
 #include "../../../root/geode2/replay.h"
+#include "../../../root/geode2/win.h"
+#include "../../../root/geode2/far.h"
 
 /* Name the first failed allocation or file before the workers start. */
 static int check(char* part, int result){
@@ -141,9 +143,11 @@ static int check_ride(void){
 int main(void){
   unsigned start = get_current_jiffies();
   fx_init();
-  if (check("world", world_init()) || check("light", light_init()) ||
+  if (check("world", world_init()) || check("window", win_init()) ||
+      check("far land", far_init()) || check("light", light_init()) ||
       check("tables", tables_init()) || check("render", render_init()) ||
-      check("textures.dat", textures_load("/geode2/data/textures.dat")) ||
+      check("textures.dat", textures_load(SET_STORY, "/geode2/data/textures.dat")) ||
+      check("sand.dat", textures_load(SET_SAND, "/geode2/data/sand.dat")) ||
       check("models.dat", models_load("/geode2/data/models.dat")) ||
       check("icons.dat", icons_load("/geode2/data/icons.dat")) ||
       check("held.dat", held_load("/geode2/data/held.dat")) ||

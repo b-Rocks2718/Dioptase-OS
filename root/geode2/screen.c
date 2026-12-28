@@ -19,11 +19,12 @@
  * ten jiffies (root/terminal/terminal.c) and then has the screen to clear. */
 #define TERMINAL_TIME 90
 
+static int opened;
+
 void screen_open(void){
   puts("\x1b[2J\x1b[?25l");
   sleep(TERMINAL_TIME);
   volatile short* tiles = get_tilemap();
-  volatile short* cells = get_tile_fb();
   volatile short* pixels = get_pixel_fb();
   for (int i = 0; i < VIEW_W * VIEW_H; ++i) pixels[i] = 0;
   for (int i = 0; i < TILE_PIXELS; ++i){
@@ -35,6 +36,15 @@ void screen_open(void){
   set_vscroll(0);
   set_pixel_scale(0);
   for (int i = 0; i < SPRITE_COUNT; ++i) set_sprite_coords(i, OFF_SCREEN, OFF_SCREEN);
+  opened = 1;
+  screen_wipe();
+}
+
+void screen_wipe(void){
+  volatile short* cells = get_tile_fb();
+  if (!opened) return;
+  set_hscroll(0);
+  set_vscroll(0);
   for (int i = 0; i < TILE_COLS * TILE_ROWS; ++i) cells[i] = i >= VIEW_H / 4 * TILE_COLS ? TILE_BLACK : TILE_CLEAR;
 }
 

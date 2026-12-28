@@ -19,6 +19,7 @@
 #include "geo.h"
 #include "plat.h"
 #include "crew.h"
+#include "glow.h"
 
 unsigned short* g_lite;
 unsigned short* g_vert;
@@ -28,10 +29,8 @@ unsigned* g_face;
 struct Lighting* g_lighting;
 
 /* What passes through the queues: x | z << 8 | y << 16. */
-#define QUEUE_MAX 262144
-#define QUEUE_MASK 262143
-#define PACK(x, y, z) ((x) | (z) << 8 | (y) << 16)
-static int* queue;
+int* light_queue;                    /* [QUEUE_MAX], glow.h */
+#define queue light_queue
 static int queue_in;
 static int queue_out;
 /* And through the one that takes light away, with the light each cell had. */
@@ -55,19 +54,25 @@ static struct Source* sources;       /* g_lighting->sources places of it are use
 /* While a world is made, for every column: the cells that have more than one level of sun,
  * and those that light can enter and that do not have all of it. Light goes over from one
  * column to the next only where a cell of the first kind is beside one of the second. */
-static unsigned* sunny;              /* [cell * MASK_WORDS + (y >> 5)], bit y & 31 */
-static unsigned* shady;
+unsigned* light_sunny;               /* [cell * MASK_WORDS + (y >> 5)], bit y & 31 */
+unsigned* light_shady;
+#define sunny light_sunny
+#define shady light_shady
 
 /* Distances of the flood around a source, in eighths of a block, by the square of
  * the distance; and what is left of a light by 1/32 of its reach. */
-static unsigned char* roots;
-static unsigned char fall[33] = {
+unsigned char* light_roots;
+#define roots light_roots
+#define fall light_fall
+unsigned char light_fall[33] = {
   31, 31, 31, 30, 30, 29, 28, 27, 26, 25, 24, 23, 22, 20, 19, 18, 17,
   16, 14, 13, 12, 11, 10, 9, 8, 6, 5, 4, 3, 2, 2, 1, 0};
 /* Which cells of the box of 64 x 64 x 64 around it the flood has seen: the ones
  * that hold the number of this flood. */
-static unsigned char* seen;
-static int seen_now;
+unsigned char* light_seen;
+int light_seen_now;
+#define seen light_seen
+#define seen_now light_seen_now
 
 /* Boxes in which the glow is to be worked out anew; see "changes" below. */
 #define LATER_MAX 64
@@ -94,6 +99,13 @@ static unsigned char* weights;
 /* 1 while a world is made: only the list of sources is kept up to date then. */
 static int held;
 
+/* Brightness by glow and sun; see mixed_for. */
+#define DAY_LEVELS 17
+#define MIXED 1024                   /* 64 of glow, 16 of sun */
+#define MIXED_ALL 17408
+#define BY_SUN 256
+static unsigned short* mixed;       /* [MIXED_ALL], allocated: a program reaches its own numbers for 1 MiB only (far.mk) */
+
 int light_init(void){
   g_lite = (unsigned short*)plat_shared_pages((MAP_RECORDS << COLUMN_SHIFT) * 2);
   g_vert = (unsigned short*)plat_shared_pages((MAP_RECORDS << COLUMN_SHIFT) * 2);
@@ -113,8 +125,10 @@ int light_init(void){
   later = (struct LaterList*)plat_shared_pages(sizeof(struct LaterList));
   if (!g_lite || !g_far || !g_vert || !g_face || !g_day || !weights || !sources || !g_lighting) return -1;
   if (!queue || !seen || !roots || !gone || !gone_light || !later || !sunny || !shady) return -1;
+  mixed = (unsigned short*)plat_alloc(MIXED_ALL * 2);
+  if (!mixed) return -1;
   for (int i = 0; i < 1024; ++i) roots[i] = (unsigned char)fx_min((int)fx_isqrt((unsigned)i * 64), 255);
-  return 0;
+  return glow_init();
 }
 
 /* The light in the air at a place; none outside the world. */
@@ -195,10 +209,12 @@ static void sun_column(int x, int z){
 /* The same for a world that comes up, where there is no glow yet, with the masks for
  * sun_borders. Air is filled in four cells at a time, and so are any four blocks that have
  * been found to stop light before: those are kept in a table (geo.h, FOUR_HASH). */
-static void sun_first(int x, int z){
+void light_sun_first(int cell){
   static unsigned rocks[FOURS];
   static unsigned char below[FOURS]; /* the sun under each of them */
-  int cell = CELL(x, z);
+  static int rocks_set = -1;
+  if (rocks_set != g_block_set) for (int i = 0; i < FOURS; ++i) rocks[i] = 0;
+  rocks_set = g_block_set;
   unsigned char* vox = g_vox + (cell << COLUMN_SHIFT);
   unsigned short* lite = g_lite + (cell << COLUMN_SHIFT);
   int level = SUN_MAX;
@@ -260,7 +276,7 @@ static void sun_first(int x, int z){
 
 /* Put a cell that has a new light into the queue. */
 static void enqueue(int x, int y, int z){
-  queue[queue_in] = PACK(x, y, z);
+  queue[queue_in] = PLACE_WORD(x, y, z);
   queue_in = (queue_in + 1) & QUEUE_MASK;
 }
 
@@ -384,7 +400,7 @@ static void sun_open(int x, int y, int z){
 static void sun_close(int x, int y, int z, int had){
   int in = 1;
   int out = 0;
-  gone[0] = PACK(x, y, z);
+  gone[0] = PLACE_WORD(x, y, z);
   gone_light[0] = (unsigned char)had;
   while (out != in){
     int at = gone[out];
@@ -405,7 +421,7 @@ static void sun_close(int x, int y, int z, int had){
       if (sun == sun_next(level, i == 4, g_vox[index]) && ((in + 1) & GONE_MASK) != out){
         g_lite[index] = (unsigned short)(lite & 0x41FF);
         box_add(nx, ny, nz);
-        gone[in] = PACK(nx, ny, nz);
+        gone[in] = PLACE_WORD(nx, ny, nz);
         gone_light[in] = (unsigned char)sun;
         in = (in + 1) & GONE_MASK;
       } else enqueue(nx, ny, nz);
@@ -538,6 +554,7 @@ static struct Source* source_at(int x, int y, int z){
 }
 
 int light_nearest(int type, int x, int y, int z, int reach, int* out){
+  if (glow_on) return glow_nearest(type, x, y, z, reach, out);
   int least = reach * reach + 1;
   for (int i = 0; i < g_lighting->sources; ++i){
     struct Source* s = &sources[i];
@@ -605,7 +622,7 @@ static unsigned water_layers(int a, int b, int c, int d, int y){
 /* The corners [y0, y1] of one column of corners, (x, z), from the four columns of
  * blocks that meet there. Only corners of faces that can be seen are worked out: there is
  * none between layers in which all is air, or all rock, or all water. */
-static void corner_column(int x, int z, int y0, int y1){
+void light_corners(int x, int z, int y0, int y1){
   if (x < 1 || z < 1 || x >= WORLD_W || z >= WORLD_W) return;
   int ca = CELL(x - 1, z - 1);
   int cb = CELL(x, z - 1);
@@ -683,11 +700,6 @@ static void corner_column(int x, int z, int y0, int y1){
  * day a table by glow (VERT_GLOW) and sun, bit 8 set where the sun is the stronger. Each
  * process makes the ones it needs, and anew when the curves have changed
  * (Lighting.curves). */
-#define DAY_LEVELS 17
-#define MIXED 1024                   /* 64 of glow, 16 of sun */
-#define MIXED_ALL 17408
-#define BY_SUN 256
-static unsigned short mixed[MIXED_ALL];
 static unsigned char mixed_made[DAY_LEVELS];
 static int mixed_curves = -1;
 
@@ -842,9 +854,16 @@ void light_crystals(void){
   }
 }
 
+/* A pass over all rows takes some seconds, and the window may move meanwhile: so row n is
+ * always the one with the world place n, modulo the ring, wherever it is in the window. */
+static int ring_row(int n){
+  int z = (n - win_z) % WORLD_W;
+  return z < 0 ? z + WORLD_W : z;
+}
+
 /* Refresh the rows assigned to one worker after updating their daylight. */
 void light_faces(int z0, int z1){
-  for (int z = z0; z < z1; ++z) for (int x = 0; x < WORLD_W; ++x) light_face(x, z);
+  for (int z = z0; z < z1; ++z) for (int x = 0; x < WORLD_W; ++x) light_face(x, ring_row(z));
 }
 
 void light_near(int x, int z, int reach, int every, int turn){
@@ -866,7 +885,7 @@ int light_way(int glow){
  * Give such a hit the colour of an unlit wall, never a sample from a
  * previous world or before an edit. Only loads and geometry changes
  * need this reset. Daylight and palette changes preserve exposure. */
-static void rebuild_face(int x, int z){
+void light_face_anew(int x, int z){
   fill_words((unsigned*)(g_far + (CELL(x, z) << COLUMN_SHIFT)), 0, WORLD_H / 2);
   light_face(x, z);
 }
@@ -875,12 +894,12 @@ static void rebuild_face(int x, int z){
 static void box_finish(void){
   if (box_x1 < box_x0) return;
   for (int z = box_z0; z <= box_z1 + 1; ++z){
-    for (int x = box_x0; x <= box_x1 + 1; ++x) corner_column(x, z, box_y0, box_y1 + 1);
+    for (int x = box_x0; x <= box_x1 + 1; ++x) light_corners(x, z, box_y0, box_y1 + 1);
   }
   int x0 = fx_max(box_x0 - 1, 0);
   int z0 = fx_max(box_z0 - 1, 0);
   for (int z = z0; z <= fx_min(box_z1 + 1, WORLD_W - 1); ++z){
-    for (int x = x0; x <= fx_min(box_x1 + 1, WORLD_W - 1); ++x) rebuild_face(x, z);
+    for (int x = x0; x <= fx_min(box_x1 + 1, WORLD_W - 1); ++x) light_face_anew(x, z);
   }
 }
 
@@ -922,7 +941,8 @@ static void region_weights(void){
 
 void light_day(int z0, int z1){
   int* awake = g_lighting->awake;
-  for (int z = z0; z < z1; ++z){
+  for (int n = z0; n < z1; ++n){
+    int z = ring_row(n);
     unsigned char* w = weights + z * WORLD_W * 4;
     for (int x = 0; x < WORLD_W; ++x){
       int day = (w[0] * awake[0] + w[1] * awake[1] + w[2] * awake[2] + w[3] * awake[3]) >> 8;
@@ -1047,9 +1067,9 @@ void light_piece(int step, int piece){
   if (step == STEP_FACES) light_day(z0, z1);
   for (int z = z0; z < z1; ++z){
     for (int x = 0; x < WORLD_W; ++x){
-      if (step == STEP_SUN) sun_first(x, z);
-      else if (step == STEP_CORNERS) corner_column(x, z, 1, WORLD_H - 1);
-      else rebuild_face(x, z);
+      if (step == STEP_SUN) light_sun_first(CELL(x, z));
+      else if (step == STEP_CORNERS) light_corners(x, z, 1, WORLD_H - 1);
+      else light_face_anew(x, z);
     }
   }
 }
@@ -1057,6 +1077,18 @@ void light_piece(int step, int piece){
 void light_world(void){
   for (int step = 0; step < LIGHT_STEPS; ++step) crew_job(JOB_LIGHT, step, light_pieces(step));
   held = 0;
+}
+
+/* The two halves of it that a window of the endless world needs, whose glow glow.c works out:
+ * the sun when light_sun_first has been everywhere, and corners and faces. */
+void light_sun_all(void){
+  crew_job(JOB_LIGHT, STEP_FLOW, light_pieces(STEP_FLOW));
+  crew_job(JOB_LIGHT, STEP_SEAMS, light_pieces(STEP_SEAMS));
+}
+
+void light_faces_all(void){
+  crew_job(JOB_LIGHT, STEP_CORNERS, PIECES);
+  crew_job(JOB_LIGHT, STEP_FACES, PIECES);
 }
 
 /* ---- changes ----
@@ -1120,7 +1152,7 @@ static void note_box(int x0, int y0, int z0, int x1, int y1, int z1, int all){
   later->in += 1;
 }
 
-int light_waiting(void){ return later->in - later->out; }
+int light_waiting(void){ return glow_on ? 0 : later->in - later->out; }
 
 /* The straight sun of a box's columns, and what flows into and out of them. */
 static void sun_box(struct Later* e){
@@ -1148,6 +1180,10 @@ void light_work(void){
 }
 
 void light_add(int x, int y, int z, int reach, int hue){
+  if (glow_on){
+    glow_add(x, y, z, reach, hue);
+    return;
+  }
   struct Source* s = source_new(x, y, z, reach, hue);
   if (!s) return;
   s->post = 1;
@@ -1155,6 +1191,10 @@ void light_add(int x, int y, int z, int reach, int hue){
 }
 
 void light_remove(int x, int y, int z){
+  if (glow_on){
+    glow_remove(x, y, z);
+    return;
+  }
   struct Source* s = source_at(x, y, z);
   if (!s) return;
   int r = s->reach;
@@ -1182,7 +1222,7 @@ static int glow_span(int x, int y, int z){
 static void glow_open(int x, int y, int z){
   int head = 0;
   int tail = 1;
-  queue[0] = PACK(x, y, z);
+  queue[0] = PLACE_WORD(x, y, z);
   while (head < tail && tail < 4000){
     int at = queue[head++];
     x = at & 255;
@@ -1202,7 +1242,7 @@ static void glow_open(int x, int y, int z){
       int ny = y + side_y[i];
       int nz = z + side_z[i];
       int lite = lite_at(nx, ny, nz);
-      if (!(lite & LITE_BLOCKED) && LITE_GLOW(lite) + 4 < LITE_GLOW(best)) queue[tail++] = PACK(nx, ny, nz);
+      if (!(lite & LITE_BLOCKED) && LITE_GLOW(lite) + 4 < LITE_GLOW(best)) queue[tail++] = PLACE_WORD(nx, ny, nz);
     }
   }
 }
@@ -1234,6 +1274,10 @@ static int change_source(int x, int y, int z, int before, int now){
 }
 
 void light_change(int x, int y, int z, int before){
+  if (glow_on){
+    glow_change(x, y, z, before);
+    return;
+  }
   int index = (CELL(x, z) << COLUMN_SHIFT) + y;
   int now = g_vox[index];
   int was = g_lite[index];
@@ -1263,6 +1307,10 @@ void light_change(int x, int y, int z, int before){
 }
 
 void light_box(int x0, int y0, int z0, int x1, int y1, int z1){
+  if (glow_on){
+    glow_box_changed(x0, y0, z0, x1, y1, z1);
+    return;
+  }
   /* Sources that are gone, and new ones. */
   for (int i = 0; i < g_lighting->sources; ++i){
     struct Source* s = &sources[i];

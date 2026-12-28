@@ -30,10 +30,15 @@ CRT_ASM_SRCS_ORDERED := $(CRT_STARTUP_SRC) \
 # render.c comes first, next to gfx.s: the workers run little else, and the
 # fewer pages of code that is, the more of the 16 TLB entries are left for data.
 C_SRCS := render.c $(filter-out render.c $(LEAVE_OUT),$(wildcard *.c))
+# What stands in front, built with -far-data (far.mk says why).
+include far.mk
+FAR_SRCS := $(filter $(C_SRCS),$(wildcard $(FAR_WILD)) $(FAR_NAMES))
+FAR_ASMS := $(patsubst %.c,$(BUILD_DIR)/%.s,$(FAR_SRCS))
 HEADERS := $(wildcard *.h)
 C_ASMS := $(patsubst %.c,$(BUILD_DIR)/%.s,$(C_SRCS))
 LOCAL_ASM_SRCS := $(filter-out $(LEAVE_OUT),$(wildcard *.s))
-LINK_ASM_SRCS := $(CRT_ASM_SRCS_ORDERED) $(CRT_C_ASMS) $(LOCAL_ASM_SRCS) $(C_ASMS)
+LINK_ASM_SRCS := $(CRT_STARTUP_SRC) $(FAR_ASMS) $(filter-out $(CRT_STARTUP_SRC),$(CRT_ASM_SRCS_ORDERED)) \
+	$(CRT_C_ASMS) $(LOCAL_ASM_SRCS) $(filter-out $(FAR_ASMS),$(C_ASMS))
 
 .PHONY: all clean $(PROGRAM)
 
@@ -47,8 +52,9 @@ $(PROGRAM): $(PROGRAM_OUTPUT)
 $(PROGRAM_OUTPUT): $(LINK_ASM_SRCS) Makefile | $(BUILD_DIR) $(SBIN_DIR)
 	$(BASM) -bin -o $@ $(LINK_ASM_SRCS)
 
-$(BUILD_DIR)/%.s: %.c $(HEADERS) Makefile $(CC) $(BCC_STAMP) | $(BUILD_DIR)
-	$(CC) $(BCC_FLAGS) -s -o $@ $<
+$(FAR_ASMS): FAR_FLAG = -far-data
+$(BUILD_DIR)/%.s: %.c $(HEADERS) Makefile far.mk $(CC) $(BCC_STAMP) | $(BUILD_DIR)
+	$(CC) $(BCC_FLAGS) $(FAR_FLAG) -s -o $@ $<
 
 $(BUILD_DIR)/crt_%.gen.s: $(CRT_DIR)/%.c Makefile $(CC) $(BCC_STAMP) | $(BUILD_DIR)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
@@ -73,11 +79,11 @@ $(SBIN_DIR):
 # front end, workers and audio in one exclusion list as the game grows.
 HOST_DIR := $(BUILD_DIR)/host
 MACHINE := main.c play.c menu.c crew.c screen.c plat.c input.c audio.c synth.c mix.c bench.c
-HOST_CORE := fx.c blocks.c world.c light.c tables.c assets.c air.c lights.c \
+HOST_CORE := fx.c blocks.c sand_blocks.c world.c light.c glow.c tables.c assets.c air.c lights.c \
 	render.c model.c overlay.c tools/host/plat_host.c
 HOST_VIEW := $(HOST_CORE) tools/host/no_bodies.c tools/host/view.c
 HOST_PLAY := $(filter-out $(MACHINE),$(wildcard *.c)) tools/host/plat_host.c \
-	tools/host/stand_in.c tools/host/play.c
+	tools/host/stand_in.c tools/host/wintest.c tools/host/play.c
 HOST_DEPS := Makefile $(HEADERS) tools/host/build.sh $(wildcard tools/host/*.h)
 PYTHON ?= python3
 

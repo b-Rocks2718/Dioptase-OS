@@ -11,26 +11,34 @@
  * neighbours get into the queue. Without a source strengths go down round after round,
  * and so what is cut off runs dry. */
 #include "game.h"
+#include "sand.h"
+#include "plat.h"
 
-#define FLOW_MAX 8192                /* entries of the table; a power of two */
-#define FLOW_MASK 8191
-#define FLOW_LIMIT 6000              /* cells that may run at the same time */
+#define FLOW_MAX 32768               /* entries of the table; a power of two */
+#define FLOW_MASK 32767
+#define FLOW_LIMIT 24000             /* cells that may run at the same time, */
+#define STORY_FLOW 6000              /* and in the story */
 #define FULL 8
 /* x | z << 8 | y << 16 | strength << 24; 0 free, GONE a place that was in use. */
-static unsigned table[FLOW_MAX];
+static unsigned* table;
 #define GONE 0xFFFFFFFF
 #define PLACE 0x00FFFFFF
 static int flowing;
 
-#define TURN_MAX 4096
-#define TURN_MASK 4095
-static unsigned turns[TURN_MAX];
+#define TURN_MAX 32768
+#define TURN_MASK 32767
+#define STORY_TURNS 4095             /* in the story what is more is forgotten, and a cell may stand there twice */
+static unsigned* turns;
+static unsigned* moved;              /* for water_shift */
+/* In the sandbox: which cells stand in the queue, a bit for each, by the column's number. */
+static unsigned* in_turn;
+#define IN_TURN_WORDS 262144
 static int turn_in;
 static int turn_out;
 #define PACE 5                       /* ticks between two rounds */
 
 static unsigned place_of(int x, int y, int z){ return (unsigned)(x | z << 8 | y << 16); }
-static unsigned hash_of(unsigned place){ return (place * 2654435761u) >> 19; }
+static unsigned hash_of(unsigned place){ return (place * 2654435761u) >> 17; }
 
 /* The entry of a place, or -1. */
 static int find(unsigned place){
@@ -57,7 +65,7 @@ static void put(unsigned place, int strength){
     table[at] = place | (unsigned)strength << 24;
     return;
   }
-  if (flowing >= FLOW_LIMIT) return;
+  if (flowing >= (sand_on ? FLOW_LIMIT : STORY_FLOW)) return;
   unsigned h = hash_of(place);
   while (table[h] != 0 && table[h] != GONE) h = (h + 1) & FLOW_MASK;
   table[h] = place | (unsigned)strength << 24;
@@ -67,7 +75,11 @@ static void put(unsigned place, int strength){
 /* Enqueue an in-bounds block coordinate for strength recalculation on a later water tick, dropping if the ring buffer is full. */
 static void turn_for(int x, int y, int z){
   if (x < 0 || y < 0 || z < 0 || x >= WORLD_W || y >= WORLD_H || z >= WORLD_W) return;
-  if (((turn_in + 1) & TURN_MASK) == turn_out) return;
+  if (sand_on){
+    int at = (CELL(x, z) << COLUMN_SHIFT) + y;
+    if (in_turn[at >> 5] >> (at & 31) & 1) return;
+    in_turn[at >> 5] |= 1u << (at & 31);
+  } else if (((turn_in - turn_out) & TURN_MASK) == STORY_TURNS) return;
   turns[turn_in] = place_of(x, y, z);
   turn_in = (turn_in + 1) & TURN_MASK;
 }
@@ -76,6 +88,13 @@ int water_runs(int x, int y, int z){
   if (x < 0 || y < 0 || z < 0 || x >= WORLD_W || y >= WORLD_H || z >= WORLD_W) return 0;
   int at = find(place_of(x, y, z));
   return at < 0 ? 0 : (int)(table[at] >> 24);
+}
+
+int water_put(int x, int y, int z){
+  if (x < 0 || y < 0 || z < 0 || x >= WORLD_W || y >= WORLD_H || z >= WORLD_W) return 0;
+  int at = find(place_of(x, y, z));
+  if (at >= 0) forget(at);
+  return at >= 0;
 }
 
 /* Can water be in a block of this kind? */
@@ -112,6 +131,12 @@ static int strength_at(int x, int y, int z){
   return best;
 }
 
+/* Whether water goes on sideways depends on what it stands on: so the cells beside the one
+ * above are asked, too. (Not in the story, whose waters have long found their way.) */
+static void over_beside(int x, int y, int z){
+  if (sand_on) for (int d = 0; d < 4; ++d) turn_for(x + dir_x[d], y + 1, z + dir_z[d]);
+}
+
 /* Bring one cell up to date. */
 static void cell_turn(unsigned place){
   int x = (int)(place & 255);
@@ -139,19 +164,39 @@ static void cell_turn(unsigned place){
   turn_for(x, y - 1, z);
   turn_for(x, y + 1, z);
   for (int d = 0; d < 4; ++d) turn_for(x + dir_x[d], y, z + dir_z[d]);
+  over_beside(x, y, z);
   if (now) world_water(x, y, z);
 }
 
 void water_changed(int x, int y, int z){
   turn_for(x, y, z);
   for (int d = 0; d < 6; ++d) turn_for(x + dir_x[d], y + dir_y[d], z + dir_z[d]);
+  over_beside(x, y, z);
 }
 
 void water_clear(void){
+  if (!table){
+    table = (unsigned*)plat_alloc(FLOW_MAX * 4);
+    turns = (unsigned*)plat_alloc(TURN_MAX * 4);
+    moved = (unsigned*)plat_alloc(TURN_MAX * 4);
+    in_turn = (unsigned*)plat_alloc(IN_TURN_WORDS * 4);
+  }
   for (int i = 0; i < FLOW_MAX; ++i) table[i] = 0;
   flowing = 0;
   turn_in = 0;
   turn_out = 0;
+  if (sand_on) fill_words(in_turn, 0, IN_TURN_WORDS);
+}
+
+/* The next cell out of the queue. */
+static unsigned turn_next(void){
+  unsigned place = turns[turn_out];
+  turn_out = (turn_out + 1) & TURN_MASK;
+  if (sand_on){
+    int at = (CELL(place & 255, place >> 8 & 255) << COLUMN_SHIFT) + (int)(place >> 16);
+    in_turn[at >> 5] &= ~(1u << (at & 31));
+  }
+  return place;
 }
 
 void water_tick(void){
@@ -159,11 +204,102 @@ void water_tick(void){
   int n = (turn_in - turn_out) & TURN_MASK;
   if (n > 300) n = 300;
   for (; n > 0; --n){
-    unsigned place = turns[turn_out];
-    turn_out = (turn_out + 1) & TURN_MASK;
-    cell_turn(place);
+    cell_turn(turn_next());
   }
 }
+
+/* ---- tiles of the endless world ---- */
+
+/* Has a column anything in it that one sees through? If it has none, there is no water. */
+static int may_be_wet(int x, int z){
+  return x >= 0 && z >= 0 && x < WORLD_W && z < WORLD_W && (g_runs[CELL(x, z) * RUN_BYTES + RUNS_CLEAR + 1] || g_runs[CELL(x, z) * RUN_BYTES] == RUNS_MORE);
+}
+
+/* Is there water at a place, or does it come from there? */
+static int is_wet(int x, int y, int z){
+  int type = world_get(x, y, z);
+  return type == BLOCK_WATER || type == BLOCK_FALL || type == BLOCK_SPRING;
+}
+
+/* A block that somebody has once changed: whatever water did then it does again. */
+static void run_again(int x, int y, int z){
+  int wet = is_wet(x, y, z);
+  for (int d = 0; d < 6 && !wet; ++d) wet = is_wet(x + dir_x[d], y + dir_y[d], z + dir_z[d]);
+  for (int d = 0; d < 4 && !wet; ++d) wet = is_wet(x + dir_x[d], y + 1, z + dir_z[d]);
+  if (wet) water_changed(x, y, z);
+}
+
+void water_again(int x0, int z0, int x1, int z1){
+  if (!flowing) return;
+  for (int i = 0; i < FLOW_MAX; ++i){
+    if (table[i] == 0 || table[i] == GONE) continue;
+    int x = (int)(table[i] & 255);
+    int z = (int)(table[i] >> 8) & 255;
+    if (x >= x0 && z >= z0 && x <= x1 && z <= z1) water_changed(x, (int)(table[i] >> 16) & 255, z);
+  }
+}
+
+/* What somebody has changed in a tile, in the columns [x0, x1] x [z0, z1] of the window. */
+static void changes_again(int tile_x, int tile_z, int x0, int z0, int x1, int z1){
+  int count;
+  unsigned* list = keep_tile(TILE_OF(win_x + tile_x), TILE_OF(win_z + tile_z), &count);
+  for (int i = 0; i < count; ++i){
+    unsigned e = list[i];
+    int x = tile_x + KEPT_CX(e);
+    int z = tile_z + KEPT_CZ(e);
+    if (x < x0 || z < z0 || x > x1 || z > z1) continue;
+    if (!may_be_wet(x, z) && !may_be_wet(x + 1, z) && !may_be_wet(x - 1, z) && !may_be_wet(x, z + 1) && !may_be_wet(x, z - 1)) continue;
+    int end = KEPT_Y(e) + KEPT_COUNT(e);
+    for (int y = KEPT_Y(e); y < end; ++y) run_again(x, y, z);
+  }
+}
+
+void water_tile_in(int x0, int z0){
+  int x1 = x0 + TILE_CELLS;
+  int z1 = z0 + TILE_CELLS;
+  changes_again(x0, z0, x0, z0, x1 - 1, z1 - 1);
+  /* Beside it nobody could know what is here. */
+  if (x0 > 0) changes_again(x0 - TILE_CELLS, z0, x0 - 1, z0, x0 - 1, z1 - 1);
+  if (z0 > 0) changes_again(x0, z0 - TILE_CELLS, x0, z0 - 1, x1 - 1, z0 - 1);
+  if (x1 < WORLD_W) changes_again(x1, z0, x1, z0, x1, z1 - 1);
+  if (z1 < WORLD_W) changes_again(x0, z1, x0, z1, x1 - 1, z1);
+  water_again(x0 - 1, z0 - 1, x1, z1);
+}
+
+void water_tile_out(int x0, int z0){
+  if (!flowing) return;
+  for (int i = 0; i < FLOW_MAX; ++i){
+    if (table[i] == 0 || table[i] == GONE) continue;
+    int x = (int)(table[i] & 255);
+    int z = (int)(table[i] >> 8) & 255;
+    if (x >= x0 && z >= z0 && x < x0 + TILE_CELLS && z < z0 + TILE_CELLS) forget(i);
+  }
+}
+
+void water_shift(int dx, int dz){
+  int count = 0;
+  for (int i = 0; i < FLOW_MAX && flowing; ++i){
+    if (table[i] != 0 && table[i] != GONE) moved[count++] = table[i];
+    table[i] = 0;
+  }
+  flowing = 0;
+  for (int i = 0; i < count; ++i){
+    int x = (int)(moved[i] & 255) - dx;
+    int z = ((int)(moved[i] >> 8) & 255) - dz;
+    if (x >= 0 && z >= 0 && x < WORLD_W && z < WORLD_W) put(place_of(x, (int)(moved[i] >> 16) & 255, z), (int)(moved[i] >> 24));
+  }
+  int in = turn_in;
+  int out = turn_out;
+  turn_in = 0;
+  turn_out = 0;
+  count = 0;
+  for (; out != in; out = (out + 1) & TURN_MASK) moved[count++] = turns[out];
+  if (count) fill_words(in_turn, 0, IN_TURN_WORDS);
+  for (int i = 0; i < count; ++i) turn_for((int)(moved[i] & 255) - dx, (int)(moved[i] >> 16) & 255, ((int)(moved[i] >> 8) & 255) - dz);
+}
+
+int water_count(void){ return flowing; }
+int water_rests(void){ return turn_in == turn_out; }
 
 void water_settle(void){
   int ticks = g_ticks;

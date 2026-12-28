@@ -101,6 +101,15 @@ static void two_rows(unsigned short** to, unsigned short* slot, int bright){
   to[1] = slot + (((level + 4) >> 3) << 8);
 }
 
+/* Whatever has just been hit is seen for a moment in colours that are three quarters white. */
+static unsigned short flash_row[256];
+static void flash_begin(void){
+  for (int i = 0; i < 256; ++i){
+    int c = g_palette[i];
+    flash_row[i] = (unsigned short)((((c >> 8 & 15) >> 2) + 12) << 8 | (((c >> 4 & 15) >> 2) + 12) << 4 | (((c & 15) >> 2) + 12));
+  }
+}
+
 /* Prepare one model for the picture, if it can be in it. */
 static void see(struct Camera* cam, struct ModelDraw* m){
   struct Seen* s = &seen[seen_count];
@@ -136,7 +145,7 @@ static void see(struct Camera* cam, struct ModelDraw* m){
   int middle = m->y + ((h->h << (FIX_SHIFT - 1)) >> shift);
   int bright = light_there(m->x, middle, m->z, &hue);
   if (bright == 0) bright = light_there(m->x, m->y + FIX_ONE / 4, m->z, &hue);
-  if (m->hue != HUE_OWN) hue = m->hue;
+  if (m->hue != HUE_OWN && m->hue != HUE_FLASH) hue = m->hue;
   bright = fx_max(bright, m->bright);
   int away = fx_near_hypot(fx_near_hypot(dx, dz), middle - cam->y);
   int index = (away >> 13) * g_lighting->lamp_scale >> 8;
@@ -153,6 +162,11 @@ static void see(struct Camera* cam, struct ModelDraw* m){
     int toward = fx_cos(m->yaw + turn - 2560);
     two_rows(&s->shade[2 + side * 2], slot, sum * (170 + (toward * 45 >> FIX_SHIFT)) >> 8);
   }
+  if (m->hue == HUE_FLASH){
+    for (int i = 0; i < 10; ++i) s->shade[i] = flash_row;
+    s->under[0] = flash_row;
+    s->under[1] = flash_row;
+  }
   s->fog = fx_clamp((away - g_lighting->tex_dist) >> g_lighting->fog_shift, 0, FOG_LEVELS - 1);
   seen_count += 1;
 }
@@ -161,6 +175,7 @@ static void see_bodies(struct Frame* f);
 
 void models_begin(struct Frame* f){
   seen_count = 0;
+  if (!flash_row[0]) flash_begin();
   cam_forward_x = fx_cos(f->cam.yaw);
   cam_forward_z = fx_sin(f->cam.yaw);
   for (int i = 0; i < f->models; ++i) see(&f->cam, &f->model[i]);
@@ -310,6 +325,7 @@ static void column(struct Seen* s, int rx, int rz){
   int first = fx_min(row_at((s->h << FIX_SHIFT) - s->eye_y, d_in << s->scale), row_at((s->h << FIX_SHIFT) - s->eye_y, d_out << s->scale));
   int last = fx_max(row_at(-s->eye_y, d_in << s->scale), row_at(-s->eye_y, d_out << s->scale));
   if (first >= last) return;
+  int* tau = g_view->tau;
   for (;;){
     int d_next = next_x < next_z ? next_x : next_z;
     if (d_next > d_out) d_next = d_out;
@@ -320,6 +336,11 @@ static void column(struct Seen* s, int rx, int rz){
       int near = d_in << s->scale;
       int far = d_next << s->scale;
       int depth = d_in >> DEPTH_SHIFT;
+      /* What stands behind that which is there already is most of a figure: the rays through the
+       * rows next to the covered ones say how high over the eye it would have to reach, or how
+       * low, to be seen. Half a pixel to spare, for the rows are worked out in another way. */
+      int covers = cover_top < cover_end;
+      int spare = near >> 9;
       for (; count > 0; --count){
         int y0 = *p & 255;
         int y1 = *p >> 8;
@@ -327,6 +348,8 @@ static void column(struct Seen* s, int rx, int rz){
         p += 1 + ((y1 - y0 + 1) >> 1);
         int high = (y1 << FIX_SHIFT) - s->eye_y;
         int low = (y0 << FIX_SHIFT) - s->eye_y;
+        if (covers && (cover_top <= first || high + spare <= MULH((high < 0 ? far : near) << 2, tau[cover_top - 1]) << 1) &&
+            (cover_end >= last || low - spare >= MULH((low > 0 ? far : near) << 2, tau[cover_end]) << 1)) continue;
         int side_top = row_at(high, near);
         int side_end = row_at(low, near);
         if (entered >= 0) side_part(s, &s->shade[2 + entered * 2], colours, y0, y1, side_top, side_end, near, depth);
@@ -374,6 +397,7 @@ struct SeenBody {
   int hue;
   int bright;
   int share[6];                      /* of the light for each side, in 1/256 */
+  int flash;
 };
 static struct SeenBody seen_bodies[DRAWN_BODIES];
 static int seen_body_count;
@@ -422,6 +446,7 @@ static void see_bodies(struct Frame* f){
     }
     s->share[4] = 256;
     s->share[5] = 130;
+    s->flash = d->flash;
     seen_body_count += 1;
   }
 }
@@ -439,6 +464,10 @@ static void face_light(struct SeenBody* s, int side, int d, int length){
   int mix = lamp * 5 < bright ? 0 : lamp < bright ? 1 : lamp < bright * 5 ? 2 : 3;
   int sum = fx_min(bright > lamp ? bright + (lamp >> 1) : lamp + (bright >> 1), 255);
   two_rows(face_shade, g_shade + ((mix * HUES + s->hue) << 13), sum * s->share[side] >> 8);
+  if (s->flash){
+    face_shade[0] = flash_row;
+    face_shade[1] = flash_row;
+  }
   face_fog = fx_clamp((away - g_lighting->tex_dist) >> g_lighting->fog_shift, 0, FOG_LEVELS - 1);
 }
 
@@ -607,6 +636,139 @@ void models_item(int index){
       deep = g_depth + FAN_AT(col, 0);
       if (sb) body_column(sb, rx, rz);
       else column(s, rx, rz);
+    }
+  }
+}
+
+/* ---- small pictures for pages ----
+ *
+ * A model is looked at along parallel rays, a little from above and from the side it looks
+ * to, on a grid that is filled from its runs first. What is in the grid may also have been put
+ * there by somebody else: model_grid gives it away. */
+
+#define GRID 48                      /* voxels along each side */
+#define GRID_CELLS 110592            /* its third power */
+#define FROM_YAW 2510                /* the way the rays go: 220 degrees */
+#define LEAST_SCALE 24000            /* voxels to a pixel, 16.16: what is small stays a little smaller */
+#define FROM_ABOVE 230               /* and 20 down */
+static unsigned char* grid;
+static int grid_w;
+static int grid_d;
+static int grid_h;
+
+unsigned char* model_grid(int w, int d, int h){
+  if (!grid) grid = (unsigned char*)plat_alloc(GRID_CELLS);
+  if (!grid || w > GRID || d > GRID || h > GRID) return NULL;
+  grid_w = w;
+  grid_d = d;
+  grid_h = h;
+  fill_words((unsigned*)grid, 0, GRID_CELLS / 4);
+  return grid;
+}
+
+int model_to_grid(int model, int pose){
+  if (model < 0 || model >= model_count) return -1;
+  struct ModelHead* h = &heads[model];
+  unsigned char* data = file + h->at;
+  if (!model_grid(h->w, h->d, h->h)) return -1;
+  unsigned short* from = (unsigned short*)(data + ((int*)data)[pose < h->poses ? pose : 0]);
+  for (int z = 0; z < h->d; ++z){
+    for (int x = 0; x < h->w; ++x){
+      int at = from[z * h->w + x];
+      if (!at) continue;
+      unsigned short* p = from + at;
+      for (int count = *p++; count > 0; --count){
+        int y0 = *p & 255;
+        int y1 = *p >> 8;
+        unsigned char* colours = (unsigned char*)(p + 1);
+        p += 1 + ((y1 - y0 + 1) >> 1);
+        for (int y = y0; y < y1; ++y) grid[(y * grid_d + z) * grid_w + x] = colours[y - y0];
+      }
+    }
+  }
+  return 0;
+}
+
+void model_look(unsigned short* out, int w, int h, int row0, int row1){
+  static unsigned char part[3] = {13, 16, 9};                          /* light on sides along x, tops, sides along z: 14ths */
+  int c = fx_cos(FROM_YAW);
+  int s = fx_sin(FROM_YAW);
+  int flat = fx_cos(FROM_ABOVE);
+  int down = fx_sin(FROM_ABOVE);
+  int way[3];                                                            /* of the rays, along x, y, z */
+  way[0] = fx_mul(c, flat);
+  way[1] = -down;
+  way[2] = fx_mul(s, flat);
+  /* How far what is in it reaches across the rays, in both ways from its middle, and so how
+   * many voxels a pixel has to be. That is worked out with the first rows. */
+  static int scale;
+  static int mid_a;
+  static int mid_b;
+  if (row0 == 0){
+    int lo_a = 1 << 28;
+    int hi_a = -lo_a;
+    int lo_b = lo_a;
+    int hi_b = -lo_a;
+    unsigned char* cell = grid;
+    for (int y = 0; y < grid_h; ++y){
+      for (int z = 0; z < grid_d; ++z){
+        for (int x = 0; x < grid_w; ++x){
+          if (!*cell++) continue;
+          int ex = 2 * x + 1 - grid_w;
+          int ez = 2 * z + 1 - grid_d;
+          int a = (ez * c - ex * s) >> 1;
+          int b = fx_mul((ex * c + ez * s) >> 1, down) + (2 * y + 1 - grid_h) * (flat >> 1);
+          lo_a = fx_min(lo_a, a);
+          hi_a = fx_max(hi_a, a);
+          lo_b = fx_min(lo_b, b);
+          hi_b = fx_max(hi_b, b);
+        }
+      }
+    }
+    mid_a = (lo_a + hi_a) >> 1;
+    mid_b = (lo_b + hi_b) >> 1;
+    scale = fx_max(fx_max((hi_a - lo_a) / (w - 5), (hi_b - lo_b) / (h - 5)), LEAST_SCALE);
+  }
+  int side[3];
+  side[0] = grid_w;
+  side[1] = grid_h;
+  side[2] = grid_d;
+  int every[3];                                                          /* of the ray's length from border to border */
+  for (int k = 0; k < 3; ++k) every[k] = fx_abs(way[k]) < 64 ? FX_RECIP_MAX : fx_div(FIX_ONE, fx_abs(way[k]));
+  int far = grid_w + grid_h + grid_d;
+  for (int py = row0; py < row1; ++py){
+    for (int px = 0; px < w; ++px){
+      int a = mid_a + (2 * px + 1 - w) * (scale >> 1);
+      int b = mid_b + (h - 1 - 2 * py) * (scale >> 1);
+      int at[3];
+      int next[3];
+      int cell[3];
+      /* From before the grid, in the plane through its middle. */
+      at[0] = (grid_w << 15) - fx_mul(a, s) + fx_mul(fx_mul(b, c), down) - way[0] * (far >> 1);
+      at[1] = (grid_h << 15) + fx_mul(b, flat) - way[1] * (far >> 1);
+      at[2] = (grid_d << 15) + fx_mul(a, c) + fx_mul(fx_mul(b, s), down) - way[2] * (far >> 1);
+      for (int k = 0; k < 3; ++k){
+        cell[k] = at[k] >> FIX_SHIFT;
+        int left = way[k] > 0 ? FIX_ONE - (at[k] & FIX_MASK) : at[k] & FIX_MASK;
+        next[k] = fx_mul(left, every[k]);
+      }
+      int colour = SKY_BIT;
+      int in = 1;                                                        /* the axis along which the ray came in last */
+      for (int n = far * 2; n > 0; --n){
+        if (cell[0] >= 0 && cell[1] >= 0 && cell[2] >= 0 && cell[0] < side[0] && cell[1] < side[1] && cell[2] < side[2]){
+          int voxel = grid[(cell[1] * grid_d + cell[2]) * grid_w + cell[0]];
+          if (voxel){
+            int c12 = g_palette[voxel];
+            int light = g_kind[voxel] ? 15 : part[in];
+            colour = fx_min((c12 & 15) * light / 14, 15) | fx_min((c12 >> 4 & 15) * light / 14, 15) << 4 | fx_min((c12 >> 8 & 15) * light / 14, 15) << 8;
+            break;
+          }
+        }
+        in = next[0] < next[1] ? next[0] < next[2] ? 0 : 2 : next[1] < next[2] ? 1 : 2;
+        next[in] += every[in];
+        cell[in] += way[in] > 0 ? 1 : -1;
+      }
+      out[py * w + px] = (unsigned short)colour;
     }
   }
 }

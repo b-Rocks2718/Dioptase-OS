@@ -38,6 +38,8 @@ void air_sea(int height, int colour);
 
 /* The eye is under water, or not. */
 void air_water(int under);
+/* How far one sees in the open, before air_world: as in the sandbox (1) or the story (0). */
+void air_far(int sand);
 
 /* The radius of the player's lamp in blocks, 16.16; 12 is what its curve is made for. */
 void air_lamp(int radius);
@@ -45,6 +47,14 @@ void air_lamp(int radius);
 /* The colour of the player's light, 256 for all of a channel; all tables that have to do
  * with it are worked out at once. */
 void air_lamp_hue(int red, int green, int blue);
+
+/* The colour of the light from above, 0xRRGGBB; the tables follow with the next calls of
+ * air_step. */
+void air_sun(int rgb);
+/* The light of one hue (HUE_*) has this colour from now on, 256 for all of a channel; the tables
+ * follow within some ticks. air_hue_own gives it back the one it always has. */
+void air_hue(int hue, int red, int green, int blue);
+void air_hue_own(int hue);
 
 /* How far the crystals of a hue are awake, 0..256 (Lighting.crystal). The slots of the shade
  * table follow, some with every call of air_step; returns 1 while there are any left. */

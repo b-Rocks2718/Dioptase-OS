@@ -112,7 +112,9 @@ struct Col {
 };
 
 /* What belongs to the process. */
-#define HOT_TILES 616                /* fits two tile tables in the rest of the page */
+#define TABLE_WORDS 306              /* space left for two byte tables or four arrays of cached plane words */
+#define HOT_TILES (TABLE_WORDS * 2)
+#define PLANE_SLOTS 64
 struct Hot {
   struct Col col;
   struct Lighting light;
@@ -140,8 +142,9 @@ struct Hot {
   /* 256 + entry (0..128) + displacement (-255..255) fits in 640 bytes. */
   unsigned char sat_u[640];
   unsigned char sat_v[640];
-  unsigned char means[HOT_TILES];
-  unsigned char shine[HOT_TILES];
+  unsigned tables[TABLE_WORDS];
+  unsigned* planes;
+  struct Block* blocks;
   unsigned char* source;
   int range_limit;                   /* actual horizon after a sharing stop */
   unsigned short* far;              /* air cache, NULL for underwater shades */
@@ -161,6 +164,7 @@ static struct Hot* hot;
 #define LOOK_AT(c,b) (WORK(c)->sides[b] >> 12)
 #define REACH_AT(c,r,h) (WORK(c)->ray_base[((h) << RAY_ROWS_SHIFT) + (r)])
 #include "gfx_defs.h"
+#include "far.h"
 
 #ifndef GEO_HOST
 /* Refuse a mismatched assembly object before an offset can become a bad store. */
@@ -172,6 +176,9 @@ static int check_layout(void){
   if (gfx_layout[i++] != (int)&hot->col.split - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->col.row_lo - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->col.row_hi - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->col.cos_pitch - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->col.sin_pitch - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->col.depth_scale - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->col.col - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->col.rx - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->col.rz - (int)hot) return -1;
@@ -233,6 +240,12 @@ static int check_layout(void){
   if (gfx_layout[i++] != (int)&hot->far - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->range_limit - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->lite - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->pairs - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->planes - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->blocks - (int)hot) return -1;
+  if (gfx_layout[i++] != PLANE_SLOTS || 4 * PLANE_SLOTS > TABLE_WORDS) return -1;
+  if (gfx_layout[i++] != sizeof(struct Block)) return -1;
+  if (gfx_layout[i++] != (int)&g_blocks[0].many - (int)g_blocks) return -1;
   if (gfx_layout[i++] != VIEW_H * 4 || gfx_layout[i] != 1 << FAN_COL_SHIFT) return -1;
   return 0;
 }
@@ -246,6 +259,16 @@ static int ray_step_z;
 static int ray0_x;
 static int ray0_z;
 static int band_set;
+static int heading_from;             /* of the piece of work in hand: where its first column looks */
+static int heading_step;             /* and by how much the one after its last looks elsewhere */
+
+void render_blocks(void){
+  if (!hot) return;
+  for (int i = 0; i < 256; ++i){
+    hot->sides[i] = (unsigned short)(g_blocks[i].tile[1] | ((g_blocks[i].many & 2) << 9) |
+                                   (DRAWN(i) ? 2048 : 0) | (g_look[i] << 12));
+  }
+}
 
 /* Allocate a private working page and shared fan and depth buffers. */
 int render_init(void){
@@ -259,10 +282,7 @@ int render_init(void){
     return -1;
   }
 #endif
-  for (int i = 0; i < 256; ++i){
-    hot->sides[i] = (unsigned short)(g_blocks[i].tile[1] | ((g_blocks[i].many & 2) << 9) |
-                                   (DRAWN(i) ? 2048 : 0) | (g_look[i] << 12));
-  }
+  render_blocks();
   for (int i = 0; i < 640; ++i){
     int texel = fx_clamp((i - 256) >> 3, 0, 15);
     hot->sat_u[i] = (unsigned char)(texel << 4);
@@ -464,7 +484,7 @@ static int cell_before(struct Col* c){
   /* The ray entered from inside the world. Along the crossing axis
    * the two border indices can only be tile guards, never world edges. */
   int edge = (c->entered == 0 ? back : back / TILE_STRIDE) & (TILE_STRIDE - 1);
-  if (!edge || edge == TILE_STRIDE - 1) back -= c->entered == 0 ? c->jump_x : c->jump_z;
+  if (!edge || edge == TILE_STRIDE - 1) back = c->entered == 0 ? JUMP_X(back, -c->jump_x) : JUMP_Z(back, -c->jump_z);
   return back;
 }
 
@@ -657,18 +677,18 @@ static void own_flat(struct Col* c, int r0, int n, int plane, int top){
 }
 
 /* A floor or a ceiling of something in between: its corners are worked out here. */
-static void other_flat(struct Col* c, int r0, int n, int plane, int top){
+static void render_other(struct Col* c, int r0, int n, int plane, int top){
+#ifndef GEO_HOST
+  if (!WORK(c)->plain){
+    gfx_other(c, r0, n, plane, top);
+    return;
+  }
+#endif
   static int corner[4] = {0, 128, 4096, 4224};
   int base = c->cell << COLUMN_SHIFT;
   struct Block* b = &g_blocks[WORK(c)->vox[base + (top ? plane - 1 : plane)]];
   int part = ((c->cell & 1) ^ 1) + (((c->cell >> 5) & 1) ^ 1) * 2;
   int tile = b->tile[top ? 0 : 2] + (b->many & (top ? 1 : 4) ? part : 0);
-#ifndef GEO_HOST
-  if (!WORK(c)->plain){
-    gfx_other(c, r0, n, plane, top, tile);
-    return;
-  }
-#endif
   unsigned short* v = g_vert + base + plane;
   int day = g_day[c->cell];
   int hue = 0;
@@ -788,11 +808,10 @@ static int projected_row(struct Col* c, int h, int d){
   return r;
 }
 
-/* At level pitch the eye and plane share one perspective division.
- * Keep the general projection for tilted views and zero-distance ties. */
+/* The assembly projection requires a positive distance and an actual ray plane. */
 static int row_below(struct Col* c, int h, int d){
 #ifndef GEO_HOST
-  if (!WORK(c)->plain && !c->sin_pitch && d > 0 && h < WORLD_H) return gfx_row(c, h, d);
+  if (!WORK(c)->plain && d > 0 && h < WORLD_H) return gfx_row(c, h, d);
 #endif
   return projected_row(c, h, d);
 }
@@ -984,7 +1003,7 @@ static void meet_runs(struct Col* c, int yt, int yb, int floor, int ceil){
     int face_bot = LESSER(hit_bot, c->split);
     if (face_top < face_bot){
       if (run->a == ceil) own_flat(c, face_bot - 1, face_bot - face_top, run->a, 0);
-      else other_flat(c, face_bot - 1, face_bot - face_top, run->a, 0);
+      else render_other(c, face_bot - 1, face_bot - face_top, run->a, 0);
       r = face_top;
     }
     int front = LESSER(run->b_in, r);
@@ -992,7 +1011,7 @@ static void meet_runs(struct Col* c, int yt, int yb, int floor, int ceil){
     if (wall_top < r && run->a != MARCH_SKY) wall(c, r - 1, r - wall_top, run->a, run->b);
     if (hit_top < wall_top){
       if (run->b == floor) own_flat(c, wall_top - 1, wall_top - hit_top, run->b, 1);
-      else if (run->b < WORLD_H) other_flat(c, wall_top - 1, wall_top - hit_top, run->b, 1);
+      else if (run->b < WORLD_H) render_other(c, wall_top - 1, wall_top - hit_top, run->b, 1);
     }
     lo = hit_top;
   }
@@ -1191,7 +1210,7 @@ static void draw_late(struct Col* c, int stop){
       int y = l->kind == LATE_TOP ? l->hi - 1 : l->lo;
       look = LOOK_AT(c, WORK(c)->vox[(l->cell << COLUMN_SHIFT) + y]);
       if (l->kind == LATE_WALL) wall(c, l->r0, l->n, l->lo, l->hi);
-      else other_flat(c, l->r0, l->n, l->lo, l->kind == LATE_TOP);
+      else render_other(c, l->r0, l->n, l->lo, l->kind == LATE_TOP);
     }
     lay_over(c, l->r0, l->n, look);
   }
@@ -1354,7 +1373,7 @@ static void march(struct Col* c){
     if (word & MARCH_SPECIAL){
       if (word & MARCH_EDGE) return;
       if (word & MARCH_GUARD){
-        c->cell += c->entered == 0 ? c->jump_x : c->jump_z;
+        c->cell = c->entered == 0 ? JUMP_X(c->cell, c->jump_x) : JUMP_Z(c->cell, c->jump_z);
         continue;
       }
     }
@@ -1478,23 +1497,29 @@ void render_begin(struct Camera* cam){
   hot->textures = g_textures;
   hot->mips = g_mips;
   hot->face = g_face;
+  hot->blocks = g_blocks;
   /* Textures load after render_init and remain immutable. Refresh the
    * private copy if a later load replaces them. */
   if (hot->source != g_tile_mean){
-    /* A larger atlas can still use the original tables directly. */
-    if (TILE_COUNT <= HOT_TILES){
-      for (int i = 0; i < TILE_COUNT; ++i){
-        hot->means[i] = g_tile_mean[i];
-        hot->shine[i] = g_tile_shine[i];
+    if (g_tiles <= HOT_TILES){
+      hot->planes = NULL;
+      hot->mean_base = (unsigned char*)hot->tables;
+      hot->shine_base = hot->mean_base + HOT_TILES;
+      for (int i = 0; i < g_tiles; ++i){
+        hot->mean_base[i] = g_tile_mean[i];
+        hot->shine_base[i] = g_tile_shine[i];
       }
-      hot->mean_base = hot->means;
-      hot->shine_base = hot->shine;
     } else {
+      hot->planes = hot->tables;
       hot->mean_base = g_tile_mean;
       hot->shine_base = g_tile_shine;
     }
     hot->source = g_tile_mean;
   }
+  /* With a large atlas use the spare space for interior planes. Only the
+   * tags need clearing. Each worker starts afresh on every picture, so
+   * no sample survives edits, changes of light or reuse of a ring slot. */
+  if (hot->planes) fill_words(hot->planes, 0, PLANE_SLOTS);
 #endif
   c->cos_pitch = g_view->cos_pitch;
   c->sin_pitch = g_view->sin_pitch;
@@ -1525,6 +1550,14 @@ void render_item(int index){
 #endif
     march(c);
     if (c->wet) wet_end(c, c->d_exit, c->cell);
+    if (!g_view->sky_only && g_render_plain != 2){
+      /* Between the headings of the piece's two sides the others are evenly spread, nearly. */
+      if (col == item->chunk * 8){
+        heading_from = fx_atan2(c->rz, c->rx);
+        heading_step = (fx_atan2(c->rz + ray_step_z * 8, c->rx + ray_step_x * 8) - heading_from + 6144 & ANGLE_MASK) - 2048;
+      }
+      far_column(g_view, heading_from + ((col & 7) * heading_step >> 3) & ANGLE_MASK, c->length, c->out, c->deep, item->row0, item->row1, hot->range_limit - (hot->range_limit >> 4) >> DEPTH_SHIFT);
+    }
     if (g_render_plain == 2) continue;
     /* Finish the far background of the first ray now. Its front layers
      * need the original ray direction, distances and lighting after the

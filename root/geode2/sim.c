@@ -7,6 +7,7 @@
  * no longer there is dropped when its turn comes. */
 #include "game.h"
 #include "air.h"
+#include "sand.h"
 
 int dir_x[6] = {1, -1, 0, 0, 0, 0};
 int dir_y[6] = {0, 0, 0, 0, 1, -1};
@@ -139,6 +140,14 @@ static int push_player(int x, int y, int z, int dir){
   return 1;
 }
 
+/* In the endless world: where a seed points and how long its root is, for when it comes back. */
+static void note_seed(struct Live* l){
+  unsigned words[2];
+  words[0] = (unsigned)l->dir;
+  words[1] = (unsigned)l->length;
+  keep_note(win_x + l->x, l->y, win_z + l->z, NOTE_SEED, words, 2);
+}
+
 /* A seed's turn, every ROOT_PACE ticks. */
 static void seed_turn(struct Live* l){
   int dx = dir_x[l->dir];
@@ -152,6 +161,7 @@ static void seed_turn(struct Live* l){
       if (world_get(l->x + dx * k, l->y + dy * k, l->z + dz * k) == BLOCK_ROOT) set_passing(l->x + dx * k, l->y + dy * k, l->z + dz * k, BLOCK_AIR);
     }
     l->length = (short)(i - 1);
+    if (sand_on && here) note_seed(l);
     break;
   }
   if (here && seed_lit(l->x + dx, l->y + dy, l->z + dz)){
@@ -168,6 +178,7 @@ static void seed_turn(struct Live* l){
     if (!gives_way(world_get(x, y, z)) || y >= WORLD_H - 2 || !push_player(x, y, z, l->dir)) return;
     if (l->length % 3 == 0) sound_at(SFX_ROOT_GROW, x << FIX_SHIFT, y << FIX_SHIFT, z << FIX_SHIFT, 200);
     l->length += 1;
+    if (sand_on) note_seed(l);
     set_passing(x, y, z, BLOCK_ROOT);
     world_root(x, y, z);
     return;
@@ -180,6 +191,7 @@ static void seed_turn(struct Live* l){
     int z = l->z + dz * l->length;
     if (l->length % 4 == 0) sound_at(SFX_ROOT_RETRACT, x << FIX_SHIFT, y << FIX_SHIFT, z << FIX_SHIFT, 150);
     l->length -= 1;
+    if (sand_on && here) note_seed(l);
     set_passing(x, y, z, BLOCK_AIR);
   } else if (!here) l->type = 0;
 }
@@ -221,6 +233,7 @@ static void begin_life(int x, int y, int z, int type){
   if (type == BLOCK_SEED){
     struct Live* l = live_new(x, y, z, type);
     if (l) l->dir = (short)planted_dir;
+    if (l && sand_on) note_seed(l);
   } else if (type == BLOCK_GLOWCAP_OUT) live_new(x, y, z, type);
 }
 
@@ -302,6 +315,72 @@ void sim_find(void){
     l->dir = (short)((p >> 24 & 7) % 6);
     root_back(l, (int)(p >> 27));
   }
+}
+
+/* ---- tiles of the endless world ---- */
+
+/* Is a place in the tile that begins there? */
+#define IN_TILE(px, pz, x0, z0) ((px) >= (x0) && (pz) >= (z0) && (px) < (x0) + TILE_CELLS && (pz) < (z0) + TILE_CELLS)
+
+void sim_tile_in(int slot, int x0, int z0){
+  for (int part = 0; part < TILE_FOUND_PARTS; ++part){
+    int* found = TILE_FOUND(slot, part);
+    int count = g_found_count[slot * TILE_FOUND_PARTS + part];
+    for (int i = 0; i < count; ++i){
+      int x = x0 + (found[i] & 255);
+      int z = z0 + (found[i] >> 8 & 255);
+      int y = found[i] >> 16;
+      int type = VOX(x, y, z);
+      int flags = g_blocks[type].flags;
+      unsigned words[KEEP_WORDS];
+      if (!(flags & (BF_LIVE | BF_PART))) continue;
+      if (type == BLOCK_SEED){
+        struct Live* l = live_new(x, y, z, type);
+        if (!l) continue;
+        l->timer = SPROUT_TIME;
+        if (!keep_noted(win_x + x, y, win_z + z, NOTE_SEED, words)) continue;
+        l->dir = (short)(words[0] % 6);
+        root_back(l, (int)words[1]);
+        continue;
+      }
+      if (type == BLOCK_GLOWCAP_OUT) live_new(x, y, z, type);
+      heat_changed(x, y, z, type);
+      if (flags & BF_PART) circuit_tile_part(x, y, z, type);
+      if (type == BLOCK_SPRING) water_changed(x, y, z);
+    }
+  }
+  water_tile_in(x0, z0);
+}
+
+void sim_tile_out(int x0, int z0){
+  for (int i = 0; i < live_count; ++i){
+    struct Live* l = &live[i];
+    if (!l->type || !IN_TILE(l->x, l->z, x0, z0)) continue;
+    if (l->type == BLOCK_SEED){
+      note_seed(l);
+      /* What of its root is in other tiles draws back at once: nobody would ever take it away. */
+      for (int k = 1; k <= l->length; ++k){
+        int x = l->x + dir_x[l->dir] * k;
+        int y = l->y + dir_y[l->dir] * k;
+        int z = l->z + dir_z[l->dir] * k;
+        if (!IN_TILE(x, z, x0, z0) && world_get(x, y, z) == BLOCK_ROOT) set_passing(x, y, z, BLOCK_AIR);
+      }
+    }
+    l->type = 0;
+  }
+  water_tile_out(x0, z0);
+  circuit_tile_out(x0, z0);
+  heat_tile_out(x0, z0);
+}
+
+void sim_shift(int dx, int dz){
+  for (int i = 0; i < live_count; ++i){
+    live[i].x = (unsigned char)(live[i].x - dx);
+    live[i].z = (unsigned char)(live[i].z - dz);
+  }
+  water_shift(dx, dz);
+  circuit_shift(dx, dz);
+  heat_shift(dx, dz);
 }
 
 void sim_tick(void){

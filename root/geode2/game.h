@@ -79,6 +79,9 @@ void set_passing(int x, int y, int z, int type);
 /* Many blocks at once: between begin and end light is not worked out. */
 void edit_begin(void);
 void edit_end(void);
+/* The same for the runs of one column, between edit_column(1) and edit_column(0): nothing but
+ * this column may change then. */
+void edit_column(int on);
 /* What has changed in the world that is loaded, as a list for the file, and back. */
 extern int g_edit_count;
 extern int g_edit_floats;            /* has a float or a helm been put anywhere here? */
@@ -118,11 +121,15 @@ void sim_eat(int x, int y, int z);
 
 /* Water that runs: water.c. How strong it runs in a cell, 1..8, or 0. */
 int water_runs(int x, int y, int z);
+/* Somebody puts a block there: if water ran in the cell, 1, and that is over. */
+int water_put(int x, int y, int z);
 void water_clear(void);
 void water_changed(int x, int y, int z);
 void water_tick(void);
-/* Let it run until it has come to rest. */
+/* Let it run until it has come to rest; and is it at rest? */
 void water_settle(void);
+int water_rests(void);
+int water_count(void);               /* cells in which water runs */
 
 /* Current: circuit.c. */
 void circuit_clear(void);
@@ -146,6 +153,28 @@ void heat_tick(void);
 int steam_lift(int x, int y, int z);
 void blast_light(int x, int y, int z);
 void bell_ring(int x, int y, int z);
+
+/* The endless world of the sandbox comes and goes in tiles (win.h). NAME_tile_in: the tile
+ * that begins at window (x0, z0) has come up; NAME_tile_out: it is about to go. NAME_shift:
+ * the window moves, and every place that is remembered becomes so many blocks less. */
+void sim_tile_in(int slot, int x0, int z0);
+void sim_tile_out(int x0, int z0);
+void sim_shift(int dx, int dz);
+void water_tile_in(int x0, int z0);
+/* All water that runs in the columns [x0, x1] x [z0, z1] looks whether it still can. */
+void water_again(int x0, int z0, int x1, int z1);
+void water_tile_out(int x0, int z0);
+void water_shift(int dx, int dz);
+void circuit_tile_part(int x, int y, int z, int type);
+void circuit_tile_out(int x0, int z0);
+void circuit_shift(int dx, int dz);
+void heat_tile_out(int x0, int z0);
+void heat_shift(int dx, int dz);
+void player_shift(int dx, int dz);
+void things_shift(int dx, int dz);
+void life_shift(int dx, int dz);
+void sparks_shift(int dx, int dz);
+void rings_shift(int dx, int dz);
 
 /* ---- the player: player.c ---- */
 
@@ -213,6 +242,10 @@ int motes_found(void);
 /* Put the player somewhere, at rest. */
 void player_place(int x, int y, int z, int yaw);
 void player_tick(struct Input* in);
+/* Its two halves, for the sandbox, which has hands of its own: moving, 0 if the player's
+ * light is out; and finding what is aimed at. */
+int player_move(struct Input* in);
+void player_aim(void);
 /* Is what one looks at a block that the key for using takes or moves? */
 int player_touches(void);
 /* Where a seed in the hand would shoot to. */
@@ -498,8 +531,16 @@ void game_run(void);
 extern int game_rate;                /* 1: show how many pictures a second there are */
 void game_visit(int only);           /* measure that everywhere, or in one world */
 void game_end(int which);            /* for tests: one of the two ends, at once */
+/* For tests: a creative world of this seed, at a place of it unless that is 0, 0. */
+void game_sand(int seed, int X, int Z, int foes);
+/* For tests: s_wander.c with workers and pictures. How many windows were wrong, or -1. */
+int game_wander(int shifts, int seed);
+/* Run about there, and count how many pictures were late: stroll in s_wander.c. */
+void game_stroll(int seed, int X, int Z, int* out);
 void game_tick(struct Input* in);
 void game_draw(struct Frame* f);
+/* Where the player looks from, the lamp and the sky, for a frame that is empty so far. */
+void game_camera(struct Frame* f);
 /* A new game; `loaded` says that the island of one stands there already, untouched. */
 int game_new(int loaded);
 /* Begin once more at the start of the world that is loaded. */

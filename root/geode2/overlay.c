@@ -5,12 +5,23 @@
 #include "plat.h"
 #include "assets.h"
 #include "frame.h"
+#include "held.h"
+#include "sand_blocks.h"
+#include "s_icons.h"
+#include "s_held.h"
 
 /* Blocks as small cubes, for the belt: CUBE_W x CUBE_H pixels each, SKY_BIT where
  * there is none. */
 #define CUBE_W 14
 #define CUBE_H 16
-static unsigned short* cubes;
+#define CUBE_WORDS 224               /* pixels of one */
+static unsigned short* cubes;        /* those of the story, then those of the sandbox */
+#define CUBES 452                    /* BLOCK_COUNT and 256 */
+#define SAND_CUBES 196               /* BLOCK_COUNT: where the latter begin */
+
+/* Pictures that are made while one plays: the map, small views of the saved worlds. */
+unsigned short* g_canvas;
+static unsigned short* kept;         /* the world behind a page (STILL_KEEP) */
 
 /* Where a spot is on the screen in this picture. */
 struct Placed {
@@ -38,6 +49,12 @@ static int cube_texel(int block, int face, int u, int v, int light){
   struct Block* b = &g_blocks[block];
   unsigned char* tile = g_textures + b->tile[face] * 256;
   int texel = tile[(u & 15) * 16 + (v & 15)];
+  if (texel == 0 && (b->flags & BF_CLEAR)){
+    if (b->flags & BF_CUT || !tile[0]) return SKY_BIT;
+    /* Glass: a breath of the colour of its frame. */
+    texel = tile[0];
+    light = light * 7 >> 4;
+  }
   for (int k = 1; k < 6 && !g_kind[texel]; ++k){
     int near = tile[fx_min(u + k % 3, 15) * 16 + fx_min(v + k / 3, 15)];
     if (!g_kind[near]) continue;
@@ -53,8 +70,8 @@ static int cube_texel(int block, int face, int u, int v, int light){
 
 /* Draw the cube of a block, seen over an edge from above: a rhombus of 14 x 7 for the
  * top, two sides below it. */
-static void make_cube(int block){
-  unsigned short* to = cubes + block * CUBE_W * CUBE_H;
+static void make_cube(int block, int place){
+  unsigned short* to = cubes + place * CUBE_WORDS;
   for (int y = 0; y < CUBE_H; ++y){
     for (int x = 0; x < CUBE_W; ++x){
       int right = x >= 7;
@@ -77,10 +94,18 @@ static void make_cube(int block){
 }
 
 int overlay_init(void){
-  cubes = (unsigned short*)plat_shared_pages(BLOCK_COUNT * CUBE_W * CUBE_H * 2);
+  int set = g_block_set;
+  cubes = (unsigned short*)plat_shared_pages(CUBES * CUBE_WORDS * 2);
+  g_canvas = (unsigned short*)plat_shared_pages(CANVAS_PIXELS * 2);
+  kept = (unsigned short*)plat_shared_pages(VIEW_W * VIEW_H * 2);
   placed = (struct Placed*)plat_alloc(SPOTS_MAX * sizeof(struct Placed));
-  if (!cubes || !placed) return -1;
-  for (int i = 0; i < BLOCK_COUNT; ++i) make_cube(i);
+  if (!cubes || !placed || !g_canvas || !kept) return -1;
+  for (int i = 0; i < BLOCK_COUNT; ++i) make_cube(i, i);
+  if (blocks_there(SET_SAND)){
+    blocks_use(SET_SAND);
+    for (int i = 0; i < 256; ++i) make_cube(i, SAND_CUBES + i);
+    blocks_use(set);
+  }
   for (int i = 0; i < 64; ++i) halo[i] = (unsigned char)((63 - i) * (63 - i) * 9 / 3969);
   return 0;
 }
@@ -117,8 +142,9 @@ static void spot_rows(struct Placed* p, unsigned short* pic, int row0, int row1)
     unsigned short* to = pic + r * VIEW_W + p->left;
     int dy = 2 * r + 1 - p->y2;
     for (int x = p->left; x < p->right; ++x){
-      if (p->over || g_depth[FAN_AT(at >> FIX_SHIFT, r)] >= depth){
+      if (p->over == 1 || g_depth[FAN_AT(at >> FIX_SHIFT, r)] >= depth){
         if (p->glow == 0) *to = (unsigned short)p->colour;
+        else if (p->over == SPOT_STREAK) *to = (unsigned short)add_light(*to, part_of(p->colour, p->glow));
         else {
           int dx = 2 * x + 1 - p->x2;
           int far = (int)((unsigned)((dx * dx + dy * dy) * p->shrink) >> FIX_SHIFT);
@@ -127,6 +153,36 @@ static void spot_rows(struct Placed* p, unsigned short* pic, int row0, int row1)
       }
       to += 1;
       at += step;
+    }
+  }
+}
+
+/* The pixel of a thing's small picture at (u, v) of 16 x 16, or SKY_BIT. */
+static int thing_pixel(int item, int u, int v){
+  if (item < 256 && !(g_blocks[item].flags & BF_SHAPE)) return u < 1 || u > CUBE_W ? SKY_BIT : cubes[(SAND_CUBES + item) * CUBE_WORDS + v * CUBE_W + u - 1];
+  if (!g_sand_icons) return SKY_BIT;
+  unsigned* icon = g_sand_icons + 2 + (item < 256 ? item - FIXTURE_FIRST + SICON_FIXTURES : item - 256 + SICON_ITEMS) * 3;
+  int k = ((unsigned char*)g_sand_icons + icon[1])[v * (int)(icon[0] & 0xFFFF) + u];
+  return k ? g_palette[k] : SKY_BIT;
+}
+
+/* The rows [row0, row1) of a thing that lies or flies about in the world. */
+static void thing_rows(struct Placed* p, unsigned short* pic, int row0, int row1){
+  int wide = fx_max(p->shrink, 1);                                      /* of all of it, in pixels */
+  int x0 = (p->x2 - wide) >> 1;
+  int y0 = (p->y2 - wide) >> 1;
+  int part = (16 << FIX_SHIFT) / wide;
+  row0 = fx_max(row0, p->top);
+  row1 = fx_min(row1, p->bottom);
+  for (int r = row0; r < row1; ++r){
+    int depth = fx_min(fx_div(p->forward, g_view->band[g_view->row_band[r]].forward) >> DEPTH_SHIFT, DEPTH_FAR - 1);
+    unsigned step = g_view->warp_step[r];
+    unsigned at = g_view->warp_start[r] + step * (unsigned)p->left;
+    int v = fx_clamp((r - y0) * part >> FIX_SHIFT, 0, 15);
+    for (int x = p->left; x < p->right; ++x, at += step){
+      if (g_depth[FAN_AT(at >> FIX_SHIFT, r)] < depth) continue;
+      int pixel = thing_pixel(p->colour, fx_clamp((x - x0) * part >> FIX_SHIFT, 0, 15), v);
+      if (pixel != SKY_BIT) pic[r * VIEW_W + x] = (unsigned short)part_of(pixel, p->glow);
     }
   }
 }
@@ -264,6 +320,10 @@ void overlay_begin(struct Frame* f){
     p->right = fx_min((x2 + (size2 >> 1) + 1) >> 1, VIEW_W);
     p->top = fx_max((y2 - (size2 >> 1) + 1) >> 1, 0);
     p->bottom = fx_min((y2 + (size2 >> 1) + 1) >> 1, VIEW_H);
+    if (s->over == SPOT_STREAK){
+      p->left = fx_clamp(x2 >> 1, 0, VIEW_W - 1);
+      p->right = p->left + 1;
+    }
     if (p->left >= p->right || p->top >= p->bottom) continue;
     p->forward = forward;
     p->colour = s->colour;
@@ -272,7 +332,7 @@ void overlay_begin(struct Frame* f){
     p->x2 = x2;
     p->y2 = y2;
     int reach = size2 >> 1;
-    p->shrink = (64 << FIX_SHIFT) / (reach * reach + 1);
+    p->shrink = s->over == SPOT_THING ? reach : (64 << FIX_SHIFT) / (reach * reach + 1);
     placed_count += 1;
   }
 }
@@ -284,62 +344,174 @@ static int fade_to(int a, int b, int fade){
   return part_of(a, 8 - fade) + part_of(b, fade);
 }
 
-/* Draw rows [row0, row1) of one 2D overlay element (icon, held sprite, book page, belt cube, box, or screen dim) into the framebuffer. */
-static void flat_rows(struct Flat* f, unsigned short* pic, int row0, int row1){
-  int w = f->w;
-  int h = f->h;
-  unsigned char* pixels = 0;
-  unsigned short* cube = 0;
-  int x0 = f->x;
-  int y0 = f->y;
-  if (f->kind == FLAT_ICON || f->kind == FLAT_ICON_DARK || f->kind == FLAT_HELD || f->kind == FLAT_PAGE){
-    unsigned* all = f->kind == FLAT_HELD ? g_held : f->kind == FLAT_PAGE ? g_book : g_icons;
-    if (!all) return;
-    unsigned* icon = all + 2 + f->what * 3;
-    w = (int)(icon[0] & 0xFFFF);
-    h = (int)(icon[0] >> 16);
-    pixels = (unsigned char*)all + icon[1];
-    x0 -= (int)(icon[2] & 0xFFFF);
-    y0 -= (int)(icon[2] >> 16);
-  } else if (f->kind == FLAT_CUBE){
-    w = CUBE_W;
-    h = CUBE_H;
-    cube = cubes + f->what * CUBE_W * CUBE_H;
-  }
+/* Rows [row0, row1) of a picture out of a file of icons, its corner at (x0, y0). `colour`
+ * SKY_BIT: in its own colours; else all of it in that one. */
+static void lay_icon(unsigned* all, int which, int x0, int y0, int fade, int colour, unsigned short* pic, int row0, int row1){
+  if (!all) return;
+  unsigned* icon = all + 2 + which * 3;
+  int w = (int)(icon[0] & 0xFFFF);
+  int h = (int)(icon[0] >> 16);
+  unsigned char* pixels = (unsigned char*)all + icon[1];
+  x0 -= (int)(icon[2] & 0xFFFF);
+  y0 -= (int)(icon[2] >> 16);
   int from = fx_max(x0, 0);
   int to = fx_min(x0 + w, VIEW_W);
   row0 = fx_max(row0, y0);
   row1 = fx_min(row1, y0 + h);
   for (int r = row0; r < row1; ++r){
     unsigned short* at = pic + r * VIEW_W + from;
-    unsigned char* line = pixels ? pixels + (r - y0) * w - x0 : 0;
-    unsigned short* side = cube ? cube + (r - y0) * w - x0 : 0;
-    for (int x = from; x < to; ++x, ++at){
-      int colour = f->colour;
-      if (f->kind == FLAT_DIM){
-        *at = (unsigned short)part_of(*at, f->fade);
-        continue;
-      }
-      if (pixels){
-        int k = line[x];
-        if (k == 0) continue;
-        if (f->kind == FLAT_ICON || f->kind == FLAT_PAGE) colour = g_palette[k];
-        if (f->kind == FLAT_HELD){
-          *at = (unsigned short)part_of(g_palette[k], 8 - f->fade);
-          continue;
-        }
-      } else if (cube){
-        colour = side[x];
-        if (colour & SKY_BIT) continue;
-      }
-      *at = (unsigned short)(f->fade ? fade_to(colour, *at, f->fade) : colour);
+    unsigned char* line = pixels + (r - y0) * w + from - x0;
+    for (int n = to - from; n > 0; --n, ++at){
+      int k = *line++;
+      if (k == 0) continue;
+      int c = colour == SKY_BIT ? g_palette[k] : colour;
+      *at = (unsigned short)(fade ? fade_to(c, *at, fade) : c);
+    }
+  }
+}
+
+/* The same for a rectangle of pixels as they are, or all in one colour if that is not 0; what
+ * has SKY_BIT is left out. */
+static void lay_pixels(unsigned short* from, int w, int h, int x0, int y0, int fade, int colour, unsigned short* pic, int row0, int row1){
+  int left = fx_max(-x0, 0);
+  int right = fx_min(w, VIEW_W - x0);
+  row0 = fx_max(row0, y0);
+  row1 = fx_min(row1, y0 + h);
+  for (int r = row0; r < row1; ++r){
+    unsigned short* at = pic + r * VIEW_W + x0 + left;
+    unsigned short* line = from + (r - y0) * w + left;
+    for (int n = right - left; n > 0; --n, ++at){
+      int c = *line++;
+      if (c & SKY_BIT) continue;
+      if (colour) c = colour;
+      *at = (unsigned short)(fade ? fade_to(c, *at, fade) : c);
+    }
+  }
+}
+
+/* A pane of dark glass: what is behind it is a shade in it; its rim catches the light above. */
+#define GLASS_TINT 0x322
+static void lay_glass(struct Flat* f, unsigned short* pic, int row0, int row1){
+  int left = fx_max(f->x, 0);
+  int right = fx_min(f->x + f->w, VIEW_W);
+  int bottom = f->y + f->h - 1;
+  row0 = fx_max(row0, f->y);
+  row1 = fx_min(row1, bottom + 1);
+  for (int r = row0; r < row1; ++r){
+    int in = r == f->y || r == bottom;                 /* corners are cut */
+    unsigned short* at = pic + r * VIEW_W + left + in;
+    int rim = r == f->y ? 0x776 : r == bottom ? 0x322 : 0;
+    for (int n = right - left - in * 2; n > 0; --n, ++at) *at = (unsigned short)(rim ? rim : (*at >> 3 & 0x111) + GLASS_TINT);
+    if (!in){
+      if (left == f->x) pic[r * VIEW_W + left] = 0x544;
+      if (right == f->x + f->w) pic[r * VIEW_W + right - 1] = 0x433;
+    }
+  }
+}
+
+/* Places for things: hollows in the glass, darker at the top where the rim throws its shade. */
+#define CELL_WIDE 18
+static void lay_cells(struct Flat* f, unsigned short* pic, int row0, int row1){
+  int pitch = f->what;
+  row0 = fx_max(row0, f->y);
+  row1 = fx_min(row1, f->y + f->h * pitch);
+  for (int r = row0; r < row1; ++r){
+    int deep = (r - f->y) % pitch;
+    if (deep >= CELL_WIDE) continue;
+    int end = deep == 0 || deep == CELL_WIDE - 1;
+    int colour = deep == 0 ? 0x211 : deep == CELL_WIDE - 1 ? 0x766 : 0x544;
+    for (int c = 0; c < f->w; ++c){
+      unsigned short* at = pic + r * VIEW_W + f->x + c * pitch;
+      if (!end) *at = 0x433;
+      for (int n = 1; n < CELL_WIDE - 1; ++n) at[n] = (unsigned short)colour;
+      if (!end) at[CELL_WIDE - 1] = 0x655;
+    }
+  }
+}
+
+/* One thing that somebody can have, with its number. */
+static void lay_thing(struct Flat* f, unsigned short* pic, int row0, int row1){
+  int item = f->what;
+  if (item >= 256) lay_icon(g_sand_icons, item - 256 + SICON_ITEMS, f->x, f->y, f->fade, SKY_BIT, pic, row0, row1);
+  else if (g_blocks[item].flags & BF_SHAPE) lay_icon(g_sand_icons, item - FIXTURE_FIRST + SICON_FIXTURES, f->x, f->y, f->fade, SKY_BIT, pic, row0, row1);
+  else lay_pixels(cubes + (SAND_CUBES + item) * CUBE_WORDS, CUBE_W, CUBE_H, f->x + 1, f->y, f->fade, 0, pic, row0, row1);
+  int x = f->x + 13;
+  for (int n = f->colour; f->colour > 1 && n; n /= 10, x -= 4) lay_icon(g_sand_icons, SICON_NUM_0 + n % 10, x, f->y + 10, 0, SKY_BIT, pic, row0, row1);
+}
+
+/* The same cube or icon as on the belt, twice as large, centred on the palm. */
+static void palm_rows(struct Flat* f, unsigned short* pic, int row0, int row1){
+  int x = f->x - 16;
+  int y = f->y - 16;
+  int from = fx_max(x, 0);
+  int to = fx_min(x + 32, VIEW_W);
+  for (int r = fx_max(row0, y); r < fx_min(row1, y + 32); ++r){
+    for (int u = from; u < to; ++u){
+      int pixel = thing_pixel(f->what, (u - x) >> 1, (r - y) >> 1);
+      if (pixel != SKY_BIT) pic[r * VIEW_W + u] = (unsigned short)part_of(pixel, 8 - f->fade);
+    }
+  }
+}
+
+/* A picture of what is in one's hands, darker by its fade. The five reserved
+ * indices belong only to the sandbox pictures. Each worker reads the row for
+ * this frame's grade without altering the shared palette. */
+static void held_rows(struct Flat* f, unsigned short* pic, int row0, int row1){
+  static unsigned char inks[HEAD_GRADES][HEAD_TONES] = {INKS_WOOD, INKS_STONE, INKS_COPPER, INKS_IRON, INKS_STAR};
+  int sand = f->kind == FLAT_SAND_HELD;
+  unsigned* sheet = sand ? g_sand_held : g_held;
+  unsigned* icon = sheet + 2 + f->what * 3;
+  int w = (int)(icon[0] & 0xFFFF);
+  int h = (int)(icon[0] >> 16);
+  int x0 = f->x - (int)(icon[2] & 0xFFFF);
+  int y0 = f->y - (int)(icon[2] >> 16);
+  int from = fx_max(x0, 0);
+  int to = fx_min(x0 + w, VIEW_W);
+  row0 = fx_max(row0, y0);
+  row1 = fx_min(row1, y0 + h);
+  for (int r = row0; r < row1; ++r){
+    unsigned short* at = pic + r * VIEW_W + from;
+    unsigned char* line = (unsigned char*)sheet + icon[1] + (r - y0) * w + from - x0;
+    for (int n = to - from; n > 0; --n, ++at){
+      int k = *line++;
+      if (sand && k >= HEAD_INK) k = inks[f->colour - 1][k - HEAD_INK];
+      if (k) *at = (unsigned short)part_of(g_palette[k], 8 - f->fade);
+    }
+  }
+}
+
+/* Draw rows [row0, row1) of one flat thing into the picture. */
+static void flat_rows(struct Flat* f, unsigned short* pic, int row0, int row1){
+  int kind = f->kind;
+  if (kind == FLAT_ICON) lay_icon(g_icons, f->what, f->x, f->y, f->fade, SKY_BIT, pic, row0, row1);
+  else if (kind == FLAT_ICON_DARK) lay_icon(g_icons, f->what, f->x, f->y, f->fade, f->colour, pic, row0, row1);
+  else if (kind == FLAT_PAGE) lay_icon(g_book, f->what, f->x, f->y, f->fade, SKY_BIT, pic, row0, row1);
+  else if (kind == FLAT_SIGN) lay_icon(g_sand_icons, f->what, f->x, f->y, f->fade, SKY_BIT, pic, row0, row1);
+  else if (kind == FLAT_CUBE) lay_pixels(cubes + (g_block_set == SET_SAND ? SAND_CUBES + f->what : f->what) * CUBE_WORDS, CUBE_W, CUBE_H, f->x, f->y, f->fade, 0, pic, row0, row1);
+  else if (kind == FLAT_THING) lay_thing(f, pic, row0, row1);
+  else if (kind == FLAT_GLASS) lay_glass(f, pic, row0, row1);
+  else if (kind == FLAT_CELLS) lay_cells(f, pic, row0, row1);
+  else if (kind == FLAT_CANVAS) lay_pixels(g_canvas + f->what * f->w * f->h, f->w, f->h, f->x, f->y, f->fade, f->colour, pic, row0, row1);
+  else if (kind == FLAT_IN_PALM) palm_rows(f, pic, row0, row1);
+  else if (kind == FLAT_HELD || kind == FLAT_SAND_HELD) held_rows(f, pic, row0, row1);
+  else {
+    int left = fx_max(f->x, 0);
+    int right = fx_min(f->x + f->w, VIEW_W);
+    row0 = fx_max(row0, f->y);
+    row1 = fx_min(row1, f->y + f->h);
+    for (int r = row0; r < row1; ++r){
+      unsigned short* at = pic + r * VIEW_W + left;
+      for (int n = right - left; n > 0; --n, ++at)
+        *at = (unsigned short)(kind == FLAT_DIM ? part_of(*at, f->fade) : f->fade ? fade_to(f->colour, *at, f->fade) : f->colour);
     }
   }
 }
 
 void overlay_rows(struct Frame* f, unsigned short* pic, int row0, int row1){
   for (int i = 0; i < placed_count; ++i){
-    if (placed[i].top < row1 && placed[i].bottom > row0) spot_rows(&placed[i], pic, row0, row1);
+    if (placed[i].top >= row1 || placed[i].bottom <= row0) continue;
+    if (placed[i].over == SPOT_THING) thing_rows(&placed[i], pic, row0, row1);
+    else spot_rows(&placed[i], pic, row0, row1);
   }
   if (edge_count) edge_rows(pic, row0, row1);
   if (f->dark || f->white){
@@ -351,5 +523,11 @@ void overlay_rows(struct Frame* f, unsigned short* pic, int row0, int row1){
       *at = (unsigned short)c;
     }
   }
+  if (f->still == STILL_KEEP) copy_words((unsigned*)(kept + row0 * VIEW_W), (unsigned*)(pic + row0 * VIEW_W), (unsigned)((row1 - row0) * VIEW_W / 2));
+  for (int i = 0; i < f->flats; ++i) flat_rows(&f->flat[i], pic, row0, row1);
+}
+
+void overlay_still(struct Frame* f, unsigned short* pic, int row0, int row1){
+  copy_words((unsigned*)(pic + row0 * VIEW_W), (unsigned*)(kept + row0 * VIEW_W), (unsigned)((row1 - row0) * VIEW_W / 2));
   for (int i = 0; i < f->flats; ++i) flat_rows(&f->flat[i], pic, row0, row1);
 }

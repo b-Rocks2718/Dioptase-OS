@@ -76,6 +76,15 @@ static int next_group;
 static int still_ticks;              /* ticks the player has stood still */
 static int spawn_step;               /* rotating species selector for spawn checks */
 
+void life_shift(int dx, int dz){
+  for (int i = 0; i < LIFE_MAX; ++i){
+    lives[i].x -= dx << FIX_SHIFT;
+    lives[i].z -= dz << FIX_SHIFT;
+    lives[i].hx -= dx << FIX_SHIFT;
+    lives[i].hz -= dz << FIX_SHIFT;
+  }
+}
+
 /* Check whether a block cell is solid to bodies. */
 static int solid_at(int bx, int by, int bz){
   return g_blocks[world_get(bx, by, bz)].flags & BF_SOLID;

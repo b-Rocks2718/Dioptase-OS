@@ -13,6 +13,11 @@ struct Input {
   int look;
   int slot;                          /* 1..9: a place of the belt was chosen, else 0 */
   int scroll;                        /* steps of the wheel, towards the user positive */
+  /* For the pages of the sandbox: */
+  int key;                           /* the oldest key press not yet seen, one a tick, or 0 */
+  int cross;                         /* arrow keys that are down: 1 right, 2 left, 4 down, 8 up */
+  int point_x;                       /* where the mouse is in the picture, as far as that is known */
+  int point_y;
 };
 #define IN_FORWARD 1
 #define IN_BACK 2
@@ -29,15 +34,29 @@ struct Input {
 #define IN_FLY 4096                  /* free play: toggle flying (F) */
 #define IN_PALETTE 8192              /* free play: toggle all-blocks picker (B) */
 #define IN_TIME 16384                /* free play: jump time of day (T) */
+/* In the sandbox alone, where IN_PALETTE is the pack (Tab, B): */
+#define IN_MAP 32768                 /* M */
+#define IN_PICK 65536                /* what one looks at onto the belt: V, middle button */
+#define IN_ROOT 131072               /* the green root: Z */
+#define IN_BELL 262144               /* the violet bell: X */
+#define IN_BUILD 524288              /* another hand for large things: G */
+#define IN_UNDO 1048576              /* take back what has been built: U */
+#define IN_REDO 2097152              /* and put it forward again: Y */
+#define IN_BOOK 4194304              /* what one has found out: N */
 
 /* Presses of mouse buttons, reported like keys. */
 #define KEY_CLICK_LEFT 240
 #define KEY_CLICK_RIGHT 241
+#define KEY_CLICK_MIDDLE 242
 #define KEY_TAB 9
+#define UI_KEY_ENTER 13              /* these two as in ps2.h, which programs on the development */
+#define UI_KEY_BACK 8                /* machine do not have */
+#define KEY_DELETE_HERE 127
 
 /* Settings, chosen in the menu. */
 extern int input_speed;              /* mouse speed, 1..9 */
 extern int input_invert;             /* pushing the mouse away looks down */
+extern int input_pages;              /* a page is open that wants key and point_x, outside of the sandbox, too */
 extern int input_edge;               /* keep turning while the pointer is held at the window's edge */
 
 /* Switch the keyboard to raw records, and back. */

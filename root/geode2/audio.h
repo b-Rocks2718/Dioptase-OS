@@ -183,7 +183,42 @@ void audio_levels(int music, int effects);
 #define SFX_FLOAT_CARRIES 120        /* final float: buoyant chord that says it carries */
 #define SFX_QUEEN_DRINK 121          /* the queen of the moths: long, deep draughts of light */
 
-#define SFX_COUNT 122
+/* Fights in the sandbox: weapons first, then who one fights: the signs last as long as the signs
+ * themselves. */
+#define SFX_SWISH 122                /* a blade through the air */
+#define SFX_SWISH_HEAVY 123          /* a hammer, a great turn */
+#define SFX_HIT 124                  /* a blow lands on something soft */
+#define SFX_HIT_HARD 125             /* on something that is stone or shell */
+#define SFX_GLANCE 126               /* it does nothing: a hard, high ring */
+#define SFX_COUNTER 127              /* in the last moment of a sign: a bell of steel */
+#define SFX_DODGE 128                /* a dash aside */
+#define SFX_GATHERED 129             /* a heavy blow is ready */
+#define SFX_BOW_DRAW 130             /* the string goes back */
+#define SFX_BOW_LOOSE 131            /* and lets go */
+#define SFX_ARROW_HIT 132            /* an arrow sticks */
+#define SFX_THUMP 133                /* a hammer on the ground */
+#define SFX_SKITTER_SIGN 134         /* dry clicks, faster and higher */
+#define SFX_SKITTER_LEAP 135         /* a hiss and a click */
+#define SFX_GLOOM_SIGN 136           /* a hum that is drawn long */
+#define SFX_GLOOM_DART 137           /* a gust */
+#define SFX_PUFF_CROSS 138           /* a small angry huff */
+#define SFX_PUFF_AIR 139             /* it fills with a squeak */
+#define SFX_PUFF_BURST 140           /* and bursts */
+#define SFX_WING_CRY 141             /* a cry that climbs */
+#define SFX_WING_DIVE 142            /* wind in the skin of its wings */
+#define SFX_SPINDLE_EYE 143          /* glass that is rubbed, higher and higher */
+#define SFX_SPINDLE_BOLT 144         /* a bolt of light leaves it */
+#define SFX_CLOD_RISE 145            /* blocks grind out of the ground */
+#define SFX_CLOD_ARMS 146            /* a groan of stone, upwards */
+#define SFX_CLOD_SLAM 147            /* both arms on the ground */
+#define SFX_THORN_SNORT 148          /* a deep snort */
+#define SFX_THORN_CRASH 149          /* shell against a wall */
+#define SFX_GNAW_LAUGH 150           /* a thief is pleased with itself */
+#define SFX_MOB_BURSTS 151           /* somebody small is gone */
+#define SFX_NEST 152                 /* a nest throbs: somebody is about to come out */
+#define SFX_WHISTLE 153              /* two notes on two fingers */
+
+#define SFX_COUNT 154
 
 void audio_effect(int sound, int loud);
 

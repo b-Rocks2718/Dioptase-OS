@@ -10,6 +10,7 @@
  * Parts are kept in a list with a table from places to entries. A gate that is open is a
  * part without a block. (After the first GEODE's circuits, by Claude Fable 5.2.) */
 #include "game.h"
+#include "sand.h"
 
 #define PARTS_MAX 1536
 #define SLOTS 4096
@@ -125,6 +126,38 @@ void circuit_changed(int x, int y, int z, int type){
   p->next = (unsigned char)on;
   p->dir = (unsigned char)planted;
   p->timer = 0;
+  stale = 1;
+  if (sand_on && kind >= KIND_MOVER && kind <= KIND_FAN){
+    unsigned words[1];
+    words[0] = (unsigned)planted;
+    keep_note(win_x + x, y, win_z + z, NOTE_PART, words, 1);
+  }
+}
+
+void circuit_tile_part(int x, int y, int z, int type){
+  int before = planted;
+  unsigned words[KEEP_WORDS];
+  if (keep_noted(win_x + x, y, win_z + z, NOTE_PART, words)) planted = (int)(words[0] % 6);
+  circuit_changed(x, y, z, type);
+  planted = before;
+}
+
+void circuit_tile_out(int x0, int z0){
+  for (int i = 0; i < part_count; ++i){
+    struct Part* p = &parts[i];
+    if (p->x < x0 || p->z < z0 || p->x >= x0 + TILE_CELLS || p->z >= z0 + TILE_CELLS) continue;
+    part_count -= 1;
+    parts[i] = parts[part_count];
+    i -= 1;
+    stale = 1;
+  }
+}
+
+void circuit_shift(int dx, int dz){
+  for (int i = 0; i < part_count; ++i){
+    parts[i].x = (unsigned char)(parts[i].x - dx);
+    parts[i].z = (unsigned char)(parts[i].z - dz);
+  }
   stale = 1;
 }
 
@@ -273,6 +306,8 @@ static void drill(struct Part* p){
   int type = world_get(x, y, z);
   if (!(g_blocks[type].flags & BF_SOLID) || fixed_part(type)) return;
   set_block(x, y, z, BLOCK_AIR);
+  /* In the sandbox what it cuts lies there for whoever comes by. */
+  if (sand_on && g_blocks[type].gives) loot((x << FIX_SHIFT) + FIX_HALF, (y << FIX_SHIFT) + FIX_HALF, (z << FIX_SHIFT) + FIX_HALF, g_blocks[type].gives, 1);
   sound_at(SFX_DRILL, x << FIX_SHIFT, y << FIX_SHIFT, z << FIX_SHIFT, 230);
   spark_burst((x << FIX_SHIFT) + FIX_HALF, (y << FIX_SHIFT) + FIX_HALF, (z << FIX_SHIFT) + FIX_HALF, 0x577, 10, 3000, 0);
 }

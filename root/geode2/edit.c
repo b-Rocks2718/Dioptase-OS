@@ -1,6 +1,7 @@
 /* Changing blocks, and remembering what has been changed (game.h). */
 #include "game.h"
 #include "plat.h"
+#include "sand.h"
 
 int g_edit_count;
 int g_edit_floats;
@@ -32,6 +33,7 @@ void edit_clear(void){
 unsigned* edit_list(void){ return edits; }
 
 int edit_made(int x, int y, int z){
+  if (sand_on) return keep_made(win_x + x, y, win_z + z);
   unsigned place = (unsigned)(x | z << 8 | y << 16);
   for (unsigned h = hash_of(place); finder[h]; h = (h + 1) & FINDER_MASK) if ((edits[finder[h] - 1] & PLACE_BITS) == place) return 1;
   return 0;
@@ -77,13 +79,44 @@ void edit_apply(void){
   }
 }
 
+/* Many blocks of one column: its runs are worked out once, when all of them are there. */
+static int column_later;             /* 1: between edit_column(1) and (0) */
+static int column_x = -1;            /* the one that has changed since */
+static int column_z;
+
+void edit_column(int on){
+  column_later = on;
+  if (on || column_x < 0) return;
+  world_column(column_x, column_z);
+  column_x = -1;
+}
+
+/* A block of the world becomes another one, now or with the rest of its column. */
+static void put_block(int x, int y, int z, int type){
+  if (!column_later){
+    world_put(x, y, z, type);
+    return;
+  }
+  VOX(x, y, z) = (unsigned char)type;
+  column_x = x;
+  column_z = z;
+}
+
 /* What set_block and set_passing have in common. */
 static void change(int x, int y, int z, int type, int keep){
   if (x < 0 || y < 0 || z < 0 || x >= WORLD_W || y >= WORLD_H || z >= WORLD_W) return;
   int before = VOX(x, y, z);
+  if (g_there[CELL(x, z) >> SLOT_SHIFT] != TILE_THERE) return;
+  /* Where water runs, a block that somebody has put there stands: also one of water. */
+  if (sand_on && keep && water_put(x, y, z) && before == type) keep_put(win_x + x, y, win_z + z, type);
   if (before == type) return;
-  world_put(x, y, z, type);
-  if (keep) remember(x, y, z, type);
+  if (sand_on){
+    win_hold();
+    if (!keep) win_passing(x, z, before, type);
+  }
+  put_block(x, y, z, type);
+  if (sand_on && keep) keep_put(win_x + x, y, win_z + z, type);
+  else if (keep) remember(x, y, z, type);
   if (gathering){
     lo[0] = fx_min(lo[0], x);
     lo[1] = fx_min(lo[1], y);
@@ -93,6 +126,10 @@ static void change(int x, int y, int z, int type, int keep){
     hi[2] = fx_max(hi[2], z);
   } else light_change(x, y, z, before);
   sim_changed(x, y, z, before);
+  if (sand_on){
+    fix_changed(x, y, z, before, type);
+    guard_changed(x, y, z, before, type);
+  }
 }
 
 void set_block(int x, int y, int z, int type){ change(x, y, z, type, 1); }

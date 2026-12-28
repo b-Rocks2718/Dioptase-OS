@@ -31,6 +31,7 @@
 #include "geo.h"
 #include "plat.h"
 #include "crew.h"
+#include "win.h"
 
 #define ORDER_DRAW 1
 #define ORDER_JOB 2
@@ -67,6 +68,11 @@ struct Crew {
   int later_pieces;
   int later_next;
   int later_done;
+  int late[6];                       /* pictures by the refreshes they took, 1, 2, more; with tiles missing 3 on */
+  int at_x;                          /* where the window was when the picture was posted */
+  int at_z;
+  int missing;                       /* tiles that were, then */
+  int hurry;                         /* pieces between pictures that each worker owes after this one */
 };
 
 static struct Crew* crew;
@@ -81,14 +87,19 @@ void land_rows(int seed, int z0, int z1);
 
 /* Do one piece of a long job. */
 static void job_piece(int job, int step, int piece){
+  blocks_follow();
+  win_follow();
   if (job == JOB_LIGHT) light_piece(step, piece);
   else if (job == JOB_COLUMNS) world_rows(piece * 8, piece * 8 + 8);
   else if (job == JOB_FACES){
+    win_faces_begin(1);
     light_day(piece * 2, piece * 2 + 2);
     light_faces(piece * 2, piece * 2 + 2);
+    win_faces_end();
   } else if (job == JOB_SHADE) tables_shade(piece * 4, piece * 4 + 4, step);
   else if (job == JOB_RELIGHT) light_work();
   else if (job == JOB_LAND) land_rows(step, piece * 8, piece * 8 + 8);
+  else if (job == JOB_TILE) win_piece(step, piece);
 }
 
 /* Spin until a word has the value that somebody else is about to give it. */
@@ -109,12 +120,22 @@ static void draw_share(void){
   int i;
   struct Frame* f = frames[crew->which];
   unsigned short* pic = pictures[crew->which];
+  blocks_follow();
+  win_at(crew->at_x, crew->at_z);
   g_view = f->view;
   g_sky_pix = f->view->sky;
   /* The same immutable setting for every piece, even on the main
    * process. The view may be reused by the next frame, so it cannot
    * hold a changing per-picture choice. */
   g_render_step = f->detail;
+  if (f->still == STILL_AGAIN){
+    /* Behind a page: the world as it was a moment ago. */
+    while ((i = __atomic_fetch_add(&crew->rows_next, 1)) < BANDS){
+      overlay_still(f, pic, i * BAND, fx_min((i + 1) * BAND, VIEW_H));
+      __atomic_fetch_add(&crew->rows_done, 1);
+    }
+    return;
+  }
   render_begin(&f->cam);
   models_begin(f);
   while ((i = __atomic_fetch_add(&crew->next, 1)) < crew->pieces){
@@ -146,6 +167,7 @@ static void work(void){
     crew->busy += get_current_jiffies() - crew->started;
     while ((int)get_vga_frame_counter() == shown);
     crew->shown = get_vga_frame_counter();
+    crew->late[fx_min(crew->shown - shown, 3) - 1 + (crew->missing ? 3 : 0)] += 1;
     crew->count++;
     __atomic_store_n(&crew->go, crew->post);
   } else await(&crew->go, crew->post);
@@ -157,7 +179,7 @@ static void work(void){
 }
 
 /* Do one piece of the job between pictures. Returns 0 if there is none to be had. */
-static int later_piece(void){
+static int later_job(void){
   int job = __atomic_load_n(&crew->later);
   if (job == 0 || crew->later_next >= crew->later_pieces) return 0;
   int i = __atomic_fetch_add(&crew->later_next, 1);
@@ -170,6 +192,17 @@ static int later_piece(void){
   return 1;
 }
 
+/* A piece of anything that is done between pictures: tiles and light of the endless world
+ * (win.c) most of the time, but in every fourth turn the job comes first. */
+static int later_piece(void){
+  static unsigned turn;
+  turn += 1;
+  if ((turn & 3) == 0 && later_job()) return 1;
+  return win_work() || ((turn & 3) && later_job());
+}
+
+int crew_alone(void){ return !workers; }
+
 /* A worker's life. */
 static void serve(int id){
   int seen = 0;
@@ -181,8 +214,11 @@ static void serve(int id){
     if (post != seen){
       seen = post;
       if (crew->order == ORDER_QUIT) exit(0);
+      int owed = crew->order == ORDER_DRAW ? crew->hurry : 0;
       work();
       __atomic_store_n(&crew->done[id], post);
+      /* The next picture may be posted already. The others begin it alone. */
+      while (owed > 0 && later_piece()) owed -= 1;
       since = get_vga_frame_counter();
       spins = 0;
     } else if (later_piece()){
@@ -198,7 +234,10 @@ static void serve(int id){
 }
 
 void crew_wait(void){
-  if (workers && crew->order == ORDER_DRAW && crew->post) draw_share();
+  if (workers && crew->order == ORDER_DRAW && crew->post){
+    draw_share();
+    win_follow();
+  }
   for (int i = 0; i < workers; i++) while (__atomic_load_n(&crew->done[i]) != crew->post) sleep(1);
 }
 
@@ -274,6 +313,10 @@ void crew_draw(void){
   /* This is the view in use from now on: tables_view makes the next one in the other. */
   g_view = frames[current]->view;
   g_sky_pix = g_view->sky;
+  crew->hurry = win_hurry();
+  crew->missing = win_waiting();
+  crew->at_x = win_x;
+  crew->at_z = win_z;
   post(ORDER_DRAW);
   current = 1 - current;
 }
@@ -295,8 +338,8 @@ void crew_job(int job, int step, int pieces){
 }
 
 int crew_later_left(void){
-  if (crew->later == 0) return 0;
-  if (!workers) later_piece();
+  if (!crew || crew->later == 0) return 0;
+  if (!workers) later_job();
   int left = crew->later_pieces - __atomic_load_n(&crew->later_done);
   if (left == 0) crew->later = 0;
   return left;
@@ -323,7 +366,9 @@ void crew_settle(void){
 
 int crew_shown(void){ return crew->count; }
 int crew_busy(void){ return crew->busy; }
+int* crew_late(void){ return crew->late; }
 unsigned short* crew_picture(void){ return pictures[crew->which & 1]; }
+unsigned short* crew_before(void){ return pictures[1 - (crew->which & 1)]; }
 
 int crew_init(void){
   crew = (struct Crew*)plat_shared_pages(sizeof(struct Crew));

@@ -1,0 +1,385 @@
+/* The sandbox as a whole (sand.h): beginning and going on, a tick, a picture, saving. */
+#include "game.h"
+#include "sand.h"
+#include "air.h"
+#include "body.h"
+#include "crew.h"
+#include "plat.h"
+#include "far.h"
+#include "s_build.h"
+#include "s_hint.h"
+#include "s_lore.h"
+#include "s_dawn.h"
+
+struct Sand sb;
+int sand_on;
+
+#define SAND_MAGIC 0x31424E53        /* "SNB1" */
+#define FADE 24
+#define STILL_TIME 9                 /* pictures behind a page that show the same world */
+#define SAVE_EVERY 18000             /* ticks: five minutes */
+static int saved_as;                 /* the place it is saved in, or -1 */
+static int fade;                     /* 0 all there .. FADE black */
+static int fading;                   /* 1 going dark, -1 coming back */
+static struct Where going;           /* where to when it is dark; realm -1: to where one wakes; */
+#define SLEEPS -2                    /* or nowhere, and it is morning */
+
+int power(int heart){ return sb.mode == SB_CREATIVE || (sb.hearts >> heart & 1); }
+int sand_flies(void){ return sb.mode == SB_CREATIVE || (sb.beaten >> 8 & 1); }
+
+void where_is(struct Where* w, int x, int y, int z){
+  w->realm = win_realm;
+  w->X = win_x + x;
+  w->y = y;
+  w->Z = win_z + z;
+}
+
+int where_at(struct Where* w, int* x, int* y, int* z){
+  *x = w->X - win_x;
+  *y = w->y;
+  *z = w->Z - win_z;
+  return w->realm == win_realm && *x >= 0 && *z >= 0 && *x < WORLD_W && *z < WORLD_W && win_ready(*x, *z);
+}
+
+/* ---- coming and going ---- */
+
+/* The highest place one can stand on in a column of the window; where there is a roof over the
+ * whole world, the one under that. */
+static int floor_at(int x, int z){
+  int y = win_realm == SB_SURFACE ? WORLD_H - 3 : fx_clamp(terra_height(win_x + x, win_z + z) + 3, 4, WORLD_H - 3);
+  while (y > 1 && !(g_blocks[world_get(x, y - 1, z)].flags & (BF_SOLID | BF_LIQUID))) y -= 1;
+  return y;
+}
+
+/* Which way somebody looks who comes to a place for the first time: where the land lies most
+ * open, and towards the morning sun rather than away from it. What stands closer than twenty
+ * blocks counts most, because that is what hides everything else. */
+#define HEADINGS 32
+static int best_view(int x, int y, int z){
+  int open[HEADINGS];
+  for (int i = 0; i < HEADINGS; ++i){
+    int a = i * (ANGLE_COUNT / HEADINGS);
+    int d = 1;
+    while (d < 60 && !(g_blocks[world_get(x + ((fx_cos(a) * d) >> FIX_SHIFT), y + 1 + (d >> 4), z + ((fx_sin(a) * d) >> FIX_SHIFT))].flags & BF_SOLID)) d += 1;
+    open[i] = d + 3 * fx_min(d, 20);
+  }
+  int best = 0;
+  int most = -1;
+  for (int i = 0; i < HEADINGS; ++i){
+    int score = 200 - 12 * fx_abs(((i + HEADINGS / 2) & (HEADINGS - 1)) - HEADINGS / 2);
+    for (int k = -4; k <= 4; ++k) score += open[(i + k) & (HEADINGS - 1)] * (5 - fx_abs(k));
+    if (score > most){
+      most = score;
+      best = i;
+    }
+  }
+  return best * (ANGLE_COUNT / HEADINGS);
+}
+
+/* Bring up a realm around a place and put the player there; y 0: on the ground. */
+static void enter(int realm, int X, int y, int Z){
+  audio_music(MUSIC_NONE);
+  crew_settle();
+  win_close();
+  sparks_clear();
+  body_clear();
+  things_clear();
+  mob_clear();
+  guard_clear();
+  power_clear();
+  build_clear();
+  win_open(realm, sb.seed, X, Z);
+  int x = X - win_x;
+  int z = Z - win_z;
+  if (y <= 0) y = floor_at(x, z);
+  player_place((x << FIX_SHIFT) + FIX_HALF, y << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, sb.yaw);
+  sb.realm = realm;
+  health_put();
+  sky_begin();
+  sound_begin();
+}
+
+/* What both ways of beginning have in common, before the land is there. */
+static void begin(int slot){
+  crew_settle();
+  edit_clear();
+  sand_on = 1;
+  saved_as = slot;
+  st.free = 1;
+  st.world = WORLD_SAND;
+  st.pick = 3;
+  st.gifts = GIFT_WARMTH;
+  g_lighting->awake[0] = 256;
+  blocks_use(SET_SAND);
+  air_far(1);
+  air_world(WORLD_ISLAND);
+  air_sea(0, 0);
+  pl.lamp = LAMP_FULL;
+  pl.flying = 0;
+  pl.hurt = 0;
+  pl.safe = 0;
+  fading = -1;
+  fade = FADE;
+  pack_hide();
+  hint_clear();
+  lore_clear();
+  dawn_mark();
+  gate_clear();
+}
+
+int sand_new(int slot, char* name, unsigned seed, int mode, int level){
+  unsigned char* p = (unsigned char*)&sb;
+  for (int i = 0; i < (int)sizeof(struct Sand); ++i) p[i] = 0;
+  for (int i = 0; i < 15 && name[i]; ++i) sb.name[i] = name[i];
+  sb.seed = seed;
+  sb.mode = mode;
+  sb.level = level;
+  sb.time = 1500;
+  sb.most = 12;
+  sb.health = 12;
+  sb.home.realm = -1;
+  sb.grave.realm = -1;
+  for (int i = 0; i < SAND_LAMPS; ++i) sb.lamps[i].realm = -1;
+  if (keep_open(slot, 1, &sb, sizeof(struct Sand))) return -1;
+  chart_begin(slot, 1);
+  begin(slot);
+  int X;
+  int y;
+  int Z;
+  int yaw;
+  terra_begin(SB_SURFACE, seed);
+  terra_start(&X, &y, &Z, &yaw);
+  sb.yaw = yaw << 4;
+  sb.home.realm = SB_SURFACE;
+  sb.home.X = X;
+  sb.home.y = y;
+  sb.home.Z = Z;
+  if (mode == SB_CREATIVE){
+    static unsigned char first[BELT] = {BLOCK_GRASS, BLOCK_STONE, BLOCK_PLANKS, BLOCK_GLASS, BLOCK_LOG, BLOCK_TORCH, BLOCK_REDBRICK, BLOCK_LEAVES, BLOCK_WATER};
+    for (int i = 0; i < BELT; ++i){
+      sb.pack[i].item = first[i];
+      sb.pack[i].count = 1;
+    }
+  }
+  enter(SB_SURFACE, X, y, Z);
+  pl.yaw = best_view(X - win_x, y, Z - win_z) << 4;
+  sb.yaw = pl.yaw;
+  return 0;
+}
+
+static char save_name[] = "/geode2/sand0.sav";
+static void name_for(int slot){ save_name[12] = (char)('0' + slot); }
+
+int sand_there(int slot, struct Sand* out){
+  name_for(slot);
+  return plat_read_file(save_name, out, sizeof(struct Sand)) == sizeof(struct Sand) && out->magic == SAND_MAGIC && out->bytes == sizeof(struct Sand);
+}
+
+int sand_load(int slot){
+  if (!sand_there(slot, &sb) || keep_open(slot, 0, &sb, sizeof(struct Sand))) return -1;
+  chart_begin(slot, 0);
+  int part_x = sb.part_x;
+  int part_z = sb.part_z;
+  int y = sb.y;
+  begin(slot);
+  enter(sb.realm, sb.X, (y >> FIX_SHIFT) + 1, sb.Z);
+  pl.x = (pl.x & ~FIX_MASK) + part_x;
+  pl.z = (pl.z & ~FIX_MASK) + part_z;
+  if (body_fits(pl.x, y, pl.z, BODY_HALF, BODY_HEIGHT)) pl.y = y;
+  pl.pitch = sb.pitch;
+  return 0;
+}
+
+void sand_save(void){
+  guard_award();
+  if (saved_as < 0) return;
+  sb.magic = SAND_MAGIC;
+  sb.bytes = sizeof(struct Sand);
+  sb.X = win_x + (pl.x >> FIX_SHIFT);
+  sb.Z = win_z + (pl.z >> FIX_SHIFT);
+  sb.part_x = pl.x & FIX_MASK;
+  sb.part_z = pl.z & FIX_MASK;
+  sb.y = pl.y;
+  sb.yaw = pl.yaw;
+  sb.pitch = pl.pitch;
+  name_for(saved_as);
+  plat_write_file(save_name, &sb, sizeof(struct Sand));
+  keep_write(&sb, sizeof(struct Sand));
+  chart_keep();
+  /* If the disk is full the system has said so all over the picture. */
+  plat_text_wipe();
+}
+
+int sand_may_leave(void){
+  int told = keep_failed();
+  if (!sand_on || saved_as < 0) return 1;
+  sand_save();
+  keep_flush();
+  return told || !keep_failed();
+}
+
+int sand_slot(void){ return sand_on ? saved_as : -1; }
+
+void sand_leave(void){
+  if (!sand_on) return;
+  sand_save();
+  keep_flush();
+  crew_settle();
+  win_leave();
+  air_far(0);
+  sand_on = 0;
+  st.free = 0;
+  far_show(0);
+  tables_glow(-1);
+  blocks_use(SET_STORY);
+}
+
+void sand_travel(int realm, int X, int y, int Z){
+  if (fading > 0) return;
+  fading = 1;
+  going.realm = realm;
+  going.X = X;
+  going.y = y;
+  going.Z = Z;
+}
+
+void sand_dream(void){
+  if (fading > 0) return;
+  fading = 1;
+  going.realm = SLEEPS;
+}
+
+/* Whoever dies leaves what they carry where it happened; what waited there from the time
+ * before is gone. Weapons, worn things and tools stay with them. */
+static void leave_things(void){
+  int any = 0;
+  if (sb.mode == SB_CREATIVE) return;
+  for (int i = 0; i < PACK; ++i) if (sb.pack[i].count && item_info(sb.pack[i].item)->stack > 1) any = 1;
+  if (!any) return;
+  for (int i = 0; i < PACK; ++i){
+    sb.lost[i].count = 0;
+    if (!sb.pack[i].count || item_info(sb.pack[i].item)->stack == 1) continue;
+    sb.lost[i] = sb.pack[i];
+    sb.pack[i].item = 0;
+    sb.pack[i].count = 0;
+  }
+  where_is(&sb.grave, fx_clamp(pl.x >> FIX_SHIFT, 0, WORLD_W - 1), fx_clamp(pl.y >> FIX_SHIFT, 2, WORLD_H - 4), fx_clamp(pl.z >> FIX_SHIFT, 0, WORLD_W - 1));
+}
+
+/* It is dark: be where one was going. */
+static void arrive(void){
+  int x;
+  int y;
+  int z;
+  if (going.realm == SLEEPS){
+    sb.day += sb.time > DAY_TICKS / 2;
+    sky_hour(600);
+    sb.health = sb.most;
+    dawn_begin();
+    return;
+  }
+  if (going.realm < 0){
+    /* Awake again where one sleeps, or before the shell of a geode if its guardian was too
+     * strong. */
+    if (!guard_again(&going)){
+      leave_things();
+      going = sb.home;
+    }
+    pl.lost = 0;
+    sb.health = sb.most;
+  }
+  if (where_at(&going, &x, &y, &z) && x > 60 && z > 60 && x < WORLD_W - 60 && z < WORLD_W - 60)
+    player_place((x << FIX_SHIFT) + FIX_HALF, (y > 0 ? y : floor_at(x, z)) << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, pl.yaw);
+  else enter(going.realm, going.X, going.y, going.Z);
+  gate_arrive();
+  health_put();
+}
+
+/* ---- a tick ---- */
+
+void sand_tick(struct Input* in){
+  g_ticks += 1;
+  sb.ticks += 1;
+  fx_rand(&g_seed);
+  if (fading){
+    if (!dawn_tick(in)) fade = fx_clamp(fade + fading, 0, FADE);
+    if (fade == FADE && fading > 0){
+      arrive();
+      fading = -1;
+    } else if (fade == 0) fading = 0;
+  }
+  hint_tick(in);
+  struct Input calm;
+  calm.held = 0;
+  calm.pressed = 0;
+  calm.turn = 0;
+  calm.look = 0;
+  calm.slot = 0;
+  calm.scroll = 0;
+  if (pack_open() || map_open() || lore_open() || fading > 0 || dawn_shown()){
+    if (pack_open()) pack_tick(in);
+    else if (map_open()) map_tick(in);
+    else if (lore_open()) lore_tick(in);
+    in = &calm;
+  } else if (in->pressed & IN_PALETTE) pack_show(0, 0, 0, 0);
+  else if (in->pressed & IN_MAP) map_toggle();
+  else if (in->pressed & IN_BOOK) lore_toggle();
+  body_tick();
+  if (player_move(in)) hand_tick(in);
+  hands_sand_tick();
+  health_tick();
+  power_tick(in);
+  gate_tick();
+  if (pl.lost == 90 && fading <= 0){
+    going.realm = -1;
+    fading = 1;
+  }
+  if (sand_flies() && (in->pressed & IN_TIME)) sky_hour((sb.time / 7200 + 1) * 7200);
+  sim_tick();
+  fix_tick();
+  loot_tick();
+  mob_tick();
+  guard_tick();
+  win_tick();
+  sky_tick();
+  sound_tick();
+  rings_tick();
+  sparks_tick();
+  sand_hud_tick();
+  if (g_quake > 0) g_quake -= 1;
+  if (sb.ticks % SAVE_EVERY == 0) sand_save();
+}
+
+/* ---- a picture ---- */
+
+void sand_draw(struct Frame* f){
+  game_camera(f);
+  f->dark = fade * 16 / FADE;
+  f->white = gate_white();
+  if (pl.lost) f->dark = fx_max(f->dark, fx_min(pl.lost / 6, 15));
+  f->box = 0;
+  sky_draw(f);
+  body_draw(f);
+  mob_draw(f);
+  guard_draw(f);
+  fix_draw(f);
+  loot_draw(f);
+  power_draw(f);
+  sparks_draw(f);
+  if (!dawn_shown()) hands_sand_draw(f);
+  fight_draw(f);
+  hand_draw(f);
+  build_draw(f);
+  sand_hud_draw(f);
+  if (keep_failed()) hud_text(f, 4, 4, "DISK FULL, NOT SAVED", 0);
+  if (map_open()) map_draw(f);
+  if (pack_open()) pack_draw(f);
+  if (lore_open()) lore_draw(f);
+  dawn_draw(f);
+  /* Behind a page the world is drawn a few times a second only; at once when the page has just
+   * opened or something has happened to the player. */
+  static int since;
+  int page = pack_open() || map_open() || lore_open();
+  since = !page ? STILL_TIME : !fade && !pl.hurt && !pl.lost && since < STILL_TIME ? since + 1 : 0;
+  f->still = !page ? 0 : since ? STILL_AGAIN : STILL_KEEP;
+}

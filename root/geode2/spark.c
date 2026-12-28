@@ -36,6 +36,15 @@ void sparks_clear(void){
   for (int i = 0; i < SPARKS_MAX; ++i) sparks[i].life = 0;
 }
 
+void sparks_shift(int dx, int dz){
+  for (int i = 0; i < SPARKS_MAX; ++i){
+    sparks[i].x -= dx << FIX_SHIFT;
+    sparks[i].z -= dz << FIX_SHIFT;
+    sparks[i].to_x -= dx << FIX_SHIFT;
+    sparks[i].to_z -= dz << FIX_SHIFT;
+  }
+}
+
 /* A place for one more; the oldest give way. */
 static struct Spark* place_for(void){
   for (int k = 0; k < 16; ++k){

@@ -3,6 +3,7 @@
 #include "game.h"
 #include "body.h"
 #include "air.h"
+#include "sand.h"
 
 struct Player pl;
 int look_x;
@@ -13,6 +14,11 @@ int look_z;
 #define WALK 4915                    /* 4.5 blocks a second */
 #define RUN 7646                     /* 7 */
 #define FLY 9830                     /* 9 blocks a second in free play (18 with Shift) */
+/* In the sandbox one may choose. */
+static int fly_speed(void){
+  static short parts[4] = {4, 2, 8, 12};                               /* fourths of it, slowest to fastest from place 1 on */
+  return sand_on ? FLY * parts[sb.wing & 3] / 4 : FLY;
+}
 #define SWIM 3277                    /* 3 */
 #define SWIM_FAST 6007               /* with the diver's breath */
 #define CLIMB 3277
@@ -416,6 +422,7 @@ int belt_has(int type){
 /* What a block sounds like: 0 soft, 1 wood, 2 stone, 3 old stone, 4 crystal, 5 metal,
  * 6 sand, 7 snow, in the order of audio.h. */
 static int voice_of(int type){
+  if (sand_on) return hand_voice(type);
   if (type >= BLOCK_CRYSTAL_GREEN && type <= BLOCK_STAR_OUT) return 4;
   if (type == BLOCK_GLASS || type == BLOCK_ICE || type == BLOCK_NIGHTGLASS) return 4;
   if (type >= BLOCK_IRON && type <= BLOCK_GRATING) return 5;
@@ -432,6 +439,11 @@ static void step_sound(void){
   int type = world_get(pl.x >> FIX_SHIFT, (pl.y - 4000) >> FIX_SHIFT, pl.z >> FIX_SHIFT);
   if (type == BLOCK_AIR) return;
   int sound = step_sounds[voice_of(type)];
+  if (sand_on){
+    if (hand_steps(type)) audio_effect(hand_steps(type) == 1 ? SFX_STEP_GRASS : SFX_STEP_LEAVES, 60);
+    else audio_effect(sound, 60);
+    return;
+  }
   if (type == BLOCK_GRASS || type == BLOCK_MEADOW || type == BLOCK_MOSS || type == BLOCK_WINDGRASS) sound = SFX_STEP_GRASS;
   if (type == BLOCK_LEAVES || type == BLOCK_PINE || type == BLOCK_FERN || type == BLOCK_HUMUS) sound = SFX_STEP_LEAVES;
   if (type == BLOCK_FELT || type == BLOCK_ASH) return;
@@ -488,7 +500,7 @@ static void aim_at_edge(void){
 }
 
 /* Compute the player's look vector and cast against world blocks and physics bodies to set pl.aim and edge-placement targets. */
-static void take_aim(void){
+void player_aim(void){
   int cos_pitch = fx_cos(pl.pitch >> 4);
   look_x = fx_mul(fx_cos(pl.yaw >> 4), cos_pitch);
   look_z = fx_mul(fx_sin(pl.yaw >> 4), cos_pitch);
@@ -679,6 +691,20 @@ void player_draw(struct Frame* f){
 static int tower_x;                  /* the uppermost */
 static int tower_y;
 static int tower_z;
+
+void player_shift(int dx, int dz){
+  pl.x -= dx << FIX_SHIFT;
+  pl.z -= dz << FIX_SHIFT;
+  pl.dig_x -= dx;
+  pl.dig_z -= dz;
+  if (pl.aim_body < 0){
+    pl.aim_x -= dx;
+    pl.aim_z -= dz;
+  }
+  tower_x -= dx;
+  tower_z -= dz;
+}
+
 static int tower_grows(int x, int y, int z){
   int high = tower && x == tower_x && z == tower_z && y == tower_y + 1 ? tower + 1 : 1;
   if (high > TOWER) return 1;
@@ -758,6 +784,11 @@ static void building(struct Input* in){
 /* ---- the lamp ---- */
 
 void player_hurt(int radius, int from_x, int from_z, int strong){
+  if (sand_on){
+    /* A point for every block that a lamp would have lost. */
+    sand_hurt((radius + FIX_ONE - 1) >> FIX_SHIFT, from_x, from_z, strong);
+    return;
+  }
   if (pl.lost || st.free) return;
   if (strong){
     if (pl.safe) return;
@@ -833,7 +864,7 @@ int player_touches(void){
   return (type == BLOCK_SEED && !has_grown(pl.aim_x, pl.aim_y, pl.aim_z)) || type == BLOCK_HELM || circuit_touched(pl.aim_x, pl.aim_y, pl.aim_z);
 }
 
-void player_tick(struct Input* in){
+int player_move(struct Input* in){
   int eye_block = world_get(pl.x >> FIX_SHIFT, (pl.y + pl.eye) >> FIX_SHIFT, pl.z >> FIX_SHIFT);
   int waist = world_get(pl.x >> FIX_SHIFT, (pl.y + 50000) >> FIX_SHIFT, pl.z >> FIX_SHIFT);
   int was = pl.wet;
@@ -855,7 +886,7 @@ void player_tick(struct Input* in){
     pl.lost += 1;
     pl.vx = 0;
     pl.vz = 0;
-    return;
+    return 0;
   }
 
   /* At a helm the keys move the ship: for whoever is aboard, also when the deck has just
@@ -880,7 +911,7 @@ void player_tick(struct Input* in){
 
   /* Free play flying toggle: F, or Space pressed twice quickly (within 16 ticks). */
   static int last_jump_tick;
-  if (st.free){
+  if (st.free && (!sand_on || sand_flies())){
     if (in->pressed & IN_FLY) pl.flying ^= 1;
     else if (in->pressed & IN_JUMP){
       if (g_ticks - last_jump_tick <= 16){
@@ -897,7 +928,7 @@ void player_tick(struct Input* in){
   /* Where the keys want to go, in the player's own frame, then in the world's. */
   int ahead = ((in->held & IN_FORWARD) != 0) - ((in->held & IN_BACK) != 0);
   int aside = ((in->held & IN_RIGHT) != 0) - ((in->held & IN_LEFT) != 0);
-  int speed = pl.flying ? (in->held & IN_RUN ? FLY * 2 : FLY) : (in->held & IN_RUN ? RUN : WALK);
+  int speed = pl.flying ? (in->held & IN_RUN ? fly_speed() * 2 : fly_speed()) : (in->held & IN_RUN ? RUN : WALK);
   if (pl.wet && !pl.flying) speed = st.gifts & GIFT_BREATH ? SWIM_FAST : SWIM;
   /* With the key for "down" one treads carefully, and does not walk off an edge. */
   int careful = pl.ground && !pl.wet && !pl.flying && !pl.climbing && (in->held & IN_DOWN);
@@ -965,7 +996,7 @@ void player_tick(struct Input* in){
   }
   pl.glide = 0;                                                        /* only the air holds the kite open */
   if (pl.flying){
-    int fly_v = in->held & IN_RUN ? FLY * 2 : FLY;
+    int fly_v = in->held & IN_RUN ? fly_speed() * 2 : fly_speed();
     int wish_y = in->held & IN_JUMP ? fly_v : in->held & IN_DOWN ? -fly_v : 0;
     pl.vy += (wish_y - pl.vy) >> 2;
     if (!wish_y && fx_abs(pl.vy) < 200) pl.vy = 0;
@@ -1048,7 +1079,7 @@ void player_tick(struct Input* in){
     pl.air = 30;
     pl.ground = 0;
   }
-  if (world_get(pl.x >> FIX_SHIFT, (pl.y + 9000) >> FIX_SHIFT, pl.z >> FIX_SHIFT) == BLOCK_LAVA && !pl.hurt){
+  if (world_get(pl.x >> FIX_SHIFT, (pl.y + 9000) >> FIX_SHIFT, pl.z >> FIX_SHIFT) == BLOCK_LAVA && !pl.hurt && !(sand_on && power(HEART_RED))){
     player_hurt(FIX_ONE * 4, pl.x + pl.vx * 4, pl.z + pl.vz * 4, 11000);
     pl.vy = 9000;
     pl.burnt = BURNT;
@@ -1093,8 +1124,12 @@ void player_tick(struct Input* in){
   /* The eye follows steps. */
   int off = EYE_HEIGHT - (careful ? CAREFUL_LOW : 0) - pl.eye;
   pl.eye += off > 0 ? fx_min(off, fx_max(off >> 3, 700)) : fx_max(off, fx_min(off >> 3, -700));
+  return 1;
+}
 
-  take_aim();
+void player_tick(struct Input* in){
+  if (!player_move(in)) return;
+  player_aim();
   if (in->slot) st.slot = in->slot - 1;
   if (in->scroll) st.slot = ((st.slot + in->scroll) % BELT + BELT) % BELT;
   if ((in->pressed & IN_DIG) && things_struck()) pl.swing = 1;
