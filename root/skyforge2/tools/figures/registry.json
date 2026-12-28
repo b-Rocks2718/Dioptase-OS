@@ -1,0 +1,2848 @@
+{
+  "order": [
+    "bird",
+    "boat_nut",
+    "boat_shell",
+    "boat_seed",
+    "boat_cork",
+    "flag",
+    "gate_l",
+    "gate_r",
+    "crane",
+    "raft",
+    "bridge",
+    "mouth",
+    "mouth_jaw_l",
+    "mouth_jaw_r",
+    "mouth_winged",
+    "tower",
+    "tower_front",
+    "tower_claw_r",
+    "tower_claw_r_lo",
+    "tower_claw_l",
+    "tower_leg_a",
+    "tower_leg_b",
+    "tower_soft",
+    "king_body",
+    "king_head",
+    "king_arm_a",
+    "king_arm_b",
+    "king_leg_a",
+    "king_leg_b",
+    "king_sword",
+    "king_shield",
+    "king_key",
+    "striped",
+    "queen",
+    "lens",
+    "nest",
+    "the_bell",
+    "runner_body",
+    "hopper",
+    "carrier",
+    "star",
+    "flower",
+    "glassling",
+    "great_kite",
+    "kite_bow",
+    "boat_paper",
+    "green_hall",
+    "sparrow",
+    "dart",
+    "kettle",
+    "missile",
+    "bomb",
+    "rocket",
+    "tank",
+    "tank_tower",
+    "truck",
+    "flak",
+    "flak_gun",
+    "dish",
+    "site",
+    "wing_a",
+    "wing_b",
+    "turret",
+    "airship",
+    "engine",
+    "wagon_a",
+    "wagon_b",
+    "wagon_c",
+    "ship_a",
+    "ship_b",
+    "ship_c",
+    "balloon",
+    "mine",
+    "light",
+    "depot",
+    "hangar",
+    "radio_mast",
+    "ace_twin",
+    "ace_pewter",
+    "ace_king",
+    "race_paper",
+    "race_bee",
+    "race_peg",
+    "race_spoon",
+    "race_seed",
+    "race_match",
+    "race_feather",
+    "race_mouse",
+    "gull_body",
+    "gull_neck",
+    "gull_head",
+    "gull_tail",
+    "gull_wing_in_l",
+    "gull_wing_in_r",
+    "gull_wing_out_l",
+    "gull_wing_out_r",
+    "gull_leg_a",
+    "gull_leg_b",
+    "gull_feather",
+    "drill",
+    "nest_base",
+    "mouth_ring",
+    "vault",
+    "iris",
+    "stilt_body",
+    "stilt_leg",
+    "stilt_needle"
+  ],
+  "figures": {
+    "bird": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [
+        "belly_1",
+        "belly_2",
+        "belly_3",
+        "fins",
+        "glass",
+        "msl_l",
+        "msl_r"
+      ],
+      "nvert": 398,
+      "ntri": 398,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 26,
+      "bytes": 69632
+    },
+    "boat_nut": {
+      "anims": [
+        "set",
+        "furled",
+        "full",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "mast",
+        "bow",
+        "stern"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 173,
+      "ntri": 150,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 24,
+      "bytes": 16384
+    },
+    "boat_shell": {
+      "anims": [
+        "set",
+        "furled",
+        "full",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "mast",
+        "bow",
+        "stern"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 163,
+      "ntri": 148,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 12,
+      "bytes": 16384
+    },
+    "boat_seed": {
+      "anims": [
+        "set",
+        "furled",
+        "full",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "mast",
+        "bow",
+        "stern"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 123,
+      "ntri": 100,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "boat_cork": {
+      "anims": [
+        "set",
+        "furled",
+        "full",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "lamp_l",
+        "lamp_r",
+        "mast",
+        "bow",
+        "stern"
+      ],
+      "lamps": [
+        "lamp",
+        "lamp_l",
+        "lamp_r"
+      ],
+      "parts": [],
+      "nvert": 256,
+      "ntri": 154,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 11,
+      "bytes": 20480
+    },
+    "flag": {
+      "anims": [
+        "wave",
+        "still"
+      ],
+      "tags": [
+        "lamp",
+        "top"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 126,
+      "ntri": 90,
+      "nframe": 7,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 16384
+    },
+    "gate_l": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "lamp",
+        "hinge",
+        "tip"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 222,
+      "ntri": 116,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "gate_r": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "lamp",
+        "hinge",
+        "tip"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 222,
+      "ntri": 116,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "crane": {
+      "anims": [
+        "idle",
+        "lift"
+      ],
+      "tags": [
+        "lamp",
+        "hook"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 252,
+      "ntri": 136,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 20480
+    },
+    "raft": {
+      "anims": [
+        "float",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "center"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 276,
+      "ntri": 148,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "bridge": {
+      "anims": [
+        "still",
+        "sway"
+      ],
+      "tags": [
+        "lamp_a",
+        "lamp_b",
+        "end_a",
+        "end_b"
+      ],
+      "lamps": [
+        "lamp_a",
+        "lamp_b"
+      ],
+      "parts": [],
+      "nvert": 260,
+      "ntri": 264,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 20480
+    },
+    "mouth": {
+      "anims": [
+        "wait",
+        "fling",
+        "snap",
+        "choke",
+        "climb",
+        "split"
+      ],
+      "tags": [
+        "jaw_l",
+        "jaw_r",
+        "head",
+        "back"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 625,
+      "ntri": 578,
+      "nframe": 18,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 94208
+    },
+    "mouth_jaw_l": {
+      "anims": [
+        "stand",
+        "snap"
+      ],
+      "tags": [
+        "hinge",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 83,
+      "ntri": 80,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "mouth_jaw_r": {
+      "anims": [
+        "stand",
+        "snap"
+      ],
+      "tags": [
+        "hinge",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 83,
+      "ntri": 80,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "mouth_winged": {
+      "anims": [
+        "fly",
+        "glide"
+      ],
+      "tags": [
+        "head",
+        "tail",
+        "tip_l",
+        "tip_r"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 340,
+      "ntri": 380,
+      "nframe": 7,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 45056
+    },
+    "tower": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "lamp_1",
+        "lamp_2",
+        "lamp_3",
+        "lamp_4",
+        "lamp_5",
+        "front",
+        "top",
+        "crane"
+      ],
+      "lamps": [
+        "lamp_1",
+        "lamp_2",
+        "lamp_3",
+        "lamp_4",
+        "lamp_5"
+      ],
+      "parts": [],
+      "nvert": 889,
+      "ntri": 495,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 45056
+    },
+    "tower_front": {
+      "anims": [
+        "out",
+        "retract",
+        "threat"
+      ],
+      "tags": [
+        "claw_r",
+        "claw_l",
+        "leg_l1",
+        "leg_l2",
+        "leg_l3",
+        "leg_r1",
+        "leg_r2",
+        "leg_r3"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 208,
+      "ntri": 148,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "tower_claw_r": {
+      "anims": [
+        "open",
+        "door",
+        "smash"
+      ],
+      "tags": [
+        "joint",
+        "jaw",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 204,
+      "ntri": 128,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "tower_claw_r_lo": {
+      "anims": [
+        "open",
+        "shut"
+      ],
+      "tags": [
+        "hinge",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 90,
+      "ntri": 46,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tower_claw_l": {
+      "anims": [
+        "open",
+        "shut",
+        "tuck"
+      ],
+      "tags": [
+        "joint",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 114,
+      "ntri": 58,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tower_leg_a": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "hip",
+        "knee"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 120,
+      "ntri": 60,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tower_leg_b": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "knee",
+        "foot"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 72,
+      "ntri": 36,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tower_soft": {
+      "anims": [
+        "crawl",
+        "curl",
+        "recoil"
+      ],
+      "tags": [
+        "claw_r",
+        "claw_l",
+        "leg_l1",
+        "leg_l2",
+        "leg_l3",
+        "leg_r1",
+        "leg_r2",
+        "leg_r3",
+        "tail"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 280,
+      "ntri": 256,
+      "nframe": 8,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 45056
+    },
+    "king_body": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "hip_l",
+        "hip_r",
+        "shoulder_l",
+        "shoulder_r",
+        "neck",
+        "key"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 198,
+      "ntri": 244,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "king_head": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "neck",
+        "top"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 224,
+      "ntri": 204,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "king_arm_a": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "shoulder",
+        "elbow"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 90,
+      "ntri": 124,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "king_arm_b": {
+      "anims": [
+        "fist",
+        "open"
+      ],
+      "tags": [
+        "elbow",
+        "hand"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 90,
+      "ntri": 88,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "king_leg_a": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "hip",
+        "knee"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 54,
+      "ntri": 80,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "king_leg_b": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "knee",
+        "foot"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 126,
+      "ntri": 132,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "king_sword": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "grip",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 148,
+      "ntri": 90,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "king_shield": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "grip",
+        "face"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 77,
+      "ntri": 82,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "king_key": {
+      "anims": [
+        "stand",
+        "turn"
+      ],
+      "tags": [
+        "shaft",
+        "end"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 154,
+      "ntri": 124,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "striped": {
+      "anims": [
+        "fly",
+        "dive",
+        "stuck",
+        "crawl"
+      ],
+      "tags": [
+        "head",
+        "sting",
+        "belly"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 262,
+      "ntri": 244,
+      "nframe": 10,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 45056
+    },
+    "queen": {
+      "anims": [
+        "fly",
+        "drink",
+        "hurt",
+        "hang"
+      ],
+      "tags": [
+        "head",
+        "sting",
+        "carry"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 342,
+      "ntri": 304,
+      "nframe": 10,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 49152
+    },
+    "lens": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "center",
+        "grip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 81,
+      "ntri": 120,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "nest": {
+      "anims": [
+        "hang",
+        "fall"
+      ],
+      "tags": [
+        "top",
+        "bottom"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 182,
+      "ntri": 226,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "the_bell": {
+      "anims": [
+        "pulse",
+        "dim"
+      ],
+      "tags": [
+        "ring_1",
+        "ring_2",
+        "ring_3",
+        "ring_4",
+        "center",
+        "top"
+      ],
+      "lamps": [
+        "ring_1",
+        "ring_2",
+        "ring_3",
+        "ring_4"
+      ],
+      "parts": [],
+      "nvert": 333,
+      "ntri": 436,
+      "nframe": 10,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 53248
+    },
+    "runner_body": {
+      "anims": [
+        "run",
+        "stab"
+      ],
+      "tags": [
+        "hip_l",
+        "hip_r",
+        "bill"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 160,
+      "ntri": 208,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "hopper": {
+      "anims": [
+        "sit",
+        "leap",
+        "land"
+      ],
+      "tags": [
+        "head",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 208,
+      "ntri": 200,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "carrier": {
+      "anims": [
+        "walk"
+      ],
+      "tags": [
+        "crumb",
+        "head"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 204,
+      "ntri": 192,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "star": {
+      "anims": [
+        "creep"
+      ],
+      "tags": [
+        "center",
+        "arm_0"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 270,
+      "ntri": 356,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    },
+    "flower": {
+      "anims": [
+        "open",
+        "half",
+        "shut"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 140,
+      "ntri": 128,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "glassling": {
+      "anims": [
+        "dart",
+        "hover"
+      ],
+      "tags": [
+        "head",
+        "tail"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 92,
+      "ntri": 110,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "great_kite": {
+      "anims": [
+        "pull"
+      ],
+      "tags": [
+        "center",
+        "bridle"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 328,
+      "ntri": 228,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "kite_bow": {
+      "anims": [
+        "flutter"
+      ],
+      "tags": [
+        "knot"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 140,
+      "ntri": 150,
+      "nframe": 4,
+      "paint_first": 1,
+      "paint_count": 16,
+      "bytes": 16384
+    },
+    "boat_paper": {
+      "anims": [
+        "float",
+        "dry"
+      ],
+      "tags": [
+        "lamp",
+        "bow",
+        "stern",
+        "peak"
+      ],
+      "lamps": [
+        "lamp"
+      ],
+      "parts": [],
+      "nvert": 32,
+      "ntri": 48,
+      "nframe": 3,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "green_hall": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "mouth",
+        "center",
+        "neck"
+      ],
+      "lamps": [],
+      "parts": [
+        "drift_1",
+        "drift_2"
+      ],
+      "nvert": 400,
+      "ntri": 684,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "sparrow": {
+      "anims": [
+        "fly",
+        "bank_l",
+        "bank_r",
+        "open"
+      ],
+      "tags": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine"
+      ],
+      "parts": [
+        "dmg",
+        "wing_l"
+      ],
+      "nvert": 176,
+      "ntri": 186,
+      "nframe": 11,
+      "paint_first": 1,
+      "paint_count": 16,
+      "bytes": 40960
+    },
+    "dart": {
+      "anims": [
+        "fly",
+        "bank_l",
+        "bank_r"
+      ],
+      "tags": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 81,
+      "ntri": 84,
+      "nframe": 6,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "kettle": {
+      "anims": [
+        "fly",
+        "sweep_l",
+        "sweep_r",
+        "open"
+      ],
+      "tags": [
+        "muzzle",
+        "engine_l",
+        "engine_r",
+        "bomb_bay",
+        "turret",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle",
+        "engine_l",
+        "engine_r"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 374,
+      "ntri": 412,
+      "nframe": 7,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 49152
+    },
+    "missile": {
+      "anims": [
+        "fly"
+      ],
+      "tags": [
+        "engine",
+        "nose",
+        "center"
+      ],
+      "lamps": [
+        "engine"
+      ],
+      "parts": [],
+      "nvert": 58,
+      "ntri": 52,
+      "nframe": 2,
+      "paint_first": 1,
+      "paint_count": 21,
+      "bytes": 12288
+    },
+    "bomb": {
+      "anims": [
+        "fall"
+      ],
+      "tags": [
+        "nose",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 50,
+      "ntri": 60,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "rocket": {
+      "anims": [
+        "fly"
+      ],
+      "tags": [
+        "engine",
+        "nose",
+        "center"
+      ],
+      "lamps": [
+        "engine"
+      ],
+      "parts": [],
+      "nvert": 58,
+      "ntri": 52,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "tank": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tower",
+        "center"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 280,
+      "ntri": 300,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 33,
+      "bytes": 36864
+    },
+    "tank_tower": {
+      "anims": [
+        "stand",
+        "fire"
+      ],
+      "tags": [
+        "muzzle",
+        "center"
+      ],
+      "lamps": [
+        "muzzle"
+      ],
+      "parts": [],
+      "nvert": 108,
+      "ntri": 112,
+      "nframe": 3,
+      "paint_first": 1,
+      "paint_count": 10,
+      "bytes": 12288
+    },
+    "truck": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "tail",
+        "center"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r",
+        "tail"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 480,
+      "ntri": 504,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 38,
+      "bytes": 49152
+    },
+    "flak": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "gun",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 144,
+      "ntri": 136,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 21,
+      "bytes": 12288
+    },
+    "flak_gun": {
+      "anims": [
+        "fire",
+        "stand"
+      ],
+      "tags": [
+        "muzzle",
+        "center"
+      ],
+      "lamps": [
+        "muzzle"
+      ],
+      "parts": [],
+      "nvert": 84,
+      "ntri": 80,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 6,
+      "bytes": 12288
+    },
+    "dish": {
+      "anims": [
+        "turn",
+        "stand"
+      ],
+      "tags": [
+        "beacon",
+        "center"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [],
+      "nvert": 232,
+      "ntri": 256,
+      "nframe": 9,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 24576
+    },
+    "site": {
+      "anims": [
+        "raised",
+        "launch"
+      ],
+      "tags": [
+        "head_l",
+        "head_r",
+        "launch"
+      ],
+      "lamps": [
+        "head_l",
+        "head_r"
+      ],
+      "parts": [],
+      "nvert": 272,
+      "ntri": 252,
+      "nframe": 3,
+      "paint_first": 1,
+      "paint_count": 43,
+      "bytes": 36864
+    },
+    "turret": {
+      "anims": [
+        "stand",
+        "fire"
+      ],
+      "tags": [
+        "muzzle",
+        "muzzle_l",
+        "muzzle_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle"
+      ],
+      "parts": [],
+      "nvert": 156,
+      "ntri": 172,
+      "nframe": 3,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 16384
+    },
+    "airship": {
+      "anims": [
+        "fly",
+        "burnt"
+      ],
+      "tags": [
+        "bridge",
+        "engine_l",
+        "engine_r",
+        "turret_f",
+        "turret_a",
+        "turret_b",
+        "cell_0",
+        "cell_1",
+        "cell_2",
+        "bow",
+        "stern",
+        "center"
+      ],
+      "lamps": [
+        "bridge",
+        "engine_l",
+        "engine_r"
+      ],
+      "parts": [
+        "cell_0",
+        "cell_1",
+        "cell_2",
+        "burn_0",
+        "burn_1",
+        "burn_2"
+      ],
+      "nvert": 572,
+      "ntri": 676,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 53248
+    },
+    "engine": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "head",
+        "cab",
+        "stack",
+        "coupler_a",
+        "coupler_b",
+        "center"
+      ],
+      "lamps": [
+        "head",
+        "cab"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 464,
+      "ntri": 424,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 21,
+      "bytes": 45056
+    },
+    "wagon_a": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "turret",
+        "coupler_a",
+        "coupler_b",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 368,
+      "ntri": 332,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 9,
+      "bytes": 40960
+    },
+    "wagon_b": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "coupler_a",
+        "coupler_b",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 496,
+      "ntri": 444,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 24,
+      "bytes": 45056
+    },
+    "wagon_c": {
+      "anims": [
+        "roll",
+        "stand"
+      ],
+      "tags": [
+        "cabin",
+        "coupler_a",
+        "coupler_b",
+        "center"
+      ],
+      "lamps": [
+        "cabin"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 392,
+      "ntri": 368,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 40960
+    },
+    "ship_a": {
+      "anims": [
+        "float",
+        "dry"
+      ],
+      "tags": [
+        "bridge",
+        "turret_f",
+        "bow",
+        "stern",
+        "center"
+      ],
+      "lamps": [
+        "bridge"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 132,
+      "ntri": 146,
+      "nframe": 3,
+      "paint_first": 1,
+      "paint_count": 14,
+      "bytes": 32768
+    },
+    "ship_b": {
+      "anims": [
+        "float",
+        "dry"
+      ],
+      "tags": [
+        "bridge",
+        "stern_lamp",
+        "turret_f",
+        "turret_a",
+        "bow",
+        "stern",
+        "center"
+      ],
+      "lamps": [
+        "bridge",
+        "stern_lamp"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 176,
+      "ntri": 188,
+      "nframe": 3,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 32768
+    },
+    "ship_c": {
+      "anims": [
+        "float",
+        "dry"
+      ],
+      "tags": [
+        "bridge",
+        "stern_lamp",
+        "turret_f",
+        "turret_m",
+        "turret_a",
+        "bow",
+        "stern",
+        "center"
+      ],
+      "lamps": [
+        "bridge",
+        "stern_lamp"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 264,
+      "ntri": 272,
+      "nframe": 5,
+      "paint_first": 1,
+      "paint_count": 22,
+      "bytes": 36864
+    },
+    "balloon": {
+      "anims": [
+        "float"
+      ],
+      "tags": [
+        "beacon",
+        "crate",
+        "center"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [
+        "crate"
+      ],
+      "nvert": 248,
+      "ntri": 248,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 20480
+    },
+    "mine": {
+      "anims": [
+        "float"
+      ],
+      "tags": [
+        "beacon",
+        "center"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [],
+      "nvert": 170,
+      "ntri": 152,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "light": {
+      "anims": [
+        "turn",
+        "stand"
+      ],
+      "tags": [
+        "beam",
+        "center"
+      ],
+      "lamps": [
+        "beam"
+      ],
+      "parts": [],
+      "nvert": 120,
+      "ntri": 112,
+      "nframe": 9,
+      "paint_first": 1,
+      "paint_count": 18,
+      "bytes": 16384
+    },
+    "depot": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "door",
+        "center"
+      ],
+      "lamps": [
+        "door"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 268,
+      "ntri": 320,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 32768
+    },
+    "hangar": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "bay",
+        "center"
+      ],
+      "lamps": [
+        "bay"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 116,
+      "ntri": 143,
+      "nframe": 1,
+      "paint_first": 1,
+      "paint_count": 15,
+      "bytes": 28672
+    },
+    "radio_mast": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "beacon",
+        "center"
+      ],
+      "lamps": [
+        "beacon"
+      ],
+      "parts": [],
+      "nvert": 144,
+      "ntri": 148,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "ace_twin": {
+      "anims": [
+        "fly",
+        "bank_l",
+        "bank_r"
+      ],
+      "tags": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 118,
+      "ntri": 136,
+      "nframe": 10,
+      "paint_first": 1,
+      "paint_count": 11,
+      "bytes": 36864
+    },
+    "ace_pewter": {
+      "anims": [
+        "fly",
+        "bank_l",
+        "bank_r",
+        "roll"
+      ],
+      "tags": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 110,
+      "ntri": 118,
+      "nframe": 11,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    },
+    "ace_king": {
+      "anims": [
+        "fly",
+        "bank_l",
+        "bank_r"
+      ],
+      "tags": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "tail",
+        "tip_l",
+        "tip_r",
+        "center"
+      ],
+      "lamps": [
+        "muzzle_l",
+        "muzzle_r",
+        "engine"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 122,
+      "ntri": 124,
+      "nframe": 10,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 36864
+    },
+    "gull_body": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "wing_l",
+        "wing_r",
+        "hip_l",
+        "hip_r",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 388,
+      "ntri": 200,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "gull_neck": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "head",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 216,
+      "ntri": 112,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_head": {
+      "anims": [
+        "shut",
+        "open",
+        "blink",
+        "open_blink"
+      ],
+      "tags": [
+        "eye_l",
+        "eye_r",
+        "beak",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 460,
+      "ntri": 264,
+      "nframe": 4,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 40960
+    },
+    "gull_tail": {
+      "anims": [
+        "spread",
+        "fold"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 80,
+      "ntri": 54,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_wing_in_l": {
+      "anims": [
+        "flat"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 132,
+      "ntri": 68,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_wing_in_r": {
+      "anims": [
+        "flat"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 132,
+      "ntri": 68,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_wing_out_l": {
+      "anims": [
+        "flat"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 92,
+      "ntri": 46,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_wing_out_r": {
+      "anims": [
+        "flat"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 92,
+      "ntri": 46,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_leg_a": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "knee",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 144,
+      "ntri": 76,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "gull_leg_b": {
+      "anims": [
+        "stand",
+        "tuck"
+      ],
+      "tags": [
+        "foot",
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 252,
+      "ntri": 128,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "gull_feather": {
+      "anims": [
+        "glide"
+      ],
+      "tags": [
+        "center"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 44,
+      "ntri": 28,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "wing_a": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 223,
+      "ntri": 256,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 80,
+      "bytes": 53248
+    },
+    "wing_b": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 227,
+      "ntri": 260,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 80,
+      "bytes": 53248
+    },
+    "drill": {
+      "anims": [
+        "turn"
+      ],
+      "tags": [
+        "core",
+        "nose",
+        "center"
+      ],
+      "lamps": [
+        "core"
+      ],
+      "parts": [
+        "dmg"
+      ],
+      "nvert": 128,
+      "ntri": 144,
+      "nframe": 8,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "nest_base": {
+      "anims": [
+        "stand",
+        "burnt"
+      ],
+      "tags": [
+        "core",
+        "center"
+      ],
+      "lamps": [
+        "core"
+      ],
+      "parts": [],
+      "nvert": 120,
+      "ntri": 144,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 28672
+    },
+    "race_paper": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 170,
+      "ntri": 182,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 52,
+      "bytes": 49152
+    },
+    "race_bee": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 158,
+      "ntri": 166,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 30,
+      "bytes": 45056
+    },
+    "race_peg": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 226,
+      "ntri": 250,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 58,
+      "bytes": 53248
+    },
+    "race_spoon": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 158,
+      "ntri": 176,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 32,
+      "bytes": 45056
+    },
+    "race_seed": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 170,
+      "ntri": 182,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 30,
+      "bytes": 49152
+    },
+    "race_match": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 185,
+      "ntri": 212,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 55,
+      "bytes": 49152
+    },
+    "race_feather": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 186,
+      "ntri": 190,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 31,
+      "bytes": 49152
+    },
+    "race_mouse": {
+      "anims": [
+        "glide",
+        "bank_l",
+        "bank_r",
+        "nose_up",
+        "nose_down",
+        "roll",
+        "breath"
+      ],
+      "tags": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7",
+        "ribbon",
+        "tip_l",
+        "tip_r",
+        "belly",
+        "nose",
+        "ring",
+        "muzzle_l",
+        "muzzle_r",
+        "engine",
+        "center"
+      ],
+      "lamps": [
+        "breath_l",
+        "breath_r",
+        "pip_l1",
+        "pip_l2",
+        "pip_l3",
+        "pip_l4",
+        "pip_l5",
+        "pip_l6",
+        "pip_l7",
+        "pip_r1",
+        "pip_r2",
+        "pip_r3",
+        "pip_r4",
+        "pip_r5",
+        "pip_r6",
+        "pip_r7"
+      ],
+      "parts": [],
+      "nvert": 166,
+      "ntri": 190,
+      "nframe": 15,
+      "paint_first": 1,
+      "paint_count": 54,
+      "bytes": 49152
+    },
+    "mouth_ring": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "front",
+        "back"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 200,
+      "ntri": 204,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 16384
+    },
+    "vault": {
+      "anims": [
+        "bay_a",
+        "bay_b"
+      ],
+      "tags": [
+        "center",
+        "front",
+        "back"
+      ],
+      "lamps": [],
+      "parts": [
+        "broken"
+      ],
+      "nvert": 88,
+      "ntri": 53,
+      "nframe": 2,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "iris": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "edge",
+        "wall"
+      ],
+      "lamps": [
+        "edge"
+      ],
+      "parts": [],
+      "nvert": 168,
+      "ntri": 90,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "stilt_body": {
+      "anims": [
+        "run",
+        "stab"
+      ],
+      "tags": [
+        "eye",
+        "hip_l",
+        "hip_r",
+        "mouth"
+      ],
+      "lamps": [
+        "eye"
+      ],
+      "parts": [],
+      "nvert": 106,
+      "ntri": 128,
+      "nframe": 5,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 32768
+    },
+    "stilt_leg": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "top",
+        "end"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 20,
+      "ntri": 30,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    },
+    "stilt_needle": {
+      "anims": [
+        "stand"
+      ],
+      "tags": [
+        "root",
+        "tip"
+      ],
+      "lamps": [],
+      "parts": [],
+      "nvert": 48,
+      "ntri": 24,
+      "nframe": 1,
+      "paint_first": 0,
+      "paint_count": 0,
+      "bytes": 12288
+    }
+  }
+}

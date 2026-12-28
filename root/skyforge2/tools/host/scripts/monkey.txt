@@ -1,0 +1,4 @@
+# An hour of somebody who presses anything anywhere: see tools/host/bot_monkey.c for what must be true all the time.
+title
+wait 1
+monkey 1 60

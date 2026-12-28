@@ -1,0 +1,16 @@
+# Release a bomb on the empty straight, far ahead of the moving formation.
+# Only a broken rail can bring the head down after the blast has passed.
+loadout 1 4
+mission 1
+wait 3
+camp 7 1
+expect units 35 1 8
+place 3838 1640 18 0
+sample 0 3934 1640
+press f
+wait 4
+expect cut 0 11 14
+expect units 35 1 8
+wait 28
+expect losses 5 1
+expect units 35 1 0

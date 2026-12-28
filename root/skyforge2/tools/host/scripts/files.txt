@@ -1,0 +1,238 @@
+# Files as a bad disk, a full one or an older game may leave them: the game starts, and what is good in the other file counts.
+title
+expect medal 1 0
+# The land of the free flight: a crater, then files that are cut, of another land, with a table that leads nowhere.
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+sample 0 3934 1640
+place 3838 1640 18 0
+press u
+wait 0.1
+press f
+wait 6
+expect cut 0 4 20
+spoil land0.dat word 1 12345
+crash
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 0 0
+sample 0 3934 1640
+place 3838 1640 18 0
+press u
+wait 0.1
+press f
+wait 6
+expect cut 0 4 20
+spoil land0.dat cut 9000
+crash
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 0 0
+disk 9000
+sample 0 3934 1640
+place 3838 1640 18 0
+press u
+wait 0.1
+press f
+wait 6
+expect cut 0 4 20
+crash
+disk -1
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 0 0
+sample 0 3934 1640
+place 3838 1640 18 0
+press u
+wait 0.1
+press f
+wait 6
+expect cut 0 4 20
+restart
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+expect cut 0 4 20
+spoil land0.dat word 2 -1
+spoil land0.dat word 752 -1
+spoil land0.dat word 1252 -1
+crash
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect mode 4
+wait 5
+crash
+wait 1
+press !
+wait 1
+press !
+wait 1
+press !
+wait 1
+bot scramble careful 900 1
+wait 8
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save0.dat cut 0
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save0.dat cut 100
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save0.dat word 5 7
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save1.dat cut 8
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save1.dat word 1 1
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+spoil save0.dat word 1 1
+crash
+wait 1
+expect page 1
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+# Both of them: a new game, and no harm.
+spoil save0.dat word 9 1
+spoil save1.dat word 1 1
+crash
+wait 1
+expect page 1
+expect medal 1 0 0
+# A full disk: the other file holds what was there before.
+wait 1
+press !
+wait 1
+press !
+wait 1
+press !
+wait 1
+bot scramble careful 900 2
+wait 8
+expect medal 1 1
+restart
+wait 1
+expect medal 1 1
+disk 60
+restart
+wait 1
+disk 0
+restart
+wait 1
+expect medal 1 1
+crash
+wait 1
+expect medal 1 1
+disk -1
+restart
+wait 1
+expect medal 1 1
+# Settings from nowhere.
+spoil settings.dat cut 5
+crash
+wait 1
+press w
+wait 0.3
+press w
+wait 0.3
+press w
+wait 0.3
+press !
+wait 1
+expect page 4
+press d
+wait 0.3
+press p
+wait 1
+spoil settings.dat word 3 99
+spoil settings.dat word 1 -5
+crash
+wait 1
+press w
+wait 0.3
+press w
+wait 0.3
+press w
+wait 0.3
+press !
+wait 1
+shot settings
+press p
+wait 1

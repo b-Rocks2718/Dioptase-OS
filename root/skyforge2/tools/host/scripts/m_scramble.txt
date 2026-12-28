@@ -1,0 +1,4 @@
+mission 1
+wait 1
+expect numbers kept
+wins 1 careful 3

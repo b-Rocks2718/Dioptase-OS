@@ -1,0 +1,2 @@
+loadout 0 4
+wins 6 careful 4

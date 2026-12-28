@@ -1,0 +1,15 @@
+# The Long Day from the title: its page, four minutes of waves, and it still goes on.
+title
+wait 1.2
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect page 11
+press !
+wait 1
+expect mode 3
+bot scramble careful 240 1
+expect mode 3

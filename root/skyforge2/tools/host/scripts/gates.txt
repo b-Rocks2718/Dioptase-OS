@@ -1,0 +1,70 @@
+# One mission of a front may be left out: after one victory the boss of the first front is still shut, after two he is open
+# although THE RUNNER has not been won; three of a front open the next, two do not.
+title
+won 1
+wait 1
+press !
+wait 1
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect page 5
+press p
+wait 1
+won 2
+press !
+wait 1
+press s
+wait 0.3
+press !
+wait 1
+expect page 6
+press p
+wait 1
+press d
+wait 0.3
+press W
+wait 0.3
+press !
+wait 1
+expect page 5
+press p
+wait 1
+won 3
+press !
+wait 1
+press d
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect page 6
+press p
+wait 1
+press p
+wait 1
+expect page 1
+# The long day is ended from the pause, and its points stand on the table.
+press s
+wait 0.3
+press s
+wait 0.3
+press !
+wait 1
+expect page 11
+press !
+wait 2
+expect mode 3
+bot x careful 30
+press p
+wait 1
+expect page 2
+press w
+wait 0.3
+press !
+wait 1
+expect page 11

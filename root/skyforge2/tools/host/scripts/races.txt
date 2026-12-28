@@ -1,0 +1,5 @@
+# One race of each cup, one of them by a pilot who drives badly: everybody comes to the end of it.
+races careful 1 0 0 1
+races middling 1 1 1 0
+races careless 1 2 3 2
+races careful 1 3 2 1
