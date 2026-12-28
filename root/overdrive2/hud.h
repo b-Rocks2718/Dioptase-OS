@@ -6,6 +6,8 @@
 
 void hud_beat(struct Input* in);
 void hud_draw(struct Frame* f);
+/* Only the dial with overdrive and speed. */
+void hud_dial(struct Frame* f);
 
 /* Show a key until it has been pressed: at most three times in a night, and never two at once. */
 #define KEY_GAS 0

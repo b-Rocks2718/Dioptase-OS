@@ -1,0 +1,27 @@
+# Against the clock: alone, with three pushes; the run is kept, and the next one has it for company.
+title
+wait 1
+press !
+wait 0.3
+press e
+press e
+press !
+wait 0.3
+press !
+wait 0.3
+press !
+gp expect cars 1
+gp drive good
+wait 4
+gp expect page 5
+gp expect run
+press !
+wait 0.3
+press !
+wait 0.3
+press !
+wait 0.3
+press !
+gp drive good 12
+shot company
+gp expect phase 3

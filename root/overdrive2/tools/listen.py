@@ -62,6 +62,12 @@ PIECE_NAMES = {
     22: "title",
     23: "home",
     24: "credits",
+    25: "gp_lamp",
+    26: "gp_neon",
+    27: "gp_snow",
+    28: "gp_midnight",
+    29: "gp_menu",
+    30: "gp_results",
 }
 
 SFX_LIST = [
@@ -620,6 +626,8 @@ def parse_hear_log(lines, music=0, layers=0):
             orders.append("%.4f:tune:%d" % (t, int(parts[1])))
         elif cmd == "layers" and len(parts) >= 2:
             orders.append("%.4f:layers:%d" % (t, int(parts[1])))
+        elif cmd == "lastlap" and len(parts) >= 2:
+            orders.append("%.4f:lastlap:%d" % (t, int(parts[1])))
         elif cmd == "radio" and len(parts) >= 4:
             orders.append("%.4f:radio:%d:%d:%d" % (t, int(parts[1]), int(parts[2]), int(parts[3])))
         elif cmd == "say":
@@ -630,12 +638,16 @@ def parse_hear_log(lines, music=0, layers=0):
             orders.append("%.4f:saystop" % t)
         elif cmd == "pace" and len(parts) >= 7:
             orders.append("%.4f:pace:%d:%d:%d" % (t, int(parts[2]), int(parts[4]), int(parts[6])))
+        elif cmd == "shout" and len(parts) >= 5:
+            orders.append("%.4f:shout:%d:%d" % (t, int(parts[2]), int(parts[4])))
         elif cmd == "room" and len(parts) >= 2:
             orders.append("%.4f:room:%d" % (t, int(parts[1])))
         elif cmd == "hum" and len(parts) >= 4:
             orders.append("%.4f:hum:%d:%d" % (t, int(parts[1]), int(parts[3])))
         elif cmd == "effect" and len(parts) >= 4:
             orders.append("%.4f:effect:%d:%d" % (t, int(parts[1]), int(parts[3])))
+        elif cmd == "bulb" and len(parts) >= 2:
+            orders.append("%.4f:bulb:%d" % (t, int(parts[1])))
         elif cmd == "blinker" and len(parts) >= 5:
             orders.append("%.4f:blinker:%d:%d" % (t, int(parts[2]), int(parts[4])))
         elif cmd == "levels" and len(parts) >= 3:

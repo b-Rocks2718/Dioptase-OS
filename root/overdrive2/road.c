@@ -8,7 +8,9 @@
 #include "plat.h"
 #include "texture.h"
 
-struct Region g_region;
+#ifdef HOST_BUILD
+struct Region g_region;              /* on the machine in hot.s */
+#endif
 
 int region_take_over(void* file, int bytes){
   struct RoadHeader* h = (struct RoadHeader*)file;

@@ -1,0 +1,19 @@
+# What a tap is good for in a race. On the key for the drift, a quarter of a second before an edge, it is a trick. On the
+# key for the cassette while that still rattles, also together with the key for the drift, it plays as soon as it can. We are
+# alone on the track, so that the moments do not depend on how the others drive.
+gp gondola 1 12 alone
+gp hands 15660 line 0 0
+gp hands 60 line 0 65552
+gp hands 240 line 0 0
+gp expect trick 1
+gp gondola 1 12 alone
+gp hands 13000 line 0 0
+gp take 1
+gp hands 300 line 0 256
+gp expect item 1
+gp hands 900 line 0 0
+gp expect item 0
+gp take 8
+gp hands 200 line 0 65808
+gp hands 1100 line 0 0
+gp expect item 0

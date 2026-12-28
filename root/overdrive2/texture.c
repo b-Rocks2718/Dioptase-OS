@@ -119,11 +119,40 @@ int picture_named(char* name, struct Picture* p){
   return 0;
 }
 
+/* What textures_turn needs of the open region, and the state its pictures are in. */
+static char* turn_names;
+static int* turn_offsets;
+static int turn_count;
+static int turned;
+
+void textures_turn(int state){
+  if (state == turned) return;
+  turned = state;
+  struct PictureEntry* e = (struct PictureEntry*)(pictures + 1);
+  for (int i = 0; i < turn_count; ++i){
+    char name[32];
+    int n = 0;
+    for (char* p = turn_names + turn_offsets[i]; *p && n < 31; ++p) name[n++] = *p;
+    name[n] = 0;
+    if (n < 3 || name[n - 1] != '0' || name[n - 2] != '_') continue;
+    name[n - 1] = (char)('0' + state);
+    int k = picture_find(name);
+    if (k < 0) continue;
+    picture_at(&g_textures[i], (unsigned char*)pictures + e[k].data, e[k].log2, e[k].flags);
+    if (!strcmp(name, "tide_flat_2")) g_textures[i].flags |= PICTURE_SEA;
+    g_textures[i].mean = e[k].mean;
+  }
+}
+
 /* Resolve material-specific effects here to avoid string tests per face. */
 void textures_for(char* names, int* offsets, int count){
 #ifndef HOST_BUILD
   material = 0;
 #endif
+  turn_names = names;
+  turn_offsets = offsets;
+  turn_count = fx_min(count, TEXTURES_MAX);
+  turned = 0;
   struct PictureEntry* e = (struct PictureEntry*)(pictures + 1);
   for (int i = 0; i < count && i < TEXTURES_MAX; ++i){
     char* name = names+offsets[i];
@@ -155,7 +184,7 @@ void textures_for(char* names, int* offsets, int count){
 #endif
     picture_at(&g_textures[i], (unsigned char*)pictures + e[k].data, e[k].log2, e[k].flags);
     if (!strcmp(name,"sea")) g_textures[i].flags |= PICTURE_SEA;
-    if (!strcmp(name,"salt") || !strcmp(name,"salt_wet")) g_textures[i].flags |= PICTURE_MIRROR;
+    if (!strcmp(name,"salt") || !strcmp(name,"salt_wet") || !strcmp(name,"salt_dawn")) g_textures[i].flags |= PICTURE_MIRROR;
     if (!strcmp(name,"post") || !strcmp(name,"lamp_post") || !strcmp(name,"rail"))
       g_textures[i].flags |= PICTURE_POST;
     g_textures[i].mean = e[k].mean;

@@ -26,6 +26,9 @@
 #define ORDER_SAY_STOP 5
 #define ORDER_PACE 6
 #define ORDER_TUNE 7
+#define ORDER_BULB 8
+#define ORDER_LAST_LAP 9
+#define ORDER_SHOUT 10
 
 #define SAY_BUF 48                   /* SAY_MAX + 3; NUL-terminated buffer */
 
@@ -166,7 +169,9 @@ static void take_orders(void){
     else if (o->kind == ORDER_TUNE){
       synth_tune(o->a);
       layers = -1;
-    }
+    } else if (o->kind == ORDER_BULB) synth_bulb(o->a);
+    else if (o->kind == ORDER_LAST_LAP) synth_last_lap(o->a);
+    else if (o->kind == ORDER_SHOUT) synth_shout(o->a, o->b);
     __atomic_store_n(&desk->taken, desk->taken + 1);
   }
   __atomic_store_n(&desk->say_busy, synth_say_busy());
@@ -346,6 +351,10 @@ void audio_layers(int mask){
   __atomic_store_n(&desk->layers_for, desk->piece);
 }
 
+void audio_last_lap(int on){
+  give(ORDER_LAST_LAP, on ? 1 : 0, 0, 0, 0);
+}
+
 void audio_radio(int reception, int tunnel, int stall){
   if (!child) return;
   desk->radio_rec = a_clamp(reception, 0, 255);
@@ -370,6 +379,10 @@ void audio_pace(int dir, int grade, int flags){
   give(ORDER_PACE, dir, grade, flags, 0);
 }
 
+void audio_shout(int driver, int hit){
+  give(ORDER_SHOUT, driver, hit ? 1 : 0, 0, 0);
+}
+
 void audio_room(int kind){
   if (child && kind >= 0 && kind < ROOM_COUNT) desk->room = kind;
 }
@@ -381,6 +394,10 @@ void audio_hum(int which, int near){
 void audio_effect(int sound, int loud){
   if (loud <= 0) return;
   give(ORDER_EFFECT, sound, a_clamp(loud, 0, 255), 0, 0);
+}
+
+void audio_bulb(int count){
+  give(ORDER_BULB, count, 0, 0, 0);
 }
 
 void audio_blinker(int side, int rival){

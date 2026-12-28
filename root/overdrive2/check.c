@@ -5,7 +5,8 @@
  * in bends, overdrive, shunts to both sides, flashes, lane crosses, brief
  * braking and looking back), and folds every gameplay-significant scalar field
  * into one 32-bit FNV-1a checksum every 30 beats. No padding bytes, pointers,
- * picture buffers, sound state, or wall clock are ever read. */
+ * picture buffers, sound state, or wall clock are ever read. A race of the Grand Prix
+ * is checked in the same way (check_prix), with all twelve cars and what lies about. */
 #include "check.h"
 #include "game.h"
 #include "rival.h"
@@ -15,6 +16,7 @@
 #include "night.h"
 #include "save.h"
 #include "plat.h"
+#include "gp.h"
 
 /* Fold one 32-bit word into the running FNV-1a checksum. */
 static void mix_u(unsigned* h, unsigned v){
@@ -312,5 +314,117 @@ unsigned check_run(int region, int beats){
     if ((b + 1) % 30 == 0 || b + 1 == beats) fold_all(&h);
   }
 
+  return h ? h : 1u;
+}
+
+/* Fold a race: every car with what it holds and what happens to it, and everything that lies on the road. */
+static void fold_prix(unsigned* h){
+  mix_u(h, (unsigned)g_prix.phase);
+  mix_u(h, (unsigned)g_prix.beats);
+  mix_u(h, (unsigned)g_prix.time);
+  mix_u(h, (unsigned)g_prix.home);
+  mix_u(h, (unsigned)g_prix.many);
+  for (int i = 0; i < g_prix.many; ++i){
+    struct Racer* r = &g_racers[i];
+    fold_car(h, r->car);
+    mix_u(h, (unsigned)g_order[i]->no);
+    mix_u(h, (unsigned)r->who);
+    mix_u(h, (unsigned)r->at);
+    mix_u(h, (unsigned)r->side);
+    mix_u(h, (unsigned)r->branch);
+    mix_u(h, (unsigned)r->gone);
+    mix_u(h, (unsigned)r->laps);
+    mix_u(h, (unsigned)r->done);
+    mix_u(h, (unsigned)r->lap_best);
+    mix_u(h, (unsigned)r->bulbs);
+    mix_u(h, (unsigned)r->item);
+    mix_u(h, (unsigned)r->many);
+    mix_u(h, (unsigned)r->spare);
+    mix_u(h, (unsigned)r->rattles);
+    mix_u(h, (unsigned)r->push);
+    mix_u(h, (unsigned)r->push_beats);
+    mix_u(h, (unsigned)r->hit);
+    mix_u(h, (unsigned)r->safe);
+    mix_u(h, (unsigned)r->light);
+    mix_u(h, (unsigned)r->bus);
+    mix_u(h, (unsigned)r->dark);
+    mix_u(h, (unsigned)r->towed);
+    mix_u(h, (unsigned)r->fetched);
+    mix_u(h, (unsigned)r->trick);
+    mix_u(h, (unsigned)r->draught);
+    mix_u(h, (unsigned)r->cut);
+    mix_u(h, (unsigned)r->lane);
+    mix_u(h, (unsigned)r->slips);
+    mix_u(h, (unsigned)r->quick);
+    mix_u(h, r->dice);
+  }
+  mix_u(h, (unsigned)g_lyings);
+  for (int i = 0; i < g_lyings; ++i){
+    struct Lying* l = &g_lying[i];
+    mix_u(h, (unsigned)l->kind);
+    if (!l->kind) continue;
+    mix_u(h, (unsigned)l->at);
+    mix_u(h, (unsigned)l->side);
+    mix_u(h, (unsigned)l->gone);
+    mix_u(h, (unsigned)l->life);
+    mix_u(h, (unsigned)l->to);
+  }
+  mix_u(h, (unsigned)g_danger);
+  for (int i = 0; i < g_danger; ++i){
+    mix_u(h, (unsigned)g_dangers[i].at);
+    mix_u(h, (unsigned)g_dangers[i].side);
+  }
+}
+
+/* The hands are those of a driver of the race itself, put into keys: so the race sees somebody who drifts, leaps, plays
+ * what he finds and now and then jumps aside. */
+static void prix_hands(struct Input* in, unsigned* rng, int b){
+  struct Racer* us = &g_racers[0];
+  struct Drive d;
+  unsigned r = hand_rand(rng);
+  in->held = in->pressed = in->turn = 0;
+  if (g_prix.phase == GP_COUNT && g_prix.beats > COUNT_LONG - 40) in->held = IN_GAS;
+  if (g_prix.phase < GP_RACE) return;
+  d.steer = d.gas = d.brake = d.drift = d.rush = d.shunt = 0;
+  int item = us->item;
+  us->item = 0;                      /* our own fingers play it, below */
+  driver_drive(us, &d);
+  us->item = item;
+  in->turn = d.steer ? d.steer : 1;
+  if (d.gas) in->held |= IN_GAS;
+  if (d.brake) in->held |= IN_BRAKE;
+  if (d.drift) in->held |= IN_DRIFT;
+  if (d.rush) in->held |= IN_RUSH;
+  if ((r & 255u) == 77u) in->pressed |= r & 256u ? IN_SHUNT_L : IN_SHUNT_R;
+  if (b % 97 == 0) in->pressed |= IN_FLASH;
+  if (b % 97 < 20) in->held |= IN_FLASH;
+}
+
+unsigned check_prix(int track, int beats){
+  if (track < 0 || track >= TRACKS || beats <= 0) return 0u;
+  g_ticks = 0;
+  g_beats = 0;
+  g_seed = 0x13579BDFu + (unsigned)(track + 101) * 0x9E3779B9u;
+  save_new();
+  fill_words((unsigned*)&me, 0, sizeof(struct Me) / 4);
+  fill_words((unsigned*)&g_rival, 0, sizeof(struct Rival) / 4);
+  fill_words((unsigned*)others, 0, sizeof(others) / 4);
+  g_old_ways = 1;
+  g_keep = 0;
+  if (gp_start(track, 1, 10, 0, 0)) return 0u;
+  unsigned h = 2166136261u;
+  unsigned rng = 0x2468ACE1u ^ ((unsigned)(track + 101) * 2654435761u);
+  for (int b = 0; b < beats; ++b){
+    struct Input in;
+    prix_hands(&in, &rng, b);
+    game_beat(&in);
+    if ((b + 1) % 30 == 0 || b + 1 == beats){
+      mix_u(&h, (unsigned)g_ticks);
+      mix_u(&h, g_seed);
+      fold_me(&h);
+      fold_prix(&h);
+    }
+  }
+  gp_stop();
   return h ? h : 1u;
 }

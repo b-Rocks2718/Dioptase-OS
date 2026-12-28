@@ -205,10 +205,10 @@ int main(int argc, char** argv){
       }
       b->left_out = out; b->colour = 0xffdfa8;
     }
-    int next = 0;
+    int next = 0, all;
     for (int band = 0; band < bands; ++band){
       int lo = band*VIEW_H/bands, hi = (band+1)*VIEW_H/bands;
-      if (bands > 1 && bands <= 4) draw_prepare(&frame,band,bands,edges,&next);
+      if (bands > 1 && bands <= 4) draw_prepare(&frame,band,bands,edges,&next,&all);
       picture_draw(&frame,lo,hi);
       if (count) printf("%dm rows %d..%d chunks %d poor %d corners %d faces %d shown %d pixels %d lost %d\n",
         s.along >> 16,lo,hi,g_count.chunks,g_count.poor,g_count.corners,g_count.faces,g_count.shown,g_count.pixels,g_count.lost);

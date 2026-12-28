@@ -32,8 +32,7 @@ Keep walls, trees and rails clear of both mouths. Add a spawn with
 ```sh
 python tools/build_region.py city -fast
 python tools/mkroad/look.py city -o build/city.png
-# In the shared workspace use a unique sheet name and your own script.
-sh "$S/lp.sh" "$S/work/mine/drive.txt" mine-city 3 320
+make host && build/host/play drive.txt    # a script of your own, see below
 python tools/build_region.py city
 python tools/mkroad/cost.py city -o build/city-cost.csv
 ```
@@ -138,3 +137,15 @@ light corners of the same style. A named `w.group` must fit 255 corners
 and match a thing name. Restore `w.group` and `w.style` afterwards.
 
 ![Roads and street pieces in the game's renderer](guide.png)
+
+### A closed lap, a town by night
+
+`circuit.py`: `main = circuit(w, "Name", [(x, y), (x, y, radius), ...], [(x, y, height), ...], width=16)` is a whole
+lap as one road whose end is joined to its beginning (on a straight). `near(main, x, y, after)` gives metres along it.
+Call `hump` and `leap` before other roads join.
+
+`town.py` dresses it: `canyon` (houses side by side with shops and signs), `border` (a low wall with arrows of light),
+`crowd`, `signal` (a traffic light of any size, each lamp in a style of its own), `arch` (a gate of light), `underpass`,
+`tower`, `overlay` (paint on the paving). Light costs corners: the compiler cuts paving that a lamp reaches, and walls nearer
+than eight metres to one, into pieces of five metres. So `lanterns` are only seen, `spots` light the road once in 44 m from
+the middle, and `washes` hang so high that they colour the fronts of the houses and nothing else.

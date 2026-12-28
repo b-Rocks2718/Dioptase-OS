@@ -147,6 +147,10 @@ void audio_layers(int mask){
   stand_in_layers = mask;
 }
 
+void audio_last_lap(int on){
+  if (stand_in_tell) printf("[%d] lastlap %d\n", now_beat(), on ? 1 : 0);
+}
+
 void audio_radio(int reception, int tunnel, int stall){
   if (stand_in_tell && (!has_radio || iabs(reception - last_rec) >= 8 ||
                         iabs(tunnel - last_tun) >= 8 || iabs(stall - last_stall) >= 8)){
@@ -182,6 +186,10 @@ void audio_pace(int dir, int grade, int flags){
   if (stand_in_tell) printf("[%d] pace dir %d grade %d flags %d\n", now_beat(), dir, grade, flags);
 }
 
+void audio_shout(int driver, int hit){
+  if (stand_in_tell) printf("[%d] shout driver %d hit %d\n", now_beat(), driver, hit ? 1 : 0);
+}
+
 void audio_room(int kind){
   if (stand_in_tell && kind != stand_in_room) printf("[%d] room %d\n", now_beat(), kind);
   stand_in_room = kind;
@@ -199,6 +207,11 @@ void audio_hum(int which, int near){
 void audio_effect(int sound, int loud){
   if (sound > 0 && sound < SFX_COUNT && loud > 0) stand_in_heard[sound]++;
   if (stand_in_tell && loud > 0) printf("[%d] effect %d at %d\n", now_beat(), sound, loud);
+}
+
+void audio_bulb(int count){
+  stand_in_heard[SFX_GP_BULB]++;
+  if (stand_in_tell) printf("[%d] bulb %d\n", now_beat(), count);
 }
 
 void audio_blinker(int side, int rival){

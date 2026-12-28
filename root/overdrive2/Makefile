@@ -29,7 +29,7 @@ CRT_ASM_SRCS_ORDERED := $(CRT_STARTUP_SRC) \
 
 # What draws comes first, next to the assembly: the workers run little else, and the
 # fewer pages of code that is, the more of the 16 TLB entries are left for data.
-DRAWS := span.c draw.c sky.c figure.c glow.c flat.c picture.c
+DRAWS := span.c facet.c draw.c sky.c figure.c glow.c flat.c picture.c
 C_SRCS := $(DRAWS) $(filter-out $(DRAWS) $(LEAVE_OUT),$(wildcard *.c))
 HEADERS := $(wildcard *.h)
 C_ASMS := $(patsubst %.c,$(BUILD_DIR)/%.s,$(C_SRCS))
@@ -130,5 +130,5 @@ $(DRAW_DIR)/check.s: tools/draw/check.c $(HEADERS) Makefile $(CC) $(BCC_STAMP)
 	mkdir -p $(@D)
 	$(CC) $(BCC_FLAGS) -s -o $@ $<
 
-$(DRAW_DIR)/check.hex: tools/draw/start.s $(DRAW_DIR)/check.s $(DRAW_ASM) span.s $(BASM)
+$(DRAW_DIR)/check.hex: tools/draw/start.s $(DRAW_DIR)/check.s $(DRAW_ASM) span.s facet.s hot.s ink.s $(BASM)
 	$(BASM) -kernel -o $@ $(filter %.s,$^)

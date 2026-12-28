@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 import numpy as np
 from PIL import Image, ImageDraw
-from pictures import dash, glovebox
+from pictures import dash, glovebox, prix, raceboard
 
 ROOT = Path(__file__).resolve().parents[1]
 MAGIC = 0x4E434944
@@ -24,6 +24,8 @@ def catalogue():
         yield name,im,(0,0)
     for name,im in glovebox.daylight():
         yield name,im,(im.width//2,im.height//2) if name.startswith('map_') else (0,0)
+    for name,im in (*prix.pictures(),*raceboard.pictures()):
+        yield name,im,(0,0)
 
 
 # Re-read the directory before publishing so an error cannot leave the game
@@ -43,7 +45,7 @@ def build():
         offset = 8+12*len(entries)+len(pixels)
         head += struct.pack('<HHIHH',*im.size,offset,*hot)
         pixels += encode(im)
-        if name in ('led_32','hand_32','menu_32'):
+        if name in ('led_32','hand_32','menu_32','sport_32','note_32','speed_32'):
             lines.append(f'#define ICON_{name[:-3].upper()} {i}')
         lines.append(f'#define ICON_{name.upper()} {i} /* {im.width} x {im.height} */')
     lines += [f'#define ICON_COUNT {len(entries)}','#endif','']
@@ -137,8 +139,10 @@ def overlay(icons,paths,out):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sheet',type=Path)
+    parser.add_argument('--root',type=Path,help='write icons.h and data/icons.dat below this directory instead')
     parser.add_argument('--overlay',type=Path,nargs=3,metavar=('COAST','CITY','OUT'))
     args = parser.parse_args()
+    ROOT = args.root or ROOT
     icons = build()
     if args.sheet:
         sheet(icons,args.sheet)

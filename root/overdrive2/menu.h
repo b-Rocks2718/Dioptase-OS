@@ -10,6 +10,7 @@
 #define PAGE_KEYS 3
 #define PAGE_SETTINGS 4
 #define PAGE_BOX 5                   /* the glove box: cassettes, postcards, paint */
+#define PAGE_NIGHT 7                  /* the night: go on, or another one */
 #define PAGE_SURE 6                  /* begin anew although there is a night to go on with? */
 
 /* What the player has decided. */
@@ -18,6 +19,7 @@
 #define MENU_NEW 2
 #define MENU_GO_ON 3
 #define MENU_LEAVES 4
+#define MENU_PRIX 5                  /* to the Grand Prix (gp_page.h) */
 
 void menu_open(int page);
 int menu_page(void);

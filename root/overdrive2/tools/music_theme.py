@@ -1,7 +1,7 @@
 """Shared constants, note builders, and track classes for OVERDRIVE 2 music."""
 
 MAGIC = 0x32564F4D  # "MOV2"
-PIECES = 28
+PIECES = 32
 TRACKS = 6
 NOTE_MAX = 65536
 BLOCK_MS = 4.0      # 4 ms per block (250 blocks/s)

@@ -231,18 +231,7 @@ void plat_log(char* fmt, int* args){
   printf(fmt, args ? args : none);
 }
 
-/* In C until gfx.s has them. */
-void fill_words(unsigned* dst, unsigned value, unsigned words){
-  for (; words >= 4; words -= 4){
-    dst[0] = value;
-    dst[1] = value;
-    dst[2] = value;
-    dst[3] = value;
-    dst += 4;
-  }
-  for (; words > 0; --words) *dst++ = value;
-}
-
+/* fill_words is in ink.s. */
 void copy_words(unsigned* dst, unsigned* src, unsigned words){
   for (; words >= 4; words -= 4){
     dst[0] = src[0];

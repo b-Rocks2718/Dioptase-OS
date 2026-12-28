@@ -71,7 +71,7 @@ struct Stroke {
 };
 #define STROKE_COVERS 0x4000         /* or-ed to its colour: it hides what is behind it */
 
-#define FLATS_MAX 200
+#define FLATS_MAX 640
 /* Something that lies flat over the picture. */
 struct Flat {
   short kind;                        /* FLAT_* */
@@ -91,6 +91,17 @@ struct Flat {
 #define FLAT_ADD 3                   /* an icon whose colours are added */
 #define FLAT_SHEET 4                 /* g_sheet, y rows further down */
 #define FLAT_PHOTO 5                 /* a photograph (photo.h): `what` its number, w how large, 1 or 2 */
+#define FLAT_GLASS 6                 /* dark glass: `what` its own colour (no channel above 14), `colour` the line above it, 0:
+                                        none; fade 1: its sides lean */
+#define FLAT_GAUGE 7                 /* a leaning bar: w its width and GAUGE_NOTCH(pixels), `what` how many pixels are full,
+                                        `fade` up to where it was full a moment ago */
+#define GAUGE_NOTCH(n) ((n) << 10)
+#define FLAT_PLAN 8                  /* g_plan */
+
+/* The plan of a lap, PLAN_SIDE pixels square, 0x0BGR, 0xF000 where one sees through: painted by the game when a track is
+ * opened, before a picture shows it. */
+#define PLAN_SIDE 56
+extern unsigned short* g_plan;
 
 /* A sheet as large as the picture, a byte for every point: what the road map draws on its
  * paper by itself. It lies in memory that all processes share. */

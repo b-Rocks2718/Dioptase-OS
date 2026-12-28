@@ -15,7 +15,8 @@ C_SRCS := $(filter-out $(GAME)/main.c $(GAME)/play.c,$(wildcard $(GAME)/*.c))
 GAME_ASMS := $(wildcard $(GAME)/*.s) $(patsubst $(GAME)/%.c,build/%.s,$(C_SRCS))
 HEADERS := $(wildcard $(GAME)/*.h $(CRT)/*.h)
 REGIONS := coast city harbour flats pass tide ring
-DATA := pictures.tex icons.dat lines.txt $(addsuffix .road,$(REGIONS))
+TRACKS := gp_test gp_signal
+DATA := pictures.tex icons.dat lines.txt $(addsuffix .road,$(REGIONS) $(TRACKS))
 
 .PHONY: all clean data
 all: init data

@@ -1,0 +1,56 @@
+# A cup of the Grand Prix from the title to the trophy, with the keys a player has: four presses to the first
+# countdown, four races, results, the table of points, the trophy, and back to the title.
+title
+wait 1
+press !
+wait 0.3
+gp expect page 1
+press !
+wait 0.3
+gp expect page 2
+press !
+wait 0.3
+gp expect page 3
+press !
+gp expect page 0
+gp expect phase 1
+gp expect cars 12
+gp expect track 0
+wait 1
+press p
+wait 0.3
+gp expect page 4
+press p
+wait 0.3
+gp drive good
+gp expect laps 3
+wait 4
+gp expect page 5
+press !
+wait 3
+gp expect page 6
+press !
+gp drive good
+wait 4
+press !
+wait 3
+press !
+gp drive middling
+wait 4
+press !
+wait 3
+press !
+gp drive good
+wait 4
+press !
+wait 3
+press !
+gp expect page 7
+gp expect trophy 4
+wait 2
+press !
+gp expect page 1
+wait 0.3
+press p
+wait 1
+expect edge Lane.0

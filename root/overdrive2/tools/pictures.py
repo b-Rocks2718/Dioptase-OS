@@ -10,7 +10,7 @@ import struct
 import numpy as np
 from PIL import Image, ImageDraw
 
-from pictures import road, beside, coast, city, neon, rings, surfaces, welcome, harbour, flats, peaks, tide, ring, distance, grandstand
+from pictures import road, beside, coast, city, neon, rings, surfaces, welcome, harbour, flats, peaks, tide, ring, distance, grandstand, tracks_noon, tracks_neon, tracks_noon_2, tracks_neon_2, tracks_north, tracks_port, tracks_salt, tracks_salt_2, tracks_rain, tracks_snow, tracks_mile, tracks_cable, tracks_ice, tracks_hotel, tracks_pipes, tracks_tide, tracks_storm, tracks_signs
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT/'tools/pictures'
@@ -20,6 +20,24 @@ GROUPS = [module.paintings for module in
 GROUPS.append(harbour.ports)
 GROUPS.append(welcome.left_board)
 GROUPS.append(welcome.turns)
+GROUPS.append(tracks_noon.paintings)
+GROUPS.append(tracks_neon.paintings)
+GROUPS.append(tracks_noon_2.paintings)
+GROUPS.append(tracks_neon_2.paintings)
+GROUPS.append(tracks_north.paintings)
+GROUPS.append(tracks_port.paintings)
+GROUPS.append(tracks_salt.paintings)
+GROUPS.append(tracks_salt_2.paintings)
+GROUPS.append(tracks_rain.paintings)
+GROUPS.append(tracks_snow.paintings)
+GROUPS.append(tracks_mile.paintings)
+GROUPS.append(tracks_cable.paintings)
+GROUPS.append(tracks_ice.paintings)
+GROUPS.append(tracks_hotel.paintings)
+GROUPS.append(tracks_pipes.paintings)
+GROUPS.append(tracks_tide.paintings)
+GROUPS.append(tracks_storm.paintings)
+GROUPS.append(tracks_signs.paintings)
 PAGE = 4096
 MAGIC = 0x58455444
 LEVELS = (0, 8, 12, 16, 20, 24, 28, 31)

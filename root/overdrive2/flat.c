@@ -20,12 +20,14 @@ static struct IconsHead* icons;
 
 unsigned char* g_sheet;
 unsigned short* g_album;
+unsigned short* g_plan;
 
-/* Allocate the shared memory of g_sheet and of the album; returns 0 or -1. */
+/* Allocate the shared memory of g_sheet, of the album and of the plan; returns 0 or -1. */
 int flats_init(void){
   g_sheet = (unsigned char*)plat_shared_pages(VIEW_W * VIEW_H);
   g_album = (unsigned short*)plat_shared_pages(PHOTOS * PHOTO_WIDE * PHOTO_HIGH * 2);
-  return g_sheet && g_album ? 0 : -1;
+  g_plan = (unsigned short*)plat_shared_pages(PLAN_SIDE * PLAN_SIDE * 2);
+  return g_sheet && g_album && g_plan ? 0 : -1;
 }
 
 /* Keep the read-only icon directory mapped for the life of the process. */
@@ -54,6 +56,11 @@ static unsigned sum(unsigned a, unsigned b){
   return ((x & 0xF0F) | (g & 0xF0)) | (over - (over >> 4));
 }
 
+#ifndef HOST_BUILD
+/* ink.s: clipped pixels straight into the picture; the tint as in struct Flat. */
+void ink_blit(unsigned short* to, unsigned short* from, int pitch, int width, int rows, int colour);
+#endif
+
 /* Lay an icon over the rows of this process. */
 static void icon(struct Flat* t, int row0, int row1){
   if (!icons || t->what < 0 || t->what >= icons->count) return;
@@ -63,6 +70,15 @@ static void icon(struct Flat* t, int row0, int row1){
   int h = c->size >> 16;
   int x = t->x - (c->hot & 65535);
   int y = t->y - (c->hot >> 16);
+  if (y >= row1 || y + h <= row0) return;
+#ifndef HOST_BUILD
+  if (!t->fade && t->kind == FLAT_ICON){
+    int left = fx_max(0, -x), top = fx_max(row0, y);
+    int wide = fx_min(w, VIEW_W - x) - left;
+    if (wide > 0) ink_blit(g_pic + top * VIEW_W + x + left, from + (top - y) * w + left, w, wide, fx_min(row1, y + h) - top, t->colour);
+    return;
+  }
+#endif
   for (int row = fx_max(row0, y); row < fx_min(row1, y + h); ++row){
     unsigned short* pic = g_pic + row * VIEW_W + x;
     unsigned short* line = from + (row - y) * w;
@@ -127,6 +143,100 @@ static void dim_pairs(unsigned* p, int count, unsigned k){
   }
 }
 
+/* The same towards any colour: k sixteenths of the picture stay. */
+static void veil_pairs(unsigned* p, int count, unsigned ink, unsigned k){
+  ink |= ink << 16;
+  unsigned rb = (ink & 0x0f0f0f0f) * (16 - k);
+  unsigned g = (ink & 0x00f000f0) * (16 - k);
+  while (count-- > 0){
+    unsigned c = *p;
+    *p++ = (((c & 0x0f0f0f0f) * k + rb) >> 4 & 0x0f0f0f0f) | (((c & 0x00f000f0) * k + g) >> 4 & 0x00f000f0);
+  }
+}
+
+/* One row of a box; what is odd at its ends is done by itself. */
+static void box_row(unsigned short* p, int n, unsigned ink, int k){
+  if ((unsigned)p & 2 && n > 0){
+    *p = (unsigned short)mixed(ink, *p, k);
+    ++p;
+    --n;
+  }
+  if (n & 1) p[n - 1] = (unsigned short)mixed(ink, p[n - 1], k);
+  if (!k) fill_words((unsigned*)p, ink | ink << 16, n >> 1);
+  else if (!ink) dim_pairs((unsigned*)p, n >> 1, (unsigned)k);
+  else veil_pairs((unsigned*)p, n >> 1, ink, (unsigned)k);
+}
+
+/* Dark glass over a row: an eighth of what is behind it and the glass's own colour. The share leaves room for the sum, so
+ * nothing carries into the next channel. */
+static void glass_row(unsigned short* p, int n, unsigned own){
+  unsigned mask = 0x01110111;
+  own |= own << 16;
+  if ((unsigned)p & 2 && n > 0){
+    *p = (unsigned short)((*p >> 3 & mask) + own);
+    ++p;
+    --n;
+  }
+  if (n & 1) p[n - 1] = (unsigned short)((p[n - 1] >> 3 & mask) + own);
+  unsigned* q = (unsigned*)p;
+  for (n >>= 1; n >= 4; n -= 4){
+    q[0] = (q[0] >> 3 & mask) + own;
+    q[1] = (q[1] >> 3 & mask) + own;
+    q[2] = (q[2] >> 3 & mask) + own;
+    q[3] = (q[3] >> 3 & mask) + own;
+    q += 4;
+  }
+  for (; n > 0; --n){
+    *q = (*q >> 3 & mask) + own;
+    ++q;
+  }
+}
+
+/* A pane of glass whose sides lean like the lettering, a bright line above and a faint one below. `what` is the glass's own
+ * colour, `colour` that of the line. */
+static void pane(struct Flat* t, int row0, int row1){
+  int faint = (t->colour >> 1 & 0x777) + 0x111;
+  for (int y = fx_max(row0, t->y); y < fx_min(row1, t->y + t->h); ++y){
+    int up = t->y + t->h - 1 - y, x = t->x + (t->fade ? up >> 2 : 0);
+    int a = fx_max(x, 0), b = fx_min(x + t->w, VIEW_W);
+    if (a >= b) continue;
+    unsigned short* row = g_pic + y * VIEW_W + a;
+    if (t->colour && (y == t->y || !up)) box_row(row, b - a, y == t->y ? t->colour : faint, 0);
+    else glass_row(row, b - a, (unsigned)t->what);
+  }
+}
+
+/* A leaning bar: what is there, what has just been lost, the empty rest, with a notch every few pixels. The caller keeps it
+ * inside the picture from side to side. */
+static void gauge(struct Flat* t, int row0, int row1){
+  int w = t->w & 1023, notch = t->w >> 10;
+  int full = fx_clamp((int)t->what, 0, w), lost = fx_clamp((int)t->fade, full, w);
+  int light = (t->colour >> 1 & 0x777) + 0x777;
+  for (int y = fx_max(row0, t->y); y < fx_min(row1, t->y + t->h); ++y){
+    unsigned short* p = g_pic + y * VIEW_W + t->x + ((t->y + t->h - 1 - y) >> 2);
+    if (full) box_row(p, full, y == t->y ? light : t->colour, 0);
+    if (lost > full) box_row(p + full, lost - full, 0x39F, 0);
+    if (w > lost) box_row(p + lost, w - lost, 0x423, 0);
+    if (notch) for (int x = notch - 1; x < w; x += notch) p[x] = 0x211;
+  }
+}
+
+/* The plan of a lap that has been painted into g_plan. */
+static void plan(struct Flat* t, int row0, int row1){
+  for (int y = fx_max(row0, t->y); y < fx_min(row1, t->y + PLAN_SIDE); ++y){
+    unsigned short* from = g_plan + (y - t->y) * PLAN_SIDE;
+    unsigned short* to = g_pic + y * VIEW_W + t->x;
+    /* Most of it is empty: two points at a time are passed over. */
+    unsigned* two = (unsigned*)from;
+    for (int i = 0; i < PLAN_SIDE; i += 2){
+      unsigned c = *two++;
+      if (c == 0xF000F000) continue;
+      if (!(c & 0xF000)) to[i] = (unsigned short)c;
+      if (!(c >> 28)) to[i + 1] = (unsigned short)(c >> 16);
+    }
+  }
+}
+
 /* A low setting crops just the corners. At full strength only the
  * central ellipse remains bright. Walk from both ends to the clear span. */
 static void edges(unsigned short* row, int y, int strength){
@@ -173,7 +283,7 @@ void flats_draw(struct Frame* f, int row0, int row1){
     if (f->edges) edges(row,y,f->edges);
     if (f->crackle) crackle(row,y,f->crackle,f->scene.time);
   }
-  if (f->tint_by) for (int i = row0 * VIEW_W; i < row1 * VIEW_W; ++i) g_pic[i] = (unsigned short)mixed(g_pic[i], (unsigned)f->tint, f->tint_by);
+  if (f->tint_by) box_row(g_pic + row0 * VIEW_W, (row1 - row0) * VIEW_W, (unsigned)f->tint, 16 - f->tint_by);
   for (int i = 0; i < f->flats; ++i){
     struct Flat* t = &f->flat[i];
     if (t->kind == FLAT_ICON || t->kind == FLAT_ADD){
@@ -188,11 +298,21 @@ void flats_draw(struct Frame* f, int row0, int row1){
       photo(t, row0, row1);
       continue;
     }
-    for (int row = fx_max(row0, t->y); row < fx_min(row1, t->y + t->h); ++row)
-      for (int x = fx_max(0, t->x); x < fx_min(VIEW_W, t->x + t->w); ++x){
-        unsigned short* p = g_pic + row * VIEW_W + x;
-        *p = (unsigned short)mixed(t->kind == FLAT_DIM ? 0u : (unsigned)t->colour, *p, t->fade);
-      }
+    if (t->kind == FLAT_GLASS){
+      pane(t, row0, row1);
+      continue;
+    }
+    if (t->kind == FLAT_GAUGE){
+      gauge(t, row0, row1);
+      continue;
+    }
+    if (t->kind == FLAT_PLAN){
+      plan(t, row0, row1);
+      continue;
+    }
+    int left = fx_max(0, t->x), wide = fx_min(VIEW_W, t->x + t->w) - left;
+    if (wide > 0) for (int row = fx_max(row0, t->y); row < fx_min(row1, t->y + t->h); ++row)
+      box_row(g_pic + row * VIEW_W + left, wide, t->kind == FLAT_DIM ? 0u : (unsigned)t->colour, t->fade);
   }
-  if (f->fade) for (int i = row0 * VIEW_W; i < row1 * VIEW_W; ++i) g_pic[i] = (unsigned short)mixed(g_pic[i], (unsigned)f->fade_to, f->fade);
+  if (f->fade) box_row(g_pic + row0 * VIEW_W, (row1 - row0) * VIEW_W, (unsigned)f->fade_to, 16 - f->fade);
 }

@@ -24,7 +24,7 @@ void* plat_map_file(char* name, int* bytes);
 
 #define NOTES 20                     /* concurrent melodic/chord music voices */
 #define DRUMS 6                      /* concurrent drum/percussion voices */
-#define RUNS 16                      /* concurrent one-shot effect parts */
+#define RUNS 24                      /* concurrent one-shot effect parts */
 #define PASSES 4                     /* concurrent passing object whooshes */
 #define INDEX_ONE 20861              /* FM depth per radian of phase deviation */
 #define HALF_IN(ms) (2147483647 / (ms) / 1000 * 5545)
@@ -639,6 +639,251 @@ static struct Part parts[] = {
   {SFX_LAUGH_FAR,   50, 24, 69, 67, 256,  40, 16, 100, 4},
   {SFX_LAUGH_FAR,   36, 26, 57, 55, 256,  48, 20, 112, 4},
   {SFX_LAUGH_FAR,   74, 28, 55, 53, 256,  45, 18,  98, 4},
+
+  /* 78..96 Grand Prix race effects. */
+  /* Start gantry countdown beat: relay click + warm resonant amber lamp tone. */
+  {SFX_GP_COUNT,     0,  8, 78, 70, 706, 130, 20, 175, 1},
+  {SFX_GP_COUNT,     2, 68, 57, 57, 256,  52, 14, 245, 2},
+  {SFX_GP_COUNT,     2, 58, 69, 69, 512,  26,  8, 120, 3},
+  /* Green gantry go: bright warm brassy FM chord surge + crisp launch rush. */
+  {SFX_GP_GO,        0,120, 62, 62, 256,  88, 28, 245, 2},
+  {SFX_GP_GO,        0,125, 69, 69, 256,  72, 22, 220, 2},
+  {SFX_GP_GO,        4,135, 74, 74, 512,  48, 14, 200, 3},
+  {SFX_GP_GO,        0, 42, 86, 62,   0,  55, 85, 165, 2},
+  /* Bulb pickup: gentle glass-marimba chime (shifted upward by synth_bulb(1..10)). */
+  {SFX_GP_BULB,      0, 34, 72, 72, 256,  24,  4, 185, 1},
+  {SFX_GP_BULB,      0, 22, 84, 84, 512,  18,  3,  88, 1},
+  /* Cassette taken: tactile deck catch + bright warm harmonic glint. */
+  {SFX_GP_TAPE_TAKE, 0, 10, 74, 66, 361, 145, 25, 210, 1},
+  {SFX_GP_TAPE_TAKE, 6, 34, 71, 76, 256,  36,  8, 175, 2},
+  {SFX_GP_TAPE_TAKE,14, 42, 78, 78, 512,  28,  6, 155, 2},
+  /* Cassette rattling for ~0.92 s: brisk mechanical reel ticks tapering to lock. */
+  {SFX_GP_TAPE_RATTLE,  0, 10, 72, 68, 361, 120, 25, 150, 1},
+  {SFX_GP_TAPE_RATTLE, 22, 10, 75, 71, 361, 120, 25, 155, 1},
+  {SFX_GP_TAPE_RATTLE, 42, 10, 78, 74, 361, 120, 25, 160, 1},
+  {SFX_GP_TAPE_RATTLE, 60, 10, 74, 70, 361, 120, 25, 160, 1},
+  {SFX_GP_TAPE_RATTLE, 80, 10, 79, 75, 361, 120, 25, 165, 1},
+  {SFX_GP_TAPE_RATTLE,102, 10, 76, 72, 361, 120, 25, 165, 1},
+  {SFX_GP_TAPE_RATTLE,128, 10, 81, 77, 361, 120, 25, 165, 1},
+  {SFX_GP_TAPE_RATTLE,158, 12, 77, 73, 361, 115, 22, 160, 1},
+  {SFX_GP_TAPE_RATTLE,194, 14, 80, 76, 361, 110, 20, 155, 1},
+  /* Cassette lock click: decisive deck clunk + clean two-note ready glint. */
+  {SFX_GP_TAPE_LOCK, 0, 12, 54, 44, 361, 170, 28, 255, 1},
+  {SFX_GP_TAPE_LOCK, 6, 36, 74, 74, 512,  32,  6, 195, 1},
+  {SFX_GP_TAPE_LOCK,14, 48, 81, 81, 512,  26,  5, 205, 1},
+  /* Speed pad: electric upward shimmer + brisk floor air-rush. */
+  {SFX_GP_PAD,       0, 54, 62, 76, 256,  72, 22, 215, 2},
+  {SFX_GP_PAD,       6, 60, 69, 83, 512,  52, 14, 175, 3},
+  {SFX_GP_PAD,       0, 52, 72, 94,   0,  50, 75, 170, 3},
+  /* Hop: short, springy tactile suspension pop. */
+  {SFX_GP_HOP,       0, 18, 46, 62, 256,  65, 12, 235, 1},
+  {SFX_GP_HOP,       0, 14, 74, 84,   0,  60, 85, 120, 1},
+  /* Trick in mid-air: airy upward acrobatic sweep + sparkling overtone. */
+  {SFX_GP_TRICK,     0, 32, 67, 79, 256,  42, 10, 195, 2},
+  {SFX_GP_TRICK,    14, 42, 74, 86, 512,  34,  8, 190, 2},
+  {SFX_GP_TRICK,     0, 34, 82, 96,   0,  45, 70, 130, 3},
+  /* Trick landing: solid suspension thump + bright boost snap. */
+  {SFX_GP_TRICK_LAND, 0, 22, 44, 30, 256, 135, 25, 270, 1},
+  {SFX_GP_TRICK_LAND, 4, 48, 69, 76, 256,  62, 16, 215, 1},
+  {SFX_GP_TRICK_LAND, 8, 56, 76, 83, 512,  40, 10, 175, 2},
+  /* Slingshot out of slipstream: air-pocket pop + rapid rushing chord lift. */
+  {SFX_GP_SLINGSHOT,  0, 22, 56, 40,   0,  65, 95, 225, 1},
+  {SFX_GP_SLINGSHOT,  6, 62, 60, 74, 256,  75, 24, 220, 3},
+  {SFX_GP_SLINGSHOT, 12, 68, 67, 81, 512,  48, 12, 180, 4},
+  /* Blow and spinning round: sharp thud + tyre-whirl descending spin. */
+  {SFX_GP_SPIN,       0, 26, 46, 28, 361, 210, 40, 290, 1},
+  {SFX_GP_SPIN,       4, 48, 86, 60,   0,  60, 95, 210, 2},
+  {SFX_GP_SPIN,      16, 62, 66, 54, 256,  90, 35, 175, 4},
+  {SFX_GP_SPIN,      74, 62, 60, 46, 256,  80, 28, 150, 4},
+  {SFX_GP_SPIN,     130, 56, 54, 40, 256,  65, 20, 125, 4},
+  /* Breakdown lorry winch: hook clank + rhythmic electric cable hoist + set-down. */
+  {SFX_GP_WINCH,      0, 14, 68, 56, 706, 175, 30, 235, 1},
+  {SFX_GP_WINCH,     20, 42, 52, 56, 384, 130, 95, 180, 3},
+  {SFX_GP_WINCH,     66, 42, 56, 60, 384, 130, 95, 185, 3},
+  {SFX_GP_WINCH,    112, 42, 60, 64, 384, 130, 95, 190, 3},
+  {SFX_GP_WINCH,    162, 34, 64, 58, 384, 110, 60, 165, 3},
+  {SFX_GP_WINCH,    204, 20, 44, 34, 256, 110, 20, 230, 1},
+  /* Place won / lost: very short, light, non-intrusive 2-note glint / sigh. */
+  {SFX_GP_PLACE_UP,   0, 16, 74, 74, 512,  24,  4, 150, 1},
+  {SFX_GP_PLACE_UP,  10, 22, 81, 81, 512,  20,  4, 165, 1},
+  {SFX_GP_PLACE_DOWN, 0, 16, 71, 71, 256,  24,  5, 135, 1},
+  {SFX_GP_PLACE_DOWN,11, 24, 66, 66, 256,  20,  4, 125, 1},
+  /* Lap line crossed: crisp uplifting fifth chime + brief air sweep. */
+  {SFX_GP_LAP,        0, 44, 74, 74, 512,  34,  6, 210, 1},
+  {SFX_GP_LAP,       18, 68, 81, 81, 512,  28,  5, 225, 1},
+  {SFX_GP_LAP,        0, 28, 86, 72,   0,  50, 75, 135, 2},
+  /* Last lap bell: unmistakable bright trackside brass bell rung twice briskly. */
+  {SFX_GP_LAST_LAP_BELL,  0,130, 79, 79, 706, 150, 18, 260, 1},
+  {SFX_GP_LAST_LAP_BELL,  0,110, 67, 67, 256,  45,  8, 195, 1},
+  {SFX_GP_LAST_LAP_BELL, 46,165, 79, 79, 706, 155, 16, 275, 1},
+  {SFX_GP_LAST_LAP_BELL, 46,145, 67, 67, 256,  45,  8, 205, 1},
+  /* Checkered finish line: warm celebratory brass+bell chord swell. */
+  {SFX_GP_FINISH,     0,140, 62, 62, 256,  60, 16, 230, 3},
+  {SFX_GP_FINISH,     0,150, 69, 69, 256,  52, 14, 215, 3},
+  {SFX_GP_FINISH,    12,175, 74, 74, 512,  38,  8, 225, 3},
+  {SFX_GP_FINISH,    24,200, 78, 78, 512,  32,  6, 215, 4},
+  {SFX_GP_FINISH,    24,210, 86, 86, 706,  65,  8, 165, 2},
+  /* Incoming flare warning: tight, crisp double-chirp (~75 ms) safe for rapid repeats. */
+  {SFX_GP_FLARE_WARN, 0,  9, 86, 88, 361,  68, 18, 215, 1},
+  {SFX_GP_FLARE_WARN,10,  9, 91, 93, 361,  68, 18, 230, 1},
+
+  /* 97..115 Grand Prix pickup effects. */
+  /* Nitro: explosive ignition thump + roaring jet rush + rising turbine whine. */
+  {SFX_GP_NITRO,       0, 26, 42, 26, 256, 170, 35, 290, 1},
+  {SFX_GP_NITRO,       2,130, 62, 84,   0,  55, 85, 255, 4},
+  {SFX_GP_NITRO,       4,140, 56, 72, 256,  90, 30, 200, 6},
+  /* Flare launch, flyby past us, and hit. */
+  {SFX_GP_FLARE_LAUNCH, 0, 14, 72, 56, 706, 170, 30, 240, 1},
+  {SFX_GP_FLARE_LAUNCH, 4, 88, 78, 96,   0,  38, 65, 210, 2},
+  {SFX_GP_FLARE_LAUNCH, 6, 76, 74, 89, 256,  42, 14, 175, 3},
+  {SFX_GP_FLARE_PASS,   0, 58, 94, 70,   0,  35, 65, 245, 12},
+  {SFX_GP_FLARE_PASS,   4, 52, 86, 66, 256,  30, 12, 180, 14},
+  {SFX_GP_FLARE_HIT,    0, 28, 48, 24, 361, 230, 45, 310, 1},
+  {SFX_GP_FLARE_HIT,    2, 62, 92, 64,   0,  50, 90, 245, 1},
+  {SFX_GP_FLARE_HIT,   12, 54, 98, 84,   0,  42, 70, 165, 2},
+  /* Oil can: liquid metallic glug-glug drop, and wet rubber slip-skid. */
+  {SFX_GP_OIL_GLUG,     0, 24, 54, 66, 256,  65, 18, 225, 2},
+  {SFX_GP_OIL_GLUG,    22, 26, 51, 63, 256,  65, 18, 215, 2},
+  {SFX_GP_OIL_GLUG,    12, 46, 66, 56,   0,  70,100, 155, 4},
+  {SFX_GP_OIL_SLIP,     0, 44, 80, 66,   0,  55, 85, 210, 2},
+  {SFX_GP_OIL_SLIP,     8, 68, 76, 60, 256,  85, 25, 195, 4},
+  {SFX_GP_OIL_SLIP,    52, 56, 68, 54, 256,  75, 20, 165, 4},
+  /* Roadworks: hollow plastic-cone & steel barrier clatter down, and crash through. */
+  {SFX_GP_WORKS_DROP,   0, 16, 64, 50, 706, 175, 28, 230, 1},
+  {SFX_GP_WORKS_DROP,  18, 16, 58, 46, 706, 170, 26, 220, 1},
+  {SFX_GP_WORKS_DROP,  36, 18, 68, 54, 361, 150, 24, 210, 1},
+  {SFX_GP_WORKS_DROP,  52, 20, 82, 74,   0,  65, 90, 165, 1},
+  {SFX_GP_WORKS_CRASH,  0, 32, 44, 26, 361, 240, 45, 310, 1},
+  {SFX_GP_WORKS_CRASH,  4, 48, 84, 58,   0,  60,100, 265, 1},
+  {SFX_GP_WORKS_CRASH, 18, 28, 68, 50, 706, 195, 35, 220, 1},
+  {SFX_GP_WORKS_CRASH, 34, 26, 62, 46, 706, 185, 30, 190, 1},
+  /* Tow rope: whip throw + latch, strained humming tension pull, snap release. */
+  {SFX_GP_ROPE_THROW,   0, 34, 72, 92,   0,  42, 68, 205, 2},
+  {SFX_GP_ROPE_THROW,  26, 18, 66, 52, 706, 195, 30, 255, 1},
+  {SFX_GP_ROPE_TAUT,    0,165, 50, 62, 384, 130, 90, 195, 10},
+  {SFX_GP_ROPE_TAUT,   20,150, 62, 74, 706,  95, 45, 130, 16},
+  {SFX_GP_ROPE_RELEASE, 0, 18, 76, 56, 706, 180, 28, 250, 1},
+  {SFX_GP_ROPE_RELEASE, 6, 62, 62, 78, 256,  65, 18, 215, 2},
+  {SFX_GP_ROPE_RELEASE, 6, 46, 80, 94,   0,  50, 75, 185, 2},
+  /* Mega horn: massive multi-voice shockwave chord + booming sub blast. */
+  {SFX_GP_MEGA_HORN,    0,145, 40, 38, 256, 165,120, 285, 3},
+  {SFX_GP_MEGA_HORN,    0,145, 47, 45, 256, 145,100, 265, 3},
+  {SFX_GP_MEGA_HORN,    0,140, 52, 50, 256, 125, 85, 245, 3},
+  {SFX_GP_MEGA_HORN,    4,135, 59, 57, 256, 105, 65, 210, 4},
+  {SFX_GP_MEGA_HORN,    0, 75, 64, 34,   0,  70,110, 255, 2},
+  /* Blackout: breaker cut + power-down whine, ~2.9 s choking sputter, power-up restore. */
+  {SFX_GP_BLACKOUT_ON,  0, 16, 46, 30, 361, 195, 35, 280, 1},
+  {SFX_GP_BLACKOUT_ON,  4,105, 76, 40, 256,  85, 22, 220, 2},
+  {SFX_GP_BLACKOUT_ON,  6, 55, 86, 54,   0,  55, 85, 165, 2},
+  {SFX_GP_BLACKOUT_SPUTTER,   0, 56, 44, 36, 384, 170,120, 225, 4},
+  {SFX_GP_BLACKOUT_SPUTTER,  82, 26, 58, 42,   0,  80,105, 200, 1},
+  {SFX_GP_BLACKOUT_SPUTTER, 120, 62, 42, 34, 384, 175,125, 230, 4},
+  {SFX_GP_BLACKOUT_SPUTTER, 215, 28, 60, 44,   0,  80,105, 210, 1},
+  {SFX_GP_BLACKOUT_SPUTTER, 260, 68, 43, 35, 384, 170,120, 225, 4},
+  {SFX_GP_BLACKOUT_SPUTTER, 370, 24, 56, 40,   0,  78,100, 195, 1},
+  {SFX_GP_BLACKOUT_SPUTTER, 425, 65, 41, 34, 384, 175,125, 225, 4},
+  {SFX_GP_BLACKOUT_SPUTTER, 535, 26, 62, 44,   0,  82,105, 205, 1},
+  {SFX_GP_BLACKOUT_SPUTTER, 585, 70, 44, 38, 384, 165,115, 220, 4},
+  {SFX_GP_BLACKOUT_BACK, 0, 14, 72, 62, 706, 160, 25, 240, 1},
+  {SFX_GP_BLACKOUT_BACK, 6, 95, 50, 74, 256,  65, 20, 215, 4},
+  {SFX_GP_BLACKOUT_BACK,14, 90, 62, 81, 512,  36, 10, 175, 6},
+  /* Ghost lamp: luminous ethereal lift on, soft solidifying settle off. */
+  {SFX_GP_GHOST_ON,     0,110, 69, 81, 512,  26,  6, 205, 6},
+  {SFX_GP_GHOST_ON,    10,125, 76, 88, 512,  22,  5, 190, 8},
+  {SFX_GP_GHOST_ON,     0, 95, 86, 98,   0,  35, 55, 155, 8},
+  {SFX_GP_GHOST_OFF,    0, 95, 81, 66, 512,  24,  6, 195, 4},
+  {SFX_GP_GHOST_OFF,    8, 95, 74, 59, 256,  32,  8, 175, 4},
+  /* Night bus: crisp pneumatic folding doors, big cheerful double blast horn. */
+  {SFX_GP_BUS_DOOR,     0, 64, 96, 84,   0,  44, 68, 225, 4},
+  {SFX_GP_BUS_DOOR,    14, 48, 66, 58, 706, 125, 40, 160, 3},
+  {SFX_GP_BUS_DOOR,    64, 22, 44, 32, 256, 115, 20, 255, 1},
+  {SFX_GP_BUS_HORN,     0, 76, 55, 55, 256, 130, 95, 260, 4},
+  {SFX_GP_BUS_HORN,     0, 76, 62, 62, 256, 110, 80, 225, 4},
+  {SFX_GP_BUS_HORN,    92,130, 55, 55, 256, 135, 95, 275, 4},
+  {SFX_GP_BUS_HORN,    92,130, 62, 62, 256, 115, 80, 240, 4},
+  {SFX_GP_BUS_HORN,    92,125, 67, 67, 256,  85, 55, 165, 6},
+  /* 116..122 Grand Prix jingles (100% original, zero idle CPU cost). */
+  /* 1st place race win (~2.6 s, D major brass + sparkle bell fanfare). */
+  {SFX_GP_WIN,          0, 62, 62, 62, 256,  72, 20, 215, 2},
+  {SFX_GP_WIN,         54, 48, 66, 66, 256,  72, 20, 215, 2},
+  {SFX_GP_WIN,         96, 56, 69, 69, 256,  74, 20, 225, 2},
+  {SFX_GP_WIN,        146, 78, 71, 71, 256,  76, 22, 230, 2},
+  {SFX_GP_WIN,        216, 52, 69, 69, 256,  72, 20, 215, 2},
+  {SFX_GP_WIN,        262,360, 74, 74, 256,  84, 24, 245, 3},
+  {SFX_GP_WIN,          0,145, 50, 50, 256,  55, 18, 195, 3},
+  {SFX_GP_WIN,        146,115, 55, 55, 256,  55, 18, 195, 3},
+  {SFX_GP_WIN,        262,340, 50, 50, 256,  58, 18, 210, 3},
+  {SFX_GP_WIN,        262,350, 66, 66, 256,  62, 16, 195, 4},
+  {SFX_GP_WIN,        262,350, 69, 69, 256,  62, 16, 195, 4},
+  {SFX_GP_WIN,        266,330, 78, 78, 512,  34,  6, 170, 2},
+  {SFX_GP_WIN,        282,360, 86, 86, 706,  80, 10, 160, 2},
+  /* 2nd / 3rd place podium (~2.1 s, F major warm upbeat cadence). */
+  {SFX_GP_PODIUM,       0, 56, 60, 60, 256,  64, 16, 205, 2},
+  {SFX_GP_PODIUM,      50, 56, 65, 65, 256,  66, 16, 215, 2},
+  {SFX_GP_PODIUM,     100, 56, 67, 67, 256,  68, 18, 220, 2},
+  {SFX_GP_PODIUM,     150, 66, 69, 69, 256,  70, 18, 225, 2},
+  {SFX_GP_PODIUM,     210,300, 72, 72, 256,  74, 20, 235, 3},
+  {SFX_GP_PODIUM,       0,205, 53, 53, 256,  48, 14, 185, 3},
+  {SFX_GP_PODIUM,     210,290, 53, 53, 256,  52, 14, 195, 3},
+  {SFX_GP_PODIUM,     210,295, 65, 65, 256,  56, 14, 185, 3},
+  {SFX_GP_PODIUM,     210,295, 69, 69, 512,  30,  6, 170, 3},
+  {SFX_GP_PODIUM,     222,300, 77, 77, 706,  65,  8, 145, 2},
+  /* Further back (~1.9 s, kind jaunty smile cadence — playful, not sad). */
+  {SFX_GP_BACK,         0, 56, 67, 67, 256,  54, 14, 195, 2},
+  {SFX_GP_BACK,        52, 56, 64, 64, 256,  52, 14, 190, 2},
+  {SFX_GP_BACK,       104, 72, 62, 62, 256,  52, 14, 190, 2},
+  {SFX_GP_BACK,       184, 42, 62, 62, 512,  32,  8, 180, 1},
+  {SFX_GP_BACK,       222, 42, 64, 64, 512,  32,  8, 185, 1},
+  {SFX_GP_BACK,       260,210, 67, 67, 256,  56, 14, 210, 2},
+  {SFX_GP_BACK,       260,200, 60, 60, 256,  48, 12, 185, 2},
+  {SFX_GP_BACK,       260,200, 64, 64, 256,  48, 12, 180, 2},
+  {SFX_GP_BACK,       270,190, 72, 72, 706,  50,  8, 135, 2},
+  /* Cup won (~5.4 s, E major grand drive-of-honour fanfare, 21 parts). */
+  {SFX_GP_CUP_WIN,      0, 74, 64, 64, 256,  74, 20, 220, 2},
+  {SFX_GP_CUP_WIN,     68, 56, 68, 68, 256,  74, 20, 220, 2},
+  {SFX_GP_CUP_WIN,    118, 64, 71, 71, 256,  78, 22, 230, 2},
+  {SFX_GP_CUP_WIN,    176,165, 76, 76, 256,  84, 24, 240, 3},
+  {SFX_GP_CUP_WIN,      0,330, 52, 52, 256,  58, 18, 205, 4},
+  {SFX_GP_CUP_WIN,    176,155, 68, 68, 256,  62, 16, 190, 3},
+  {SFX_GP_CUP_WIN,    346, 64, 78, 78, 256,  80, 22, 235, 2},
+  {SFX_GP_CUP_WIN,    406, 56, 76, 76, 256,  76, 20, 225, 2},
+  {SFX_GP_CUP_WIN,    458, 64, 75, 75, 256,  76, 20, 225, 2},
+  {SFX_GP_CUP_WIN,    518, 64, 71, 71, 256,  74, 20, 220, 2},
+  {SFX_GP_CUP_WIN,    578,125, 73, 73, 256,  78, 22, 230, 2},
+  {SFX_GP_CUP_WIN,    346,230, 57, 57, 256,  56, 18, 200, 4},
+  {SFX_GP_CUP_WIN,    578,165, 59, 59, 256,  58, 18, 205, 4},
+  {SFX_GP_CUP_WIN,    710, 54, 71, 71, 256,  76, 20, 225, 2},
+  {SFX_GP_CUP_WIN,    760, 54, 73, 73, 256,  78, 22, 230, 2},
+  {SFX_GP_CUP_WIN,    810, 64, 75, 75, 256,  82, 22, 235, 2},
+  {SFX_GP_CUP_WIN,    870,480, 76, 76, 256,  88, 26, 255, 4},
+  {SFX_GP_CUP_WIN,    870,470, 52, 52, 256,  62, 20, 220, 4},
+  {SFX_GP_CUP_WIN,    870,470, 68, 68, 256,  66, 18, 205, 4},
+  {SFX_GP_CUP_WIN,    870,470, 71, 71, 256,  66, 18, 200, 4},
+  {SFX_GP_CUP_WIN,    876,450, 80, 80, 512,  34,  6, 175, 2},
+  {SFX_GP_CUP_WIN,    896,460, 88, 88, 706,  88, 10, 170, 2},
+  /* New track record (~1.5 s, sparkling rapid ascending chime). */
+  {SFX_GP_RECORD,       0, 44, 64, 64, 512,  30,  6, 195, 1},
+  {SFX_GP_RECORD,      28, 48, 68, 68, 512,  30,  6, 200, 1},
+  {SFX_GP_RECORD,      56, 52, 71, 71, 512,  30,  6, 205, 1},
+  {SFX_GP_RECORD,      84, 62, 76, 76, 512,  32,  6, 215, 1},
+  {SFX_GP_RECORD,     116,180, 80, 80, 512,  34,  6, 215, 2},
+  {SFX_GP_RECORD,     148,220, 83, 83, 706,  75, 10, 205, 2},
+  {SFX_GP_RECORD,     148,210, 76, 76, 256,  55, 14, 185, 2},
+  /* Points counting tick (~44 ms, gentle crisp tuned marimba/bell pip). */
+  {SFX_GP_POINT_TICK,   0, 11, 76, 78, 512,  26,  4, 165, 1},
+  {SFX_GP_POINT_TICK,   0,  8, 88, 88, 706,  35,  6,  95, 1},
+  /* Points finished tallying (~0.85 s, warm confirming chime chord). */
+  {SFX_GP_POINTS_DONE,  0,165, 69, 69, 512,  30,  6, 195, 1},
+  {SFX_GP_POINTS_DONE, 12,175, 73, 73, 512,  28,  6, 195, 1},
+  {SFX_GP_POINTS_DONE, 24,195, 76, 76, 512,  28,  6, 205, 1},
+  {SFX_GP_POINTS_DONE, 24,200, 81, 81, 706,  62,  8, 160, 2},
+  /* Internal 1-bar Grand Prix last-lap brass & bell fanfare (triggered by audio_last_lap(1)). */
+  {-1,   0, 56, 62, 62, 256,  72, 20, 235, 2},
+  {-1,  52, 56, 67, 67, 256,  72, 20, 240, 2},
+  {-1, 104, 56, 69, 69, 256,  75, 22, 245, 2},
+  {-1, 156,168, 74, 74, 256,  82, 24, 260, 3},
+  {-1, 156,168, 69, 69, 256,  64, 18, 220, 3},
+  {-1, 156,175, 86, 86, 706, 120, 14, 195, 2},
   {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 };
 
@@ -756,6 +1001,11 @@ static int music_xfade = 4096;       /* 0..4096 smooth music crossfade envelope 
 static int music_xfade_dir;          /* -1 fading out to switch, 0 steady, +1 fading in */
 static int music_xfade_step = 146;   /* Q12 step per 4 ms block */
 static int sfx_last_tick[SFX_COUNT]; /* per-effect cooldown timestamp */
+static int bulb_streak;              /* auto-rising step when SFX_GP_BULB is called directly */
+static int bulb_last_tick;           /* block timestamp of previous bulb chime */
+static int shout_last_tick;          /* block timestamp of previous GP driver shout */
+static int last_lap;                 /* 1: GP last-lap mode (+2 semitones, +8% tempo) */
+static int last_lap_hold;            /* blocks remaining in the 1-bar last-lap fanfare */
 static int room_hold;                /* blocks to stabilize underwater room chatter */
 static int bird_cd;                  /* blocks until next daytime songbird chirp */
 static int bird_left;                /* blocks remaining in active bird phrase */
@@ -805,18 +1055,28 @@ struct SpeakerDef {
   int gain;                          /* output trim (1024 = 1.0) */
 };
 
-static struct SpeakerDef speakers[WHO_COUNT] = {
-  /* 0 WHO_LOU */    {108,  995, 1185, 118,  34, 1, 1020},
-  /* 1 WHO_ODETTE */ {214, 1185,  990,  22,  30, 1,  960},
-  /* 2 WHO_BRAM */   {102,  970, 1090,  85,  24, 1,  990},
-  /* 3 WHO_INES */   {176, 1110, 1120,  38,  26, 1,  970},
-  /* 4 WHO_PIM */    {172, 1125,  860,  18,  24, 1,  940},
-  /* 5 WHO_PO */     {188, 1160,  850,  18,  26, 1,  940},
-  /* 6 WHO_VEIT */   {148, 1050,  890,  32,  26, 1,  970},
-  /* 7 WHO_SAL */    {124, 1015, 1180,  62,  42, 1,  940},
-  /* 8 WHO_CLOSE */  {224, 1190, 1360,  16, 145, 0,  600},
-  /* 9 WHO_NELL */   {204, 1170, 1020,  20,  32, 0,  920},
-  /* 10 WHO_KIT */   {238, 1245,  910,  12,  26, 0,  920}
+#define SPEAKER_SEVEN 11
+#define SPEAKER_OLE 12
+#define SPEAKER_BELL 13
+#define SPEAKER_REX 14
+#define SPEAKER_TOTAL 15
+
+static struct SpeakerDef speakers[SPEAKER_TOTAL] = {
+  /* 0 WHO_LOU */       {108,  995, 1185, 118,  34, 1, 1020},
+  /* 1 WHO_ODETTE */    {214, 1185,  990,  22,  30, 1,  960},
+  /* 2 WHO_BRAM */      {102,  970, 1090,  85,  24, 1,  990},
+  /* 3 WHO_INES */      {176, 1110, 1120,  38,  26, 1,  970},
+  /* 4 WHO_PIM */       {172, 1125,  860,  18,  24, 1,  940},
+  /* 5 WHO_PO */        {188, 1160,  850,  18,  26, 1,  940},
+  /* 6 WHO_VEIT */      {148, 1050,  890,  32,  26, 1,  970},
+  /* 7 WHO_SAL */       {124, 1015, 1180,  62,  42, 1,  940},
+  /* 8 WHO_CLOSE */     {224, 1190, 1360,  16, 145, 0,  600},
+  /* 9 WHO_NELL */      {204, 1170, 1020,  20,  32, 0,  920},
+  /* 10 WHO_KIT */      {238, 1245,  910,  12,  26, 0,  920},
+  /* 11 SPEAKER_SEVEN */{162, 1080,  940,  16,  24, 0,  950},
+  /* 12 SPEAKER_OLE */  { 92,  945, 1080,  92,  34, 0, 1010},
+  /* 13 SPEAKER_BELL */ {136, 1035,  980,  36,  28, 0,  960},
+  /* 14 SPEAKER_REX */  {340, 1340,  820,  78,  44, 0,  780}
 };
 
 static struct Phone v_phones[PHONES_MAX];
@@ -1512,7 +1772,7 @@ static void play_note(struct Note* n, int k){
     return;
   }
   struct Sound* s = &sounds[inst];
-  int pitch = n->pitch * 256 + ((int)n->shift - 128) * 4;
+  int pitch = n->pitch * 256 + ((int)n->shift - 128) * 4 + (last_lap ? 512 : 0);
   int bend = ((int)n->bend - 128) * 256;
   if (s->twin){
     strike(s, pitch - s->twin, n->loud, n->time, bend, k, n->flags);
@@ -1674,6 +1934,8 @@ static void begin_piece(int n){
 
 void synth_music(int n){
   if (n < 0 || n >= PIECES) n = 0;
+  last_lap = 0;
+  last_lap_hold = 0;
   if (piece && n != piece_id){
     /* Smoothly fade out the outgoing piece before switching (longer fade to silence). */
     after_piece = n;
@@ -1697,6 +1959,8 @@ void synth_music(int n){
 void synth_tune(int n){
   for (int i = 0; i < NOTES; i++) voices[i].left = 0;
   piece = 0;
+  last_lap = 0;
+  last_lap_hold = 0;
   tune_target = n;
   tune_total = 115;                  /* 0.46 s analogue radio dial search */
   tune_left = tune_total;
@@ -1711,6 +1975,24 @@ void synth_layers(int mask){
   wanted_layers = mask;
   if (!piece) return;
   for (int k = 0; k < TRACKS; k++) layer_goal[k] = (mask >> k) & 1 ? 4096 : 0;
+}
+
+static void start_effect_parts(int sound, int loud, int shift);
+
+/* A bar of fanfare, then the piece goes on two semitones higher and faster, until another piece or 0. Asked for twice, nothing
+ * happens. */
+void synth_last_lap(int on){
+  if (!on){
+    last_lap = 0;
+    last_lap_hold = 0;
+    return;
+  }
+  if (last_lap) return;
+  last_lap = 1;
+  /* Release ringing chords from the old key and play a crisp 1-bar fanfare. */
+  for (int i = 0; i < NOTES; i++) voices[i].left = 0;
+  last_lap_hold = 335;               /* ~1.34 s 1-bar pickup before faster +2 st resume */
+  start_effect_parts(-1, 245, 0);
 }
 
 void synth_radio(int reception, int tunnel, int stall){
@@ -1749,13 +2031,16 @@ static void conduct(void){
     if (--wait_blocks == 0) begin_piece(after_piece);
     return;
   }
+  if (last_lap_hold > 0){
+    last_lap_hold--;
+    return;
+  }
   if (!piece) return;
 
-  /* Lamp-beat tempo sync: at 6000 cm/s (60 m/s), lamps every 30 m pass at
-   * 120 BPM (125 blocks/beat). Lean up to +-6% (3850..4342 in Q12) and nudge
-   * gently toward matching lamp phase so clean driving rides the beat. */
-  int rate = 4096;
-  if (road_phase >= 0 && road_speed >= 3400 && road_speed <= 9200){
+  /* Lamp-beat tempo sync for night pieces (<=125 BPM). Grand Prix pieces run at
+   * their own fast tempo (140..160 BPM), and last-lap mode boosts tempo by +8%. */
+  int rate = last_lap ? 4424 : 4096;
+  if (!last_lap && piece->bpm <= 125 && road_phase >= 0 && road_speed >= 3400 && road_speed <= 9200){
     int spd_rate = (road_speed * 4096) / 6000;
     rate = s_clamp(spd_rate, 3850, 4342);
     int bpb = (piece->bpm > 0) ? (15000 / piece->bpm) : 125;
@@ -2111,6 +2396,144 @@ void synth_pace(int dir, int grade, int flags){
   push_phone(4, f0, f0, 500, 1400, 2400, 0, 0, 80, 1900);
 }
 
+/* Speak a brief character shout (< 0.36 s) for Grand Prix driver 0..11 when
+ * passing us (hit=0) or when hit/spun (hit=1). Shares the formant engine so
+ * idle CPU cost on core 0 is zero, and gently throttles multi-car spam. */
+void synth_shout(int driver, int hit){
+  static signed char map[SHOUT_COUNT] = {
+    WHO_KIT, WHO_ODETTE, WHO_BRAM, WHO_INES, WHO_PIM, WHO_VEIT,
+    WHO_SAL, SPEAKER_SEVEN, SPEAKER_OLE, SPEAKER_BELL, SPEAKER_REX, WHO_LOU
+  };
+  if (driver < 0 || driver >= SHOUT_COUNT) return;
+  /* Do not step on active radio dialogue/pacenotes, and throttle pileup spam. */
+  if (v_idx < v_count && v_is_pace != 2) return;
+  if (shout_last_tick > 0 && tick - shout_last_tick < 110) return;
+  shout_last_tick = tick;
+
+  v_who = map[driver];
+  v_is_pace = 2;                     /* brief race shout: lighter music duck */
+  v_count = 0;
+  v_idx = 0;
+  v_age = 0;
+  v_fading = 0;
+  v_glottis.level = 0;
+  v_breath_lvl = 0;
+  v_fric_lvl = 0;
+
+  if (!hit){
+    /* Passing us / cheerful triumph shouts (12 distinct personalities). */
+    if (driver == SHOUT_KIT){        /* "Ya-hoo!" bright rising cheer */
+      push_phone(14,  980, 1140, 320, 2240, 2900, 210, 26, 0, 2200);
+      push_phone(18, 1140, 1280, 740, 1220, 2520, 225, 28, 0, 2200);
+      push_phone(6,  1280, 1280, 420, 1500, 2500, 0,  95, 28, 1600);
+      push_phone(32, 1320, 1520, 350,  860, 2380, 230, 34, 0, 2200);
+    } else if (driver == SHOUT_ODETTE){ /* "Ha-ha!" poised wry double laugh */
+      push_phone(7,  1120, 1120, 440, 1500, 2500, 0,  95, 28, 1700);
+      push_phone(18, 1180, 1020, 740, 1240, 2550, 220, 34, 0, 2200);
+      push_phone(9,  1040, 1040, 460, 1400, 2500, 0,   0, 0, 2200);
+      push_phone(7,  1240, 1240, 440, 1500, 2500, 0,  95, 28, 1700);
+      push_phone(22, 1280, 1060, 720, 1280, 2550, 220, 36, 0, 2200);
+    } else if (driver == SHOUT_BRAM){ /* "Hah!" deep gruff booming bark */
+      push_phone(8,   980,  980, 420, 1400, 2400, 0, 100, 34, 1500);
+      push_phone(32,  960, 1140, 740, 1140, 2450, 235, 34, 0, 2200);
+      push_phone(12, 1140,  960, 720, 1120, 2450, 195, 48, 0, 2200);
+    } else if (driver == SHOUT_INES){ /* "Ho!" steady low confident alto */
+      push_phone(8,   980,  980, 420, 1350, 2400, 0,  90, 26, 1550);
+      push_phone(40,  980, 1070, 470,  860, 2420, 230, 30, 0, 2200);
+      push_phone(12, 1070,  960, 450,  840, 2400, 185, 36, 0, 2200);
+    } else if (driver == SHOUT_TWINS){ /* "Ha-hee!" Pim low then Po bright high */
+      push_phone(6,   960,  960, 420, 1500, 2500, 0,  90, 26, 1650);
+      push_phone(18,  980, 1120, 730, 1220, 2500, 220, 26, 0, 2200);
+      push_phone(6,  1200, 1200, 420, 1500, 2500, 0,   0, 0, 2200);
+      push_phone(6,  1380, 1380, 420, 1750, 2600, 0,  90, 26, 1850);
+      push_phone(28, 1400, 1560, 310, 2280, 2900, 230, 28, 0, 2200);
+    } else if (driver == SHOUT_VEIT){ /* "Hup-ha!" brisk bouncy rally lilt */
+      push_phone(6,  1060, 1060, 420, 1500, 2500, 0,  95, 28, 1600);
+      push_phone(16, 1060, 1180, 520, 1080, 2450, 220, 28, 0, 2200);
+      push_phone(7,  1180, 1180, 420, 1050, 2400, 0,  38, 52, 1600);
+      push_phone(6,  1220, 1220, 440, 1500, 2500, 0,  90, 26, 1650);
+      push_phone(24, 1240, 1390, 730, 1220, 2520, 225, 30, 0, 2200);
+    } else if (driver == SHOUT_SAL){  /* "Ahoy!" dry weathered sea call */
+      push_phone(14,  920,  980, 720, 1160, 2450, 200, 42, 0, 2200);
+      push_phone(7,   980,  980, 420, 1450, 2450, 0, 100, 28, 1550);
+      push_phone(22,  980, 1140, 490,  890, 2420, 220, 44, 0, 2200);
+      push_phone(22, 1140, 1240, 330, 2160, 2850, 205, 44, 0, 2200);
+    } else if (driver == SHOUT_SEVEN){ /* "Heh!" cool crisp minimal smirk */
+      push_phone(7,  1060, 1060, 440, 1600, 2550, 0,  95, 32, 1750);
+      push_phone(22, 1050, 1180, 520, 1900, 2600, 220, 28, 0, 2200);
+      push_phone(10, 1180, 1040, 500, 1820, 2550, 165, 34, 0, 2200);
+    } else if (driver == SHOUT_OLE){  /* "Ho-ho!" hearty deep ferryman laugh */
+      push_phone(8,  1000, 1000, 420, 1350, 2400, 0, 100, 30, 1500);
+      push_phone(22, 1020, 1140, 470,  860, 2400, 235, 36, 0, 2200);
+      push_phone(8,  1080, 1080, 440, 1350, 2400, 0,   0, 0, 2200);
+      push_phone(8,  1120, 1120, 420, 1350, 2400, 0, 100, 30, 1500);
+      push_phone(26, 1140,  940, 460,  840, 2380, 230, 38, 0, 2200);
+    } else if (driver == SHOUT_BELL){ /* "Ha-lo!" genial bright station call */
+      push_phone(7,  1020, 1020, 440, 1500, 2500, 0,  90, 26, 1600);
+      push_phone(18, 1020, 1140, 730, 1200, 2500, 215, 28, 0, 2200);
+      push_phone(11, 1140, 1160, 410, 1580, 2450, 180, 26, 0, 2200);
+      push_phone(28, 1160, 1320, 480,  890, 2450, 225, 30, 0, 2200);
+    } else if (driver == SHOUT_REX){  /* "Arf-arf!" cheerful happy dog double yip */
+      push_phone(14,  920, 1360, 720, 1320, 2600, 235, 48, 0, 2200);
+      push_phone(8,  1360, 1180, 420, 1200, 2400, 120, 60, 58, 2800);
+      push_phone(10, 1040, 1040, 460, 1300, 2400, 0,   0, 0, 2200);
+      push_phone(16, 1040, 1480, 700, 1380, 2650, 240, 50, 0, 2200);
+      push_phone(9,  1480, 1240, 420, 1200, 2400, 110, 62, 62, 2900);
+    } else {                          /* SHOUT_LOU: "Aha!" dry warm radio chuckle */
+      push_phone(12,  940, 1020, 700, 1180, 2480, 200, 34, 0, 2200);
+      push_phone(7,  1060, 1060, 420, 1450, 2450, 0,  95, 28, 1550);
+      push_phone(28, 1160,  960, 730, 1180, 2500, 225, 38, 0, 2200);
+    }
+  } else {
+    /* Hit / spun shouts (brief surprised exclamations, never harsh). */
+    if (driver == SHOUT_KIT){        /* "Whoa!" startled rising-falling */
+      push_phone(12, 1260, 1340, 350,  780, 2380, 195, 28, 0, 2200);
+      push_phone(28, 1340,  860, 520,  920, 2450, 225, 36, 0, 2200);
+    } else if (driver == SHOUT_ODETTE){ /* "Hey!" crisp indignant snap */
+      push_phone(7,  1340, 1340, 440, 1650, 2550, 0,  95, 30, 1750);
+      push_phone(18, 1360, 1220, 540, 1860, 2600, 225, 32, 0, 2200);
+      push_phone(16, 1220, 1040, 340, 2220, 2850, 200, 36, 0, 2200);
+    } else if (driver == SHOUT_BRAM){ /* "Hey!" gruff heavy bark */
+      push_phone(8,  1080, 1080, 420, 1450, 2450, 0, 105, 36, 1600);
+      push_phone(32, 1080,  780, 540, 1760, 2500, 235, 38, 0, 2200);
+    } else if (driver == SHOUT_INES){ /* "Ugh!" steady heavy grunt */
+      push_phone(26,  960,  760, 620, 1100, 2400, 230, 42, 0, 2200);
+      push_phone(12,  760,  720, 500,  980, 2350, 165, 58, 0, 2200);
+    } else if (driver == SHOUT_TWINS){ /* "Oi-yo!" twin tumbling yelp */
+      push_phone(18, 1160,  920, 500,  920, 2450, 220, 28, 0, 2200);
+      push_phone(5,  1300, 1300, 440, 1450, 2500, 0,   0, 0, 2200);
+      push_phone(10, 1420, 1380, 320, 2220, 2880, 205, 26, 0, 2200);
+      push_phone(22, 1380, 1020, 490,  890, 2450, 225, 30, 0, 2200);
+    } else if (driver == SHOUT_VEIT){ /* "Oof!" quick startled puff */
+      push_phone(22, 1220,  840, 350,  840, 2380, 225, 36, 0, 2200);
+      push_phone(12,  840,  840, 420, 1450, 2500, 0,  60, 72, 2850);
+    } else if (driver == SHOUT_SAL){  /* "Whoa!" weathered low tumble */
+      push_phone(12, 1080, 1120, 350,  760, 2350, 190, 42, 0, 2200);
+      push_phone(30, 1120,  780, 490,  880, 2420, 220, 48, 0, 2200);
+    } else if (driver == SHOUT_SEVEN){ /* "Tch!" clipped dry irritation */
+      push_phone(5,  1120, 1120, 420, 1800, 2550, 0,  42, 68, 3300);
+      push_phone(11, 1120, 1080, 440, 1950, 2650, 0,  55, 86, 2650);
+      push_phone(18, 1100,  840, 560, 1320, 2480, 195, 32, 0, 2200);
+    } else if (driver == SHOUT_OLE){  /* "Oy!" deep booming shout */
+      push_phone(22, 1140,  960, 490,  880, 2400, 235, 36, 0, 2200);
+      push_phone(20,  960,  780, 340, 2060, 2750, 210, 40, 0, 2200);
+    } else if (driver == SHOUT_BELL){ /* "Oh-oh!" flustered double step down */
+      push_phone(18, 1220, 1060, 480,  880, 2450, 215, 32, 0, 2200);
+      push_phone(8,  1040, 1040, 460, 1300, 2400, 0,   0, 0, 2200);
+      push_phone(22, 1020,  820, 470,  860, 2420, 220, 36, 0, 2200);
+    } else if (driver == SHOUT_REX){  /* "Yip-ow!" comical startled dog yelp */
+      push_phone(12, 1560, 1320, 320, 2260, 2900, 230, 42, 0, 2200);
+      push_phone(5,  1320, 1320, 420, 1200, 2400, 0,  40, 52, 1650);
+      push_phone(28, 1400,  720, 580, 1020, 2450, 235, 52, 0, 2200);
+    } else {                          /* SHOUT_LOU: "Hey now!" dry deadpan */
+      push_phone(7,  1120, 1120, 420, 1450, 2450, 0,  95, 28, 1600);
+      push_phone(18, 1140,  980, 520, 1820, 2550, 215, 36, 0, 2200);
+      push_phone(10,  980,  980, 290, 1060, 2350, 165, 30, 0, 2200);
+      push_phone(24, 1020,  820, 680, 1120, 2450, 220, 38, 0, 2200);
+    }
+  }
+}
+
 void synth_say_stop(void){
   if (v_idx < v_count) v_fading = 6;
 }
@@ -2215,6 +2638,7 @@ static int render_voice(int* out){
   /* Calibrated so speech sits around -19 LUFS with ~4 dB headroom below the limiter. */
   int gain = (sp->gain * 12) / 10;
   if (v_who == WHO_CLOSE) gain = (sp->gain * 7) / 10;
+  if (v_is_pace == 2) gain = (gain * 82) / 100;
   if (sp->on_radio && radio_stall > 40 && stall_drop > 0) gain >>= 2;
   mix_add(out, src, HALF_BLOCK, gain);
 
@@ -2237,27 +2661,12 @@ static int tuned_effect(int sound){
     sound == SFX_BUS_HORN || sound == SFX_MOPED_HORN ||
     (sound >= SFX_DRIFT_CHARGE_1 && sound <= SFX_DRIFT_CHARGE_3) ||
     (sound >= SFX_HORN_CAR && sound <= SFX_SHIP_HORN) ||
-    (sound >= SFX_MENU_MOVE && sound <= SFX_MENU_BACK);
+    (sound >= SFX_MENU_MOVE && sound <= SFX_MENU_BACK) ||
+    (sound >= SFX_GP_COUNT && sound <= SFX_GP_POINTS_DONE);
 }
 
-void synth_effect(int sound, int loud){
-  if (loud <= 0 || sound <= 0 || sound >= SFX_COUNT) return;
-  /* Prevent machine-gun spam on high-frequency UI/warning/tap cues. */
-  int min_gap = 0;
-  if (sound == SFX_BLINKER_THEIRS || sound == SFX_HAZARD_THEIRS) min_gap = 28;
-  else if (sound == SFX_HIT_LIGHT) min_gap = 36;
-  else if (sound == SFX_FLASH_ANSWER) min_gap = 48;
-  if (min_gap > 0 && sfx_last_tick[sound] > 0 && tick - sfx_last_tick[sound] < min_gap) return;
-  sfx_last_tick[sound] = tick;
-  loud = s_clamp(loud, 1, 255);
-  /* Duck rival warning ticks gently while Lou or a rival is speaking. */
-  if ((sound == SFX_BLINKER_THEIRS || sound == SFX_HAZARD_THEIRS) && v_count > 0){
-    loud = (loud * 140) >> 8;
-  }
-  int shift = 0;
-  if (!tuned_effect(sound)){
-    shift = (int)(s_rand(&chance) & 255) - 128;
-  }
+/* Spawn one effect's Part list with an explicit pitch shift (256 = 1 semitone). */
+static void start_effect_parts(int sound, int loud, int shift){
   for (struct Part* l = parts; l->sound; l++){
     if (l->sound != sound) continue;
     struct Run* r = 0;
@@ -2282,6 +2691,45 @@ void synth_effect(int sound, int loud){
     r->tone.level = 0;
     r->band.y1 = r->band.y2 = 0;
   }
+}
+
+/* The more bulbs in hand the higher, along a scale without semitones. */
+void synth_bulb(int count){
+  static short scale[10] = {0, 2, 4, 7, 9, 12, 14, 16, 19, 21};
+  int idx = s_clamp(count, 1, 10) - 1;
+  int rapid = (bulb_last_tick > 0 && tick - bulb_last_tick < 60);
+  bulb_last_tick = tick;
+  /* Soften slightly on rapid 5-in-a-row bulb strings so they sparkle without tiring. */
+  int loud = rapid ? 148 : 172;
+  start_effect_parts(SFX_GP_BULB, loud, scale[idx] * 256);
+}
+
+/* Bulbs rise by themselves here too, for whoever does not say how many. Effects that come in volleys are thinned out. */
+void synth_effect(int sound, int loud){
+  if (loud <= 0 || sound <= 0 || sound >= SFX_COUNT) return;
+  if (sound == SFX_GP_BULB){
+    if (bulb_last_tick > 0 && tick - bulb_last_tick < 220) bulb_streak = s_min(bulb_streak + 1, 10);
+    else bulb_streak = 1;
+    synth_bulb(bulb_streak);
+    return;
+  }
+  /* Prevent machine-gun spam on high-frequency UI/warning/tap cues. */
+  int min_gap = 0;
+  if (sound == SFX_BLINKER_THEIRS || sound == SFX_HAZARD_THEIRS) min_gap = 28;
+  else if (sound == SFX_HIT_LIGHT) min_gap = 36;
+  else if (sound == SFX_FLASH_ANSWER) min_gap = 48;
+  if (min_gap > 0 && sfx_last_tick[sound] > 0 && tick - sfx_last_tick[sound] < min_gap) return;
+  sfx_last_tick[sound] = tick;
+  loud = s_clamp(loud, 1, 255);
+  /* Duck rival warning ticks gently while Lou or a rival is speaking. */
+  if ((sound == SFX_BLINKER_THEIRS || sound == SFX_HAZARD_THEIRS) && v_count > 0){
+    loud = (loud * 140) >> 8;
+  }
+  int shift = 0;
+  if (!tuned_effect(sound)){
+    shift = (int)(s_rand(&chance) & 255) - 128;
+  }
+  start_effect_parts(sound, loud, shift);
 }
 
 /* Blinker tick with pitch encoding left (slightly lower) vs right (slightly higher). */
@@ -2594,6 +3042,35 @@ static void render_hums(int* out){
         mix_band(&crowd_hi, hfc * 2, 720 * 2);
         mix_pole_add(out, hi_buf, HALF_BLOCK, &crowd_hi);
       }
+    } else if (i == HUM_GP_GHOST){
+      /* GP ghost lamp: airy, luminous shimmer halo while the car is pure light. */
+      int shimmer = 2900 + (mix_sin((tick * 41) & MIX_ANGLE_MASK) >> 5);
+      struct Tone* t0 = &hum_t[i][0];
+      struct Tone* t1 = &hum_t[i][1];
+      int vib = mix_sin((tick * 29) & MIX_ANGLE_MASK) >> 10;
+      t0->step = hz16_step((528 + vib) * 16);
+      t0->mstep = hz16_step((1056 + vib * 2) * 16);
+      t0->depth = (18 * INDEX_ONE) / 100;
+      int g0 = (((lvl * 780) >> 12) * shimmer >> 12) << 8;
+      t0->slope = (g0 - t0->level) / HALF_BLOCK;
+      mix_tone(out, HALF_BLOCK, t0, sine);
+      t1->step = hz16_step((792 - vib) * 16);
+      t1->mstep = t1->step;
+      t1->depth = (12 * INDEX_ONE) / 100;
+      int g1 = (((lvl * 520) >> 12) * shimmer >> 12) << 8;
+      t1->slope = (g1 - t1->level) / HALF_BLOCK;
+      mix_tone(out, HALF_BLOCK, t1, sine);
+    } else if (i == HUM_GP_BUS){
+      /* GP night bus: deep unstoppable 6-cylinder diesel roar + turbo exhaust rush. */
+      int rev = 54 + ((lvl * 28) >> 12) + (mix_sin((tick * 17) & MIX_ANGLE_MASK) >> 12);
+      struct Tone* t1 = &hum_t[i][1];
+      t1->step = hz16_step(rev * 16);
+      t1->mstep = hz16_step((rev * 2) * 16);
+      t1->depth = (125 * INDEX_ONE) / 100;
+      int g1 = ((lvl * 1250) >> 12) << 8;
+      t1->slope = (g1 - t1->level) / HALF_BLOCK;
+      mix_tone(out, HALF_BLOCK, t1, sine);
+      hum_noise(out, i, 240 + rev * 2, 240, ((lvl * 2600) >> 12) << 8);
     }
   }
 }
@@ -2722,9 +3199,9 @@ void synth_block(short* pcm){
   mix_clear(car_buf, HALF_BLOCK);
   mix_clear(v_buf, HALF_BLOCK);
 
-  /* 1. Voice synthesis (ducks radio music smoothly while speaking). */
+  /* 1. Voice synthesis (ducks radio music smoothly while speaking; GP shouts duck gently). */
   int speaking = render_voice(v_buf);
-  int duck_tgt = speaking ? (v_is_pace ? 1750 : 1850) : 4096;
+  int duck_tgt = speaking ? (v_is_pace == 2 ? 3100 : (v_is_pace ? 1750 : 1850)) : 4096;
   v_duck += duck_tgt < v_duck ? -s_min(v_duck - duck_tgt, 110) : s_min(duck_tgt - v_duck, 36);
 
   /* 2. Layered music + drums + overdrive filter + radio shaping. */

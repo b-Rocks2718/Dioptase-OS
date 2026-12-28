@@ -69,6 +69,9 @@ struct Car {
   int old;                           /* the old lamps burn: roads that are there only in their light carry */
   int top;                           /* its cruising speed */
   int valves;                        /* 0..6: with each of them overdrive burns more slowly */
+  int hold;                          /* how well it holds in a drift, 256: as an ordinary one; 0: the same */
+  int fastest;                       /* its speed in overdrive, 0: RUSH */
+  int floats;                        /* no ground slows it, none is slippery */
   int did;                           /* DID_* */
   /* What one sees, following slowly: */
   int lean;                          /* to the side, angle */

@@ -40,9 +40,19 @@ Numbers of kinds only grow: append, never renumber. Run this module after a chan
               middle p4 metres farther along than the camera (negative: before it)
 19 stretch    day timing line. p0 number 1..12, p1 start 0 or finish 1, p2 number of legs,
               p3..7 first edges at start, last at finish, one-based and negative on reverse legs
+
+Only on the closed tracks of the Grand Prix (kit/race.py makes these; gp_track.c reads them):
+
+20 grid       the line at which a lap begins and ends; the cars stand before it. p0 1: against the road's direction
+21 pad        glowing arrows on the road that push whoever drives over them. p0 half length, p1 half width
+22 bulbs      a string of small lamps to pick up. p0 how many, p1 metres from one to the next, p2 how much
+              farther right the last one hangs than the first
+23 tapes      a row of cassettes across the road. p0 how many, p1 from one to the next
+24 cut        a short cut that drivers may take begins on this edge of the lap. p0 the edge it begins with, one-based,
+              p1 how many of a hundred drivers take it, p2 1: only with a push in hand (it goes over loose ground)
 """
 KINDS = dict(start=1, station=2, exit=3, gate=4, traffic=5, rival=6, pick=7, ramp=8, lights=9, film=10, sound=11, area=12,
-             sign=13, follow=14, train=15, figure=16, title=17, photo=18, stretch=19)
+             sign=13, follow=14, train=15, figure=16, title=17, photo=18, stretch=19, grid=20, pad=21, bulbs=22, tapes=23, cut=24)
 
 if __name__ == "__main__":
     import os

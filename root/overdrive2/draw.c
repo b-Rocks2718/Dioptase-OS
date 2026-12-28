@@ -2,21 +2,16 @@
  * drawing order, the camera rejects bounding spheres outside the band,
  * and each surviving corner gets one projection and one lighting sample. */
 #include "span.h"
+#include "facet.h"
 #include "plat.h"
 
-unsigned short* g_pic;
-unsigned short* g_deep;
 unsigned short* g_film;
-struct DrawCount g_count;
-struct Scene* drawing;
-int top_row; int end_row;
 unsigned char surface[75520];
-int band_materials;
-int g_effort = EFFORT_FULL;
 
 /* Allocate the film before the drawing processes fork. Only the game writes
  * it, between pictures. Each process owns its own span tables. */
 int draw_init(void){
+  g_effort = EFFORT_FULL;
   g_film = (unsigned short*)plat_shared_pages(FILM_W * FILM_H * 2);
   if (!g_film || sky_init()) return -1;
   return span_init();
@@ -25,6 +20,7 @@ int draw_init(void){
 /* The band is half open. No worker may read or write another band's pixels. */
 void draw_begin(struct Scene* s, int row0, int row1){
   drawing = s;
+  textures_turn(s->turn);
   top_row = row0;
   band_materials = 0;
   end_row = row1;
@@ -39,6 +35,7 @@ void draw_begin(struct Scene* s, int row0, int row1){
     fill_words((unsigned*)(g_pic+row0*VIEW_W),fog*0x10001,(row1-row0)*VIEW_W/2);
   }
   if (s->old) old_begin(s);
+  facet_begin();
 }
 
 #define DOT(x,y,z,a) (BYDIR(x,a[0]) + BYDIR(y,a[1]) + BYDIR(z,a[2]))
@@ -158,8 +155,12 @@ struct Vertex* mirror_project(struct Chunk* k){
  * Pack the index separately so reading a row of empty jobs costs only
  * a few pages even when the visible group spans the whole hillside. */
 #define JOBS 400
-#define JOB_FACES 512
-#define BANDS 4
+/* Halves of faces that were cut at the near plane, once for all bands. Their
+ * numbers in the lists follow those of all faces. A face too many goes to
+ * every band and is cut there. */
+#define JOB_PIECES 48
+#define JOB_LIST 560                 /* both */
+#define BANDS 8
 struct JobIndex {
   int level;                         /* 0 detailed, 1 poor */
   int lamps;                         /* emit into every band, even off the road */
@@ -169,18 +170,25 @@ static struct JobIndex* index_table;
 
 /* A band touches this larger slot only when it owns at least one face. */
 struct Job {
-  short face[BANDS][JOB_FACES];
+  short face[BANDS][JOB_LIST];
   struct Vertex point[256];
+  struct Piece piece[JOB_PIECES];
 };
 static struct Job* jobs;
 static int band = -1;
+
+void draw_band_is(int which){
+  band = which;
+  figure_band(which);
+  figures_prepared(1);
+}
 
 /* Reserve all slots before fork. No shared addresses are stored in them. */
 int draw_pool(void){
   index_table = (struct JobIndex*)plat_shared_pages(JOBS*sizeof(struct JobIndex));
   if (!index_table) return -1;
   jobs = (struct Job*)plat_shared_pages(JOBS*sizeof(struct Job));
-  return jobs ? figure_pool() : -1;
+  return jobs && !beam_pool() ? figure_pool() : -1;
 }
 
 /* The last sample belongs to the final interval even at an exact group boundary. */
@@ -269,22 +277,35 @@ static int keep_lamps(struct Chunk* k, struct Vertex* v){
   return fx_abs(v->x)-r <= 2*fx_max(v->z+r,0)+margin;
 }
 
+/* Enter face j of a chunk for every band that owns one of rows lo to hi. */
+static void enter(struct Job* job, struct JobIndex* entry, int hands, int* edges, int j, int lo, int hi){
+  for (int t = 0; t < hands; ++t)
+    if (lo < edges[t+1] && hi > edges[t]) job->face[t][entry->count[t]++] = j;
+}
+
 /* Each worker claims complete chunks during the preparation phase. The
  * full-screen outcodes are shared. A straddling face is binned in every
  * affected band, retaining original order and the same pixel-centre rule
- * as span.c. Near-clipped faces have no safe projected bounds yet. */
-void draw_prepare(struct Frame* frame, int who, int hands, int* edges, int* next){
+ * as span.c. A face that reaches behind the eye is cut first, unless the old
+ * painter does that itself. */
+int draw_prepare(struct Frame* frame, int who, int hands, int* edges, int* next, int* all){
   struct Scene* scene = &frame->scene;
   drawing = scene;
   g_effort = EFFORT_FULL-frame->reduction;
   band = who;
+  figure_band(who);
   top_row = 0;
   end_row = VIEW_H;
-  figure_prepare(frame,who);
+  figures_prepared(1);
+  weather_lamps(scene);
   struct Group* list = visible_group();
-  if (!list) return;
-  int limit = fx_min(list->count,JOBS);
+  int limit = list ? fx_min(list->count,JOBS) : 0;
+  int cars = figure_jobs(frame);
+  int beams = scene->nbeam;
+  int glows = glow_jobs(frame);
+  int done = 0;
   int i;
+  *all = limit+cars+beams+glows;
   for (;;){
 #ifdef HOST_BUILD
     /* Host tools call this only in single-process comparison tests. */
@@ -292,7 +313,23 @@ void draw_prepare(struct Frame* frame, int who, int hands, int* edges, int* next
 #else
     i = __atomic_fetch_add(next,1);
 #endif
-    if (i >= limit) break;
+    if (i >= *all) break;
+    ++done;
+    if (i < cars){
+      figure_prepare(frame,i,hands,edges);
+      continue;
+    }
+    i -= cars;
+    if (i < beams){
+      beam_prepare(i);
+      continue;
+    }
+    i -= beams;
+    if (i < glows){
+      glow_prepare(frame,i);
+      continue;
+    }
+    i -= glows;
     struct Job* job = jobs+i;
     struct JobIndex* entry = index_table+i;
     for (int j = 0; j < hands; ++j) entry->count[j] = 0;
@@ -312,6 +349,7 @@ void draw_prepare(struct Frame* frame, int who, int hands, int* edges, int* next
     struct Face* f = g_region.faces+(poor ? k->first_poor : k->first_face);
     struct Vertex* verts = job->point;
     project_chunk(k,poor ? k->poor_corners : k->corners,verts);
+    int pieces = 0;
     for (int j = 0; j < count; ++j, ++f){
       struct Vertex* a = verts+f->corner[0];
       struct Vertex* b = verts+f->corner[1];
@@ -331,11 +369,29 @@ void draw_prepare(struct Frame* frame, int who, int hands, int* edges, int* next
         lo = (l+7) >> 4;
         hi = (r+7) >> 4;
         if (lo >= hi) continue;
+      } else if (!(f->flags & FACE_SPECIAL) && pieces+2 <= JOB_PIECES){
+        for (int half = 1; half < 3; ++half){
+          if (half == 2 && c == d) break;
+          struct Vertex* e = verts+f->corner[half];
+          struct Vertex* g = verts+f->corner[half+1];
+          if (a->outside & e->outside & g->outside) continue;
+          struct Piece* p = job->piece+pieces;
+          if (!span_cut(p,verts,f,half)) continue;
+          int l = VIEW_H*16;
+          int r = 0;
+          for (int t = 0; t < 4; ++t){
+            l = fx_min(l,p->v[t].sy);
+            r = fx_max(r,p->v[t].sy);
+          }
+          enter(job,entry,hands,edges,JOB_FACES+pieces,(l+7) >> 4,(r+7) >> 4);
+          ++pieces;
+        }
+        continue;
       }
-      for (int t = 0; t < hands; ++t)
-        if (lo < edges[t+1] && hi > edges[t]) job->face[t][entry->count[t]++] = j;
+      enter(job,entry,hands,edges,j,lo,hi);
     }
   }
+  return done;
 }
 
 /* Cache muted palettes privately, keyed by the mapped DTEX address.
@@ -420,10 +476,20 @@ static void draw_chunk(struct Chunk* k, struct Group* list, int i){
     g_count.faces += n;
     struct Face* faces = g_region.faces+(poor ? k->first_poor : k->first_face);
     int dark = drawing->style[k->style] < 8;
+    if (!dark && lamp_level){
+      facet_list(job->point,faces,job->face[band],n,job->piece);
+      return;
+    }
     for (int t = 0; t < n; ++t){
-      struct Face* f = faces+job->face[band][t];
-      if (dark || (!lamp_level && (f->flags & FACE_WINDOWS))) dark_face(job->point,f);
-      else paint_face(job->point,f,g_textures+f->tex);
+      int j = job->face[band][t];
+      struct Face* f = faces+j;
+      struct Vertex* v = job->point;
+      if (j >= JOB_FACES){
+        f = &job->piece[j-JOB_FACES].f;
+        v = job->piece[j-JOB_FACES].v;
+      }
+      if (dark || (!lamp_level && (f->flags & FACE_WINDOWS))) dark_face(v,f);
+      else paint_face(v,f,g_textures+f->tex);
     }
   } else if (chunk_visible(k,poor))
     chunk(k,poor);

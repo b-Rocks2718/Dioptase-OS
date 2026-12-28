@@ -167,14 +167,15 @@ static void save(const char *path){
 int main(int argc,char **argv){
   int simplify_far=1,prune_far=1;
   if (argc<3){
-    fprintf(stderr,"usage: mkroad INPUT.raw OUTPUT.road|-audit [-fast] [-no-simplify] [-no-prune]\n");
+    fprintf(stderr,"usage: mkroad INPUT.raw OUTPUT.road|-audit [-fast] [-no-simplify] [-no-prune] [-coarse]\n");
     return 1;
   }
   for (int i=3;i<argc;i++){
     if (!strcmp(argv[i],"-fast")) fast=1;
     else if (!strcmp(argv[i],"-no-simplify")) simplify_far=0;
+    else if (!strcmp(argv[i],"-coarse")) lit_step=9;
     else if (!strcmp(argv[i],"-no-prune")) prune_far=0;
-    else { fprintf(stderr,"mkroad: expected -fast, -no-simplify or -no-prune, got '%s'\n",argv[i]); return 1; }
+    else { fprintf(stderr,"mkroad: expected -fast, -no-simplify, -no-prune or -coarse, got '%s'\n",argv[i]); return 1; }
   }
   source=argv[1];
   double start=seconds();

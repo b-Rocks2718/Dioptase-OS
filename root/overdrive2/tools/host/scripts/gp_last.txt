@@ -1,0 +1,24 @@
+# The last lamp: five tracks without a stop, and after each of them the last two have to stay.
+title
+wait 1
+press !
+wait 0.3
+press e
+press e
+press e
+press !
+wait 0.3
+press !
+wait 0.3
+press h
+wait 0.2
+press !
+gp expect cars 12
+gp drive good 60
+gp expect leg 1
+gp expect cars 10
+gp drive good
+wait 4
+gp expect page 5
+press !
+gp expect page 1

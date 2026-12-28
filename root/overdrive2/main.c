@@ -9,9 +9,14 @@
 #include "play.h"
 
 /* overdrive2                      play
- * overdrive2 drive [REGION] [N]   somebody drives by himself for N times ten seconds; rates to drive.txt */
+ * overdrive2 drive [REGION] [N]   somebody drives by himself for N times ten seconds; rates to drive.txt
+ * overdrive2 prix [TRACK] [N] [L] the same with a race of the Grand Prix that nobody plays; L: what is left out,
+ *                                 bits: 1 pictures of the others, 2 what lies about, 4 the others themselves
+ * overdrive2 finish TRACK         one with three laps to the end, and its results */
 int main(int argc, char** argv){
   int drives = argc > 1 && streq(argv[1], "drive");
+  int prix = argc > 1 && streq(argv[1], "prix");
+  int finish = argc > 2 && streq(argv[1], "finish");
   int status = 0;
   /* Until the other processes run and can be told to leave. */
   plat_interrupt_hold();
@@ -40,6 +45,8 @@ int main(int argc, char** argv){
   plat_interrupt_take();
   input_open();
   if (drives) status = play_drive(argc > 2 ? argv[2] : NULL, argc > 3 ? (argv[3][0] - '0') * 10 : 60);
+  else if (prix) status = play_prix(argc > 2 ? argv[2] : "test", argc > 3 ? (argv[3][0] - '0') * 10 : 60, argc > 4 ? argv[4][0] - '0' : 0);
+  else if (finish) status = play_finish(argv[2]);
   else play_run();
   input_close();
   crew_stop();

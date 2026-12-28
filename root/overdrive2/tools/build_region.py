@@ -30,6 +30,8 @@ def compile_region(name, fast, simplify=True):
     options = ['-fast'] if fast else []
     if not simplify:
         options.append('-no-simplify')
+    if name.startswith('gp_'):                                   # twelve cars at three times the speed: light may lie in larger tiles
+        options.append('-coarse')
     subprocess.run([exe, raw, f'data/{name}.road', *options], check=True)
     audit = build/f'{name}.audit'
     with audit.open('w') as out:

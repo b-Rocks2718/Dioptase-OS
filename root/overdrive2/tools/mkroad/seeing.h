@@ -252,6 +252,22 @@ static int distance_order(const void *a,const void *b){
   return p->d==q->d ? p->id-q->id : p->d<q->d ? -1 : 1;
 }
 
+/* Whether a piece is level ground and nothing else, without any road. A tile of sea or of a quay has so large a sphere
+ * that it would come before the road that lies on it, and be painted only to be painted over. */
+static int slab(int id){
+  struct Chunk *c=chunks.v+id;
+  if (!c->faces || c->lamps) return 0;
+  for (int i=0;i<c->faces;i++){
+    struct Face *f=faces.v+c->first_face+i;
+    if (f->flags&FACE_ROAD) return 0;
+    struct Corner *a=corners.v+c->first_corner+f->corner[0],*b=corners.v+c->first_corner+f->corner[1],*d=corners.v+c->first_corner+f->corner[2];
+    double ux=b->x-a->x,uy=b->y-a->y,uz=b->z-a->z,vx=d->x-a->x,vy=d->y-a->y,vz=d->z-a->z;
+    double nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    if (nz*nz<.81*(nx*nx+ny*ny+nz*nz)) return 0;             /* steeper than about 25 degrees */
+  }
+  return 1;
+}
+
 /* Keep the driveable foreground before large tiles on the horizon. */
 static int largest_first(const void *a,const void *b){
   const Seen *p=a,*q=b;
@@ -353,6 +369,8 @@ static void collect(int g,Seen *list){
     result.poor+=far;
     list[result.count++]=list[i];
   }
+  /* Tracks of the Grand Prix only: the regions of the night keep the order in which they were measured. */
+  if (lit_step>5) for (int i=0;i<result.count;i++) if (!list[i].poor && slab(list[i].id)) list[i].d+=bounds[list[i].id].radius+10;
   qsort(list,result.count,sizeof *list,distance_order);
   for (int i=0;i<result.count;i++) PUSH(see,list[i].id);
   PUSH(groups,result);

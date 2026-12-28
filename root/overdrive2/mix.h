@@ -116,7 +116,7 @@ void mix_band(struct Pole* p, int f, int width);
 /* ---- Binary music.dat layout ------------------------------------------- */
 
 #define MUSIC_MAGIC 0x32564F4D       /* "MOV2" */
-#define PIECES 28                    /* MUSIC_NONE..MUSIC_CREDITS plus spares */
+#define PIECES 32                    /* MUSIC_NONE..MUSIC_GP_RESULTS plus spare */
 #define TRACKS 6                     /* max synced layers per piece */
 #define NOTE_MAX 65536               /* ceiling on notes in music.dat */
 
@@ -196,14 +196,17 @@ void synth_other(int slot, int kind, int speed, int dist_m, int closing, int pan
 void synth_music(int piece);
 void synth_tune(int piece);
 void synth_layers(int mask);
+void synth_last_lap(int on);
 void synth_radio(int reception, int tunnel, int stall);
 void synth_say(int who, char* text, int mood);
 void synth_say_stop(void);
 int synth_say_busy(void);
 void synth_pace(int dir, int grade, int flags);
+void synth_shout(int driver, int hit);
 void synth_room(int kind);
 void synth_hum(int which, int near);
 void synth_effect(int sound, int loud);
+void synth_bulb(int count);
 void synth_blinker(int side, int rival);
 
 /* Select engine prototype model (0..2) for listening comparisons; default 0. */

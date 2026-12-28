@@ -19,6 +19,7 @@ import music_more
 import music_later
 import music_rivals
 import music_special
+import music_gp
 
 
 def collect():
@@ -33,6 +34,8 @@ def collect():
     for p in music_rivals.all_rivals():
         pieces[p.number] = p
     for p in music_special.all_special_pieces():
+        pieces[p.number] = p
+    for p in music_gp.all_gp_pieces():
         pieces[p.number] = p
     return pieces
 

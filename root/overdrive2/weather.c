@@ -5,16 +5,12 @@
 #include "figure.h"
 
 int sheltered;
-int lamp_level;
-int snow_limit;
 
-/* The acoustic room follows the tunnel roof. Keep the immutable shared
- * hour intact while shortening the private haze ramp outside. */
-void weather_begin(struct Scene* s){
+/* Whether the eye is under a roof, which the acoustic room tells, and how
+ * bright lamps are. The crew's preparation asks for it before any band. */
+void weather_lamps(struct Scene* s){
   struct Camera* c = &s->cam;
-  struct Hour* h = &s->hour;
   sheltered = 0;
-  snow_limit = 0;
   if (g_region.head && (unsigned)c->edge < (unsigned)g_region.head->nedge){
     struct Edge* e = g_region.edges+c->edge;
     int at = fx_clamp(c->along/M(SAMPLE_M),0,e->count-1);
@@ -22,7 +18,15 @@ void weather_begin(struct Scene* s){
   }
   /* The red lamp coefficient runs from 22 in full sun to 255 at night.
    * Follow the mixed hour outdoors, keeping tunnels lit in all weathers. */
-  lamp_level = sheltered ? 16 : fx_clamp(((h->lamp.r - 22)*16 + 116) / 233, 0, 16);
+  lamp_level = sheltered ? 16 : fx_clamp(((s->hour.lamp.r - 22)*16 + 116) / 233, 0, 16);
+}
+
+/* Keep the immutable shared hour intact while shortening the private haze
+ * ramp outside. */
+void weather_begin(struct Scene* s){
+  struct Hour* h = &s->hour;
+  snow_limit = 0;
+  weather_lamps(s);
   if (!h->snow || sheltered){
     draw_hour(h);
     return;

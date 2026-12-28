@@ -49,11 +49,6 @@ void* plat_shared_pages(unsigned bytes){ return plat_alloc(bytes); }
 
 /* No console is attached. Report missing assets to the runner at halt. */
 void plat_log(char* fmt, int* args){ bad_asset = 1; }
-
-/* Clear complete aligned words, as the platform layer does. */
-void fill_words(unsigned* p, unsigned value, unsigned n){
-  while (n--) *p++ = value;
-}
 #endif
 
 #ifdef HOST_BUILD
@@ -107,8 +102,9 @@ static unsigned render(void){
     int cuts[5];
     cuts[0] = 0; cuts[1] = 35; cuts[2] = 119; cuts[3] = 161; cuts[4] = VIEW_H;
     int next = 0;
+    int all;
     for (int i = 0; i < 4; ++i){
-      draw_prepare(&frame,i,4,cuts,&next);
+      draw_prepare(&frame,i,4,cuts,&next,&all);
       picture_draw(&frame,cuts[i],cuts[i+1]);
     }
   }
@@ -256,9 +252,10 @@ static int check_haze(void){
   k->y = 0;
   if (!draw_reference){
     int next = 0;
+    int all;
     int ends[2];
     ends[0] = 0; ends[1] = VIEW_H;
-    draw_prepare(&frame,0,1,ends,&next);
+    draw_prepare(&frame,0,1,ends,&next,&all);
   }
   draw_world();
   return g_count.faces || light_count != 1 ? 16 : 0;

@@ -1,0 +1,97 @@
+# Every track of the four cups, a whole race with a middling player: he gets round, and all twelve come in.
+gp corniche 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp harbour 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp mile 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp salt 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp signal 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp docks 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp ferry 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp rain 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp eleven 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp gondola 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp hotel 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp ice 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp drowned 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp pipes 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp spiral 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 3
+gp wait 45
+gp expect home 12
+gp night 1 6
+gp drive middling
+gp expect phase 4
+gp expect laps 1
+gp wait 45
+gp expect home 12

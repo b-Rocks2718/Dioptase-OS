@@ -140,6 +140,13 @@ int game_enter(int region, int start);
 void game_leave(int region, int start);
 /* Open a region's file for all processes (play.c on the machine, tools/host/play.c here). */
 int region_take(char* path);
+/* For the Grand Prix (gp.c), which has beats and pictures of its own: the keys as hands on the wheel; the sounds, sparks
+ * and smoke of what our car has just done; a beat of the eye, or `anew`: set down where it belongs; the eye and the
+ * lights of a picture; our own car. */
+void game_hands(struct Drive* d, struct Input* in);
+void game_noises(struct Car* c, struct Drive* d);
+void game_eye(int anew);
+struct FigureDraw* game_draw_us(struct Frame* f);
 /* The hour that holds here, mixed from two of hour.c. */
 extern struct Hour g_hour;
 /* How bright each style of lamp light is, 0..16, and a bit for each chunk that is not there now. */
