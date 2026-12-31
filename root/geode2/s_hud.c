@@ -6,6 +6,7 @@
 #include "s_lore.h"
 #include "s_kit.h"
 #include "s_dawn.h"
+#include "s_end.h"
 #include "body.h"
 #include "icons.h"
 
@@ -202,7 +203,7 @@ static void draw_guard(struct Frame* f){
 }
 
 void sand_hud_draw(struct Frame* f){
-  if (pl.lost || pack_open() || map_open() || lore_open() || dawn_shown()) return;
+  if (pl.lost || pack_open() || map_open() || lore_open() || dawn_shown() || end_shown()) return;
   draw_aim(f);
   kit_draw(f);
   draw_belt(f);
@@ -211,6 +212,7 @@ void sand_hud_draw(struct Frame* f){
   draw_hearts(f);
   draw_gots(f);
   draw_guard(f);
+  guard_hud(f);
   hint_draw(f);
   lore_news(f);
   if (name_time){

@@ -75,6 +75,8 @@ MODULE_ORDER = [
     "sand_kiln",
     "sand_prism",
     "sand_umbra",
+    "sand_eclipse",
+    "sand_heart",
 ]
 
 

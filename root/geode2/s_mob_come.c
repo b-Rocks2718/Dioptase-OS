@@ -198,6 +198,12 @@ static void arrive(struct Dweller* d, int x, int y, int z, int cave){
   if (d->kind == MOB_THORNBACK) for (int i = 0; i < 2; ++i) mob_new(MOB_SKITTER, (x << FIX_SHIFT) + FIX_HALF + (i ? 90000 : -90000), (y << FIX_SHIFT) + 9000, (z << FIX_SHIFT) + FIX_HALF);
 }
 
+/* Is the player in a geode, or right beside one? */
+static int in_geode(void){
+  int out[5];
+  return terra_geode(win_x + (pl.x >> FIX_SHIFT), pl.y >> FIX_SHIFT, win_z + (pl.z >> FIX_SHIFT), out) >= 0;
+}
+
 static int together;                 /* the most there have been since it was quiet */
 static int quiet;                    /* ticks left of a lull */
 
@@ -230,6 +236,8 @@ void mob_come(void){
     if (x < 2 || z < 2 || x >= WORLD_W - 2 || z >= WORLD_W - 2) continue;
     struct Dweller* d = choose(cave, x, cave ? pl.y >> FIX_SHIFT : terra_height(win_x + x, win_z + z), z);
     if (!d || (one_only(d->kind) && there_is(d->kind))) continue;
+    /* Nothing digs its way into a geode. */
+    if (d->kind == MOB_GNAWER && in_geode()) continue;
     if (d->kind == MOB_CLODDER){
       /* This one may be seen: it stands up out of the ground before one's eyes. */
       far = 9 + mob_random(8);

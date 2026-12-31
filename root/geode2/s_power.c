@@ -212,6 +212,8 @@ static void bell_call(void){
   }
 }
 
+int bell_shows(void){ return bell_age > 14; }
+
 /* ---- together ---- */
 
 void power_tick(struct Input* in){

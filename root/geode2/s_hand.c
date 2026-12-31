@@ -172,8 +172,13 @@ static void dig(struct Input* in){
     wz >>= FIX_SHIFT;
   }
   int time = ship || pl.aim_y > 1 ? hand_time(type) : 0;
-  if (!ship && type == BLOCK_HEARTSTONE && sb.mode == SB_SURVIVAL){
-    if (pl.swing == STRIKES) guard_touch(wx, wy, wz);
+  int heart_y = wy;
+  if (!ship && sb.mode == SB_SURVIVAL && !guard_awake() && heart_holds(wx, &heart_y, wz)){
+    if (pl.swing == STRIKES) guard_touch(wx, heart_y, wz);
+    return;
+  }
+  if (!ship && guard_stone(wx, wy, wz)){
+    if (pl.swing == STRIKES) guard_lay_hand();
     return;
   }
   if (!ship && guard_holds(wx, wy, wz)) time = 0;
@@ -254,7 +259,10 @@ static void put(struct Input* in, struct Stack* s){
       return;
     }
     if (shape){
-      if (!fix_put(x, y, z, type, pl.aim_face)) return;
+      if (!fix_put(x, y, z, type, pl.aim_face)){
+        if (in->pressed & IN_PUT) pl.refused = 20;
+        return;
+      }
     } else {
       build_noted(x, y, z, there);
       circuit_look(pl.aim_face);
@@ -301,38 +309,94 @@ static int use_jar(struct Stack* s){
   return 1;
 }
 
-/* The fork sings: a light goes from it towards the nearest geode of this realm whose guardian
- * has not been beaten, in its colour, and the nearer it is the higher and faster it rings. */
+/* ---- the fork ----
+ *
+ * It knows where the nearest geode of this realm is whose guardian has not been beaten. Held in the
+ * hand it ticks by itself: the nearer the geode, the more often and the higher, and the better one
+ * faces it, the louder. Rung with the right button it sends lights that way. */
 #define FORK_FAR 900                 /* blocks */
+#define FORK_AGAIN 90                /* ticks after which it looks for the nearest anew */
 static short heart_lights[8] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79};
-static void ring_fork(void){
+static int fork_which = -1;          /* its colour, or -1 */
+static int fork_to[3];
+static int fork_age = FORK_AGAIN;
+static int fork_wait;
+/* From where on it sounds higher, and the bells from the deepest to the highest. */
+static short fork_steps[7] = {600, 400, 260, 160, 95, 55, 28};
+static unsigned char fork_bells[8] = {7, 5, 6, 0, 4, 1, 3, 2};
+
+static void fork_looks(void){
   int best = FORK_FAR;
-  int which = -1;
-  int to[3];
   int first = win_realm == SB_SURFACE ? HEART_GREEN : HEART_VIOLET;
+  fork_age = 0;
+  fork_which = -1;
   for (int h = first; h < first + 4; ++h){
     int at[3];
     if ((sb.beaten >> h & 1) || !terra_nearest(PLACE_GEODE + h, win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT), best, at)) continue;
     int far = fx_near_hypot((at[0] - win_x - (pl.x >> FIX_SHIFT)) << 4, (at[2] - win_z - (pl.z >> FIX_SHIFT)) << 4) >> 4;
     if (far >= best) continue;
     best = far;
-    which = h;
-    for (int i = 0; i < 3; ++i) to[i] = at[i];
+    fork_which = h;
+    for (int i = 0; i < 3; ++i) fork_to[i] = at[i];
   }
-  if (which < 0){
-    audio_effect(SFX_BELL_0, 60);
-    return;
-  }
-  audio_effect(SFX_BELL_0 + fx_clamp(7 - best / 90, 0, 7), 190);
-  int dx = to[0] - win_x - (pl.x >> FIX_SHIFT);
-  int dy = to[1] - (pl.y >> FIX_SHIFT);
-  int dz = to[2] - win_z - (pl.z >> FIX_SHIFT);
-  int far = fx_max(fx_near_hypot(fx_near_hypot(dx << 8, dz << 8), dy << 8) >> 8, 1);
-  int reach = fx_min(far, 14);
+}
+
+/* The way there in blocks, and how far it is. */
+static int fork_way(int* dx, int* dy, int* dz){
+  *dx = fork_to[0] - win_x - (pl.x >> FIX_SHIFT);
+  *dy = fork_to[1] - (pl.y >> FIX_SHIFT);
+  *dz = fork_to[2] - win_z - (pl.z >> FIX_SHIFT);
+  return fx_max(fx_near_hypot(fx_near_hypot(*dx << 8, *dz << 8), *dy << 8) >> 8, 1);
+}
+
+static int fork_note(int far){
+  int note = 0;
+  while (note < 7 && far < fork_steps[note]) note += 1;
+  return note;
+}
+
+/* So many lights from the fork towards the geode, as far as `reach` blocks. */
+static void fork_lights(int count, int reach){
+  int dx;
+  int dy;
+  int dz;
+  int far = fork_way(&dx, &dy, &dz);
+  if (reach > far) reach = far;
   int x = pl.x + look_x - (look_z >> 2);
   int y = pl.y + pl.eye - 20000;
   int z = pl.z + look_z + (look_x >> 2);
-  for (int i = 0; i < 5; ++i) spark_fly(x, y, z, pl.x + (dx * reach << FIX_SHIFT) / far, y + (dy * reach << FIX_SHIFT) / far, pl.z + (dz * reach << FIX_SHIFT) / far, heart_lights[which], 40 + i * 7);
+  for (int i = 0; i < count; ++i) spark_fly(x, y, z, pl.x + (dx * reach << FIX_SHIFT) / far, y + (dy * reach << FIX_SHIFT) / far, pl.z + (dz * reach << FIX_SHIFT) / far, heart_lights[fork_which], 40 + i * 7);
+}
+
+static void ring_fork(void){
+  int dx;
+  int dy;
+  int dz;
+  fork_looks();
+  if (fork_which < 0){
+    audio_effect(SFX_BELL_0, 60);
+    return;
+  }
+  int far = fork_way(&dx, &dy, &dz);
+  audio_effect(SFX_BELL_0 + fork_bells[fork_note(far)], 190);
+  fork_lights(7, 18);
+  fork_wait = 60;
+}
+
+/* In the hand, tick by tick. */
+static void fork_ticks(void){
+  int dx;
+  int dy;
+  int dz;
+  if (++fork_age >= FORK_AGAIN) fork_looks();
+  if (fork_which < 0 || --fork_wait > 0) return;
+  int far = fork_way(&dx, &dy, &dz);
+  int off = fx_abs((((fx_atan2(dz, dx) - (pl.yaw >> 4)) + 2048) & ANGLE_MASK) - 2048);      /* 0 it lies ahead .. 2048 behind */
+  int ahead = 256 - fx_min(off, 1024) / 4;
+  if (fx_near_hypot(dx, dz) < 8) ahead = 256;                             /* it is right below, or above */
+  fork_wait = fx_clamp(14 + far / 2, 14, 120);
+  audio_effect(SFX_DROP_0 + fork_note(far) / 2, 36 + (ahead * ahead >> 9));
+  if (ahead > 190) fork_lights(1, 6);
 }
 
 /* The right button with something in the hand that is no block. */
@@ -395,8 +459,12 @@ static void touch(void){
   int y = pl.aim_y;
   int z = pl.aim_z;
   int type = world_get(x, y, z);
-  if (type == BLOCK_HEARTSTONE){
-    guard_touch(x, y, z);
+  int heart_y = y;
+  if (!guard_awake() && heart_holds(x, &heart_y, z)){
+    guard_touch(x, heart_y, z);
+    hands_reach = 1;
+  } else if (guard_stone(x, y, z)){
+    guard_lay_hand();
     hands_reach = 1;
   } else if (circuit_toggle(x, y, z)) pl.swing = 1;
   else if (type == BLOCK_HELM) body_ask(x, y, z);
@@ -419,10 +487,14 @@ void hand_tick(struct Input* in){
   if (pl.aim == 1 && pl.aim_body < 0 && (pl.aim_y < 2 || !hand_time(world_get(pl.aim_x, pl.aim_y, pl.aim_z)))) pl.aim = 2;
   if (fight_tick(in) || builds) pl.dig = 0;
   else dig(in);
-  if ((in->pressed & IN_USE) && !beast_use()) touch();
+  if (in->pressed & IN_USE){
+    if (guard_use()) hands_reach = 1;
+    else if (!beast_use()) touch();
+  }
   if ((in->pressed & IN_PICK) && pl.aim && pl.aim_body < 0) pack_pick(world_get(pl.aim_x, pl.aim_y, pl.aim_z));
   if (builds) return;
   struct Stack* s = pack_hand();
+  if (s->count && s->item == ITEM_FORK) fork_ticks();
   if (!s->count) using = 0;
   else if (s->item < 256){
     using = 0;

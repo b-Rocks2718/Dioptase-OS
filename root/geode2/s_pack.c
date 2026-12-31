@@ -338,7 +338,7 @@ static void set_targets(void){
   if (sb.lantern) ui_target(IN_X + 5 * UI_PITCH, WORN_Y, UI_PITCH, UI_PITCH, AT_LANTERN);
   ui_target(IN_X + 8 * UI_PITCH, WORN_Y, UI_PITCH, UI_PITCH, AT_SORT);
   ui_target(IN_X + 7 * UI_PITCH, WORN_Y, UI_PITCH, UI_PITCH, AT_LORE);
-  for (int i = 0; i < 8; ++i) if (power(i)) ui_target(IN_X + 10 + i * UI_PITCH, HEARTS_Y, UI_PITCH, UI_PITCH, AT_HEART + i);
+  for (int i = 0; i < 8; ++i) ui_target(IN_X + 10 + i * UI_PITCH, HEARTS_Y, UI_PITCH, UI_PITCH, AT_HEART + i);
   for (int i = BELT; i < PACK; ++i) ui_target(IN_X + i % BELT * UI_PITCH, PACK_Y + (i / BELT - 1) * UI_PITCH, UI_PITCH, UI_PITCH, AT_PACK + i);
   for (int i = 0; i < BELT; ++i) ui_target(IN_X + i * UI_PITCH, BELT_Y, UI_PITCH, UI_PITCH, AT_PACK + i);
   if (chest_at.realm >= 0){

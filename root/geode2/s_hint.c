@@ -27,7 +27,8 @@
 #define FIRST_DODGE 14
 #define FIRST_MAP 15
 #define FIRST_RUN 16
-#define FIRSTS 17
+#define FIRST_HEART 17
+#define FIRSTS 18
 
 int hints_wanted = 1;
 
@@ -89,11 +90,12 @@ static int of_use(int h){
   if (h == FIRST_DODGE) return mob_attackers > 0 && sb.count[COUNT_BEATEN] > 0;
   if (h == FIRST_MAP) return sb.count[COUNT_WAY] > 160 && known(FIRST_PACK);
   if (h == FIRST_RUN) return walked > 500;
+  if (h == FIRST_HEART) return heart_near() >= 0;
   return 0;
 }
 
 /* What is most pressing comes first. */
-static short order[FIRSTS] = {FIRST_JUMP, FIRST_STRIKE, FIRST_DODGE, FIRST_EAT, FIRST_NIGHT, FIRST_USE, FIRST_ROOT, FIRST_BELL, FIRST_WALK, FIRST_DIG, FIRST_PACK, FIRST_PUT, FIRST_BELT, FIRST_RUN, FIRST_MAP, 0, 0};
+static short order[FIRSTS] = {FIRST_HEART, FIRST_JUMP, FIRST_STRIKE, FIRST_DODGE, FIRST_EAT, FIRST_NIGHT, FIRST_USE, FIRST_ROOT, FIRST_BELL, FIRST_WALK, FIRST_DIG, FIRST_PACK, FIRST_PUT, FIRST_BELT, FIRST_RUN, FIRST_MAP, 0, 0};
 
 /* Whoever does something has understood it. */
 static void watch(struct Input* in){
@@ -113,6 +115,7 @@ static void watch(struct Input* in){
   if (fight_on()) done(FIRST_STRIKE);
   if (fight_dodges()) done(FIRST_DODGE);
   if (map_open()) done(FIRST_MAP);
+  if (guard_awake()) done(FIRST_HEART);
   int item = pack_hand()->count ? pack_hand()->item : 0;
   if ((in->held & IN_PUT) && item && item_info(item)->kind == KIND_FOOD && hand_progress() > 100) done(FIRST_EAT);
   was_item = item;
@@ -227,6 +230,9 @@ static void lay_out(void){
   } else if (now == FIRST_MAP){
     part(SIGN, SICON_KEY_M);
     part(SIGN, SICON_CHART);
+  } else if (now == FIRST_HEART){
+    part(KEY, ICON_KEY_E);
+    part(SIGN, SICON_HEART_GREEN + fx_max(heart_near(), 0));
   } else if (now == FIRST_RUN){
     part(KEY, ICON_KEY_SHIFT);
     part(SIGN, SICON_BOON_QUICK);

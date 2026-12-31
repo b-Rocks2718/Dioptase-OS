@@ -250,6 +250,9 @@ void gate_tick(void){
       }
     }
   }
+  /* No gate: then it is the light in the hall of a geode. */
+  inside = 0;
+  leave_first = heart_lifts(x, y, z);
 }
 
 /* How white the picture is while one stands in the light, 0 .. 16. */

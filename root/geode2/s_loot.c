@@ -170,7 +170,7 @@ void loot_draw(struct Frame* f){
     s->x = gx;
     s->y = (foot + k * 3 << FIX_SHIFT) + ((g_ticks * 900 + k * 7000) & 0x1FFFF);
     s->z = gz;
-    s->size = (short)(10 + far / 3);
+    s->size = (short)(4 + far * 2 / 5);                                  /* close by a thread of small lights */
     s->colour = 0x7CE;
     s->glow = (short)(k < 20 ? 5 : 26 - k);
     s->over = (short)over;

@@ -78,7 +78,7 @@ static int room = -1;
 /* Pick the world mood matching the current realm, biome, height, and hour. */
 static int mood_here(void){
   int biome = terra_biome(win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT));
-  if (win_realm == SB_EDGE) return MOOD_EDGE;
+  if (win_realm == SB_EDGE) return sb.beaten >> 8 & 1 ? MOOD_MORNING : MOOD_EDGE;
   if (win_realm == SB_HOLLOW){
     if (biome == BIOME_EMBER_COAST || biome == BIOME_BONE_PLAIN) return MOOD_HOLLOW_EMBER;
     if (biome == BIOME_BELL_CANYON || biome == BIOME_OLD_CITY) return MOOD_HOLLOW_BELL;

@@ -7,6 +7,7 @@
 
 /* ---- the fight as a whole ---- */
 
+#define ECLIPSE 8                    /* guard.heart for the one over the Edge, which has no heart to give */
 #define GS_NONE 0                    /* nobody is awake */
 #define GS_WAKES 1                   /* the heart has been touched: the hall shuts, it comes */
 #define GS_FIGHTS 2
@@ -140,6 +141,8 @@ void guard_flesh(int block, int sound);
 /* Put a block into the hall for the time of the fight. dx, dz from its middle, dy over the floor's
  * first air. What the hall is made of there, before the fight changed it. */
 void hall_put(int dx, int dy, int dz, int type);
+/* It is over, whichever way: the hall is what it was. */
+void guard_ends(void);
 int hall_get(int dx, int dy, int dz);
 int hall_was(int dx, int dy, int dz);
 /* The same for good, as part of what the hall is made of in this fight: no pick cuts it, and
@@ -191,7 +194,16 @@ struct Advice {
   int at_x;
   int at_y;
   int at_z;
+  int keys;                          /* ADVICE_*: what else is to be done there, 0: nothing */
 };
+#define ADVICE_STRIKE 1
+#define ADVICE_HEAVY 2               /* the blow that has been drawn back for long */
+#define ADVICE_ROOT 4                /* the green heart, straight up */
+#define ADVICE_UP 8                  /* climb */
+#define ADVICE_GLIDE 16
+#define ADVICE_BELL 32
+#define ADVICE_USE 64
+#define ADVICE_DASH 128              /* towards the light, through what is there */
 void guard_advice(struct Advice* a);
 
 /* ---- the guardians ---- */
@@ -258,6 +270,22 @@ void dynamo_falls(void);
 void dynamo_shift(int dx, int dz);
 void dynamo_floor(int dx, int dz, int* type);
 void dynamo_advice(struct Advice* a);
+
+/* The Eclipse (s_guard_eclipse.c, s_end.c). */
+void eclipse_wakes(void);
+void eclipse_tick(void);
+void eclipse_draw(struct Frame* f);
+int eclipse_hit(int which, int harm, int how);
+void eclipse_shift(int dx, int dz);
+void eclipse_advice(struct Advice* a);
+/* What its hall is made of in a column; what it shows over the picture; E: 1 if that was for it. */
+void eclipse_column(int dx, int dz, int x, int z, unsigned char* col);
+void eclipse_hud(struct Frame* f);
+int eclipse_use(void);
+/* So many of the lights that were won last go out; how many burn; and for tests what it is about. */
+void eclipse_loses(int count);
+int eclipse_count(void);
+int eclipse_about(void);
 
 void root_wakes(void);
 void root_tick(void);

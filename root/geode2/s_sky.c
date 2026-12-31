@@ -4,6 +4,7 @@
  * besides on the land one is in, which has a tint of its own, and on whether one is under
  * the ground: where no sun comes far things fade into the dark. All of it changes slowly, a
  * step at a time, for every step costs the crew a pass over all faces. */
+#include "s_end.h"
 #include "game.h"
 #include "sand.h"
 #include "air.h"
@@ -73,7 +74,7 @@ static struct Deep deeps[DEEPS] = {
 #define EDGE_DIM 84                  /* the light on what lies in shadow there, for DIM */
 #define EDGE_CLEAR 50
 static struct Deep edge_day = {0xD0A898, 0xF0C088, 0x283878, 0x4858A0, 0xFFF0DC, 256};
-#define STAR_SHINES (sb.beaten >> 8 & 1)
+#define STAR_SHINES (end_star() == 2)
 static struct Deep deep_now;
 #define DIM 190                      /* how bright that light is, of 255 */
 
@@ -228,7 +229,7 @@ void sky_begin(void){
 
 void sky_tick(void){
   struct Hour h;
-  sb.time += hurry ? hurry : !sb.still;
+  sb.time += hurry ? hurry : !sb.still && !sand_page();
   if (sb.time >= DAY_TICKS){
     sb.time -= DAY_TICKS;
     sb.day += 1;
@@ -311,6 +312,7 @@ static void strew_edge(void){
 #define STAR_ROUND 9
 #define RING_SPOTS 40
 static void edge_star(struct Frame* f){
+  if (end_star() == 1) return;           /* it is down on the disc */
   int dx = (STAR_X - win_x << FIX_SHIFT) + FIX_HALF - f->cam.x;
   int dy = (STAR_Y << FIX_SHIFT) - f->cam.y;
   int dz = (STAR_Z - win_z << FIX_SHIFT) + FIX_HALF - f->cam.z;

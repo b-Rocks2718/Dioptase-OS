@@ -10,6 +10,7 @@
 #include "s_hint.h"
 #include "s_lore.h"
 #include "s_dawn.h"
+#include "s_end.h"
 
 struct Sand sb;
 int sand_on;
@@ -152,6 +153,7 @@ static void begin(int slot){
   fade = FADE;
   pack_hide();
   secret_clear();
+  heart_clear();
   hint_clear();
   lore_clear();
   dawn_mark();
@@ -347,6 +349,10 @@ static void arrive(void){
 
 /* ---- a tick ---- */
 
+/* The pack, the map or the book is open. Nobody is struck while they read: creatures, guardians
+ * and the hours wait. */
+int sand_page(void){ return pack_open() || map_open() || lore_open(); }
+
 void sand_tick(struct Input* in){
   g_ticks += 1;
   sb.ticks += 1;
@@ -359,6 +365,7 @@ void sand_tick(struct Input* in){
     } else if (fade == 0) fading = 0;
   }
   hint_tick(in);
+  end_page_tick(in);
   struct Input calm;
   calm.held = 0;
   calm.pressed = 0;
@@ -366,7 +373,7 @@ void sand_tick(struct Input* in){
   calm.look = 0;
   calm.slot = 0;
   calm.scroll = 0;
-  if (pack_open() || map_open() || lore_open() || fading > 0 || dawn_shown()){
+  if (pack_open() || map_open() || lore_open() || fading > 0 || dawn_shown() || end_shown()){
     if (pack_open()) pack_tick(in);
     else if (map_open()) map_tick(in);
     else if (lore_open()) lore_tick(in);
@@ -377,7 +384,8 @@ void sand_tick(struct Input* in){
   body_tick();
   if (player_move(in)) hand_tick(in);
   hands_sand_tick();
-  health_tick();
+  int reads = sand_page();
+  if (!reads) health_tick();
   power_tick(in);
   gate_tick();
   if (pl.lost == 90 && fading <= 0){
@@ -388,10 +396,13 @@ void sand_tick(struct Input* in){
   sim_tick();
   fix_tick();
   loot_tick();
-  mob_tick();
-  guard_tick();
+  if (!reads){
+    mob_tick();
+    guard_tick();
+  }
   win_tick();
   sky_tick();
+  heart_tick();
   secret_tick();
   sound_tick();
   rings_tick();
@@ -406,7 +417,7 @@ void sand_tick(struct Input* in){
 void sand_draw(struct Frame* f){
   game_camera(f);
   f->dark = fade * 16 / FADE;
-  f->white = gate_white();
+  f->white = fx_max(gate_white(), end_white());
   if (pl.lost) f->dark = fx_max(f->dark, fx_min(pl.lost / 6, 15));
   f->box = 0;
   sky_draw(f);
@@ -415,10 +426,11 @@ void sand_draw(struct Frame* f){
   mob_draw(f);
   guard_draw(f);
   fix_draw(f);
+  heart_draw(f);
   loot_draw(f);
   power_draw(f);
   sparks_draw(f);
-  if (!dawn_shown()) hands_sand_draw(f);
+  if (!dawn_shown() && !end_shown()) hands_sand_draw(f);
   fight_draw(f);
   hand_draw(f);
   build_draw(f);
@@ -428,10 +440,11 @@ void sand_draw(struct Frame* f){
   if (pack_open()) pack_draw(f);
   if (lore_open()) lore_draw(f);
   dawn_draw(f);
+  end_page_draw(f);
   /* Behind a page the world is drawn a few times a second only; at once when the page has just
    * opened or something has happened to the player. */
   static int since;
-  int page = pack_open() || map_open() || lore_open();
+  int page = sand_page();
   since = !page ? STILL_TIME : !fade && !pl.hurt && !pl.lost && since < STILL_TIME ? since + 1 : 0;
   f->still = !page ? 0 : since ? STILL_AGAIN : STILL_KEEP;
 }

@@ -58,7 +58,19 @@ static int seen_count;
 static int cam_forward_x;
 static int cam_forward_z;
 
+#ifndef GEO_HOST
+/* The assembler has its own field offsets. Check them before allocating workers. */
+static int figure_offsets(void);
+#endif
+
+/* Keep the mapped poses alive while workers read their shared voxel runs. */
 int models_load(char* path){
+#ifndef GEO_HOST
+  if (!figure_offsets()){
+    plat_log("geode2 models_load: check the figure offsets in figures.s against model.c\n", NULL);
+    return -1;
+  }
+#endif
   int bytes = 0;
   file = (unsigned char*)plat_map_file(path, &bytes);
   int* head = (int*)file;
@@ -198,9 +210,15 @@ void models_begin(struct Frame* f){
 }
 
 /* What stays the same for one column of one model. */
-static int row_top;                  /* rows of the piece of work */
-static int row_end;
-static int band_forward;
+/* The same pitch and forward scale apply to every figure in this piece. */
+struct Projection {
+  int first;
+  int end;
+  int forward;
+  int sine;
+  int cosine;
+};
+static struct Projection projection;
 static unsigned short* out;
 static unsigned short* deep;
 /* The rows this figure has covered in this column: [cover_top, cover_end). */
@@ -212,13 +230,13 @@ static int cover_end;
 static int row_at(int rise, int d){
   /* In 1/128 voxels, so that the products with 2.14 sines fit. */
   int up = rise >> 9;
-  int depth = FXMUL(d, band_forward) >> 9;
+  int depth = FXMUL(d, projection.forward) >> 9;
   int over = depth * (g_view->cos_pitch >> 2) + up * (g_view->sin_pitch >> 2);
-  if (over <= 0) return g_view->sin_pitch < 0 ? row_top : row_end;
+  if (over <= 0) return g_view->sin_pitch < 0 ? projection.first : projection.end;
   int side = up * (g_view->cos_pitch >> 2) - depth * (g_view->sin_pitch >> 2);
   int scale = over / FOCAL;
   int r = VIEW_H / 2 - side / (scale == 0 ? 1 : scale);
-  return r < row_top ? row_top : r > row_end ? row_end : r;
+  return r < projection.first ? projection.first : r > projection.end ? projection.end : r;
 }
 
 /* The colour of a voxel in shade, seen through the air between. */
@@ -235,6 +253,7 @@ struct Paint {
   unsigned char* colours;            /* and their colours from y0 on */
   unsigned short** shade;
   struct Seen* of;
+  unsigned short* fog;               /* optional palette for this model's distance */
 };
 static struct Paint paint;
 
@@ -351,6 +370,55 @@ struct March {
   int low;                           /* and of the row below */
 };
 
+#ifndef GEO_HOST
+extern int figure_layout[32];
+/* Project one boundary with the same truncation and clipping as row_at. */
+int figure_row(int rise, int distance, struct Projection* p);
+/* Paint towards an exclusive stop row. The start and stop determine direction. */
+int figure_side(int row, int stop, int d3, int edge, struct Paint* p, int* tau,
+                unsigned short* pixels, unsigned short* depths);
+/* Advance the private cursor without spilling the ray between empty cells. */
+int figure_march(struct March* m);
+
+/* Check the assembler against the compiler before either can touch a picture. */
+static int figure_offsets(void){
+  struct March m;
+  int i = 0;
+  if (figure_layout[i++] != (int)&m.pose - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.here - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.next_x - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.next_z - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.delta_x - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.delta_z - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.step_x - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.step_z - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.left_x - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.left_z - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.d_in - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.d_out - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.eye - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.scale - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.side - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.shuts - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.top - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&m.low - (int)&m) return 0;
+  if (figure_layout[i++] != (int)&paint.depth - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.eye - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.y0 - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.y1 - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.colours - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.shade - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&paint.fog - (int)&paint) return 0;
+  if (figure_layout[i++] != (int)&projection.first - (int)&projection) return 0;
+  if (figure_layout[i++] != (int)&projection.end - (int)&projection) return 0;
+  if (figure_layout[i++] != (int)&projection.forward - (int)&projection) return 0;
+  if (figure_layout[i++] != (int)&projection.sine - (int)&projection) return 0;
+  if (figure_layout[i++] != (int)&projection.cosine - (int)&projection) return 0;
+  if (figure_layout[i++] != FOCAL || figure_layout[i] != VIEW_H / 2) return 0;
+  return 1;
+}
+#endif
+
 /* On to the next column in which there is anything to be seen: 0 if there is none. Most of a large
  * figure is empty or stands behind what is there already; how high over the eye a column would have
  * to reach, or how low, to be seen past that, is one product. Half a pixel to spare, for the rows
@@ -403,6 +471,25 @@ static int march(struct March* m){
   }
 }
 
+/* Keep the comparison pass entirely in C, including the empty first cell. */
+#ifdef GEO_HOST
+#define advance(m) march(m)
+#else
+#define advance(m) (g_render_plain ? march(m) : figure_march(m))
+#endif
+
+/* Dispatch at the caller so the reference routines need no stack frame on
+ * the fast path. Both side callers start inside the requested interval. */
+#ifdef GEO_HOST
+#define project_row(h,d) row_at(h,d)
+#define paint_up(r,end,d,h) side_up(r,end,d,h)
+#define paint_down(r,end,d,h) side_down(r,end,d,h)
+#else
+#define project_row(h,d) (g_render_plain ? row_at(h,d) : figure_row(h,d,&projection))
+#define paint_up(r,end,d,h) (g_render_plain ? side_up(r,end,d,h) : figure_side(r,(end)-1,d,h,&paint,g_view->tau,out,deep))
+#define paint_down(r,end,d,h) (g_render_plain ? side_down(r,end,d,h) : figure_side(r,end,d,h,&paint,g_view->tau,out,deep))
+#endif
+
 /* One model in one column of the fan, whose ray goes along (rx, rz). */
 static void column(struct Seen* s, int rx, int rz){
   /* The ray in the grid, in voxels per unit of distance. */
@@ -452,8 +539,8 @@ static void column(struct Seen* s, int rx, int rz){
   cover_top = 0;
   cover_end = 0;
   /* All rows the model can have in this column: when they are covered, it is done. */
-  int first = fx_min(row_at((s->h << FIX_SHIFT) - s->eye_y, d_in << s->scale), row_at((s->h << FIX_SHIFT) - s->eye_y, d_out << s->scale));
-  int last = fx_max(row_at(-s->eye_y, d_in << s->scale), row_at(-s->eye_y, d_out << s->scale));
+  int first = fx_min(project_row((s->h << FIX_SHIFT) - s->eye_y, d_in << s->scale), project_row((s->h << FIX_SHIFT) - s->eye_y, d_out << s->scale));
+  int last = fx_max(project_row(-s->eye_y, d_in << s->scale), project_row(-s->eye_y, d_out << s->scale));
   /* Rows in which something nearer stands already show nothing of it. */
   int nearest = d_in >> DEPTH_SHIFT;
   while (first < last && deep[first] <= nearest) first += 1;
@@ -479,10 +566,11 @@ static void column(struct Seen* s, int rx, int rz){
   int in_x = gx > 0 ? 0 : 1;
   int in_z = gz > 0 ? 2 : 3;
   if (!*m.here){
-    if (!march(&m)) return;
+    if (!advance(&m)) return;
     entered = m.side == 1 ? in_x : in_z;
   }
   paint.of = s;
+  paint.fog = s->fog ? g_fog + (s->fog << 12) : NULL;
   paint.eye = s->eye_y;
   for (;;){
     unsigned short* p = m.pose + *m.here;
@@ -511,7 +599,7 @@ static void column(struct Seen* s, int rx, int rz){
         int under = down < last && MULH(near << 2, g_view->tau[down]) << 1 >= high;
         if (!over && !under){
           if (up >= first){
-            if (entered >= 0) up = side_up(up, first, near << 2, high);
+            if (entered >= 0) up = paint_up(up, first, near << 2, high);
             if (y1 <= eye && up >= first){
               flat_colour(s, s->shade, colours[y1 - y0 - 1]);
               up = flat_up(up, first, far << 2, high);
@@ -519,7 +607,7 @@ static void column(struct Seen* s, int rx, int rz){
             cover_top = up + 1;
           }
           if (down < last){
-            if (entered >= 0) down = side_down(down, last, near << 2, low);
+            if (entered >= 0) down = paint_down(down, last, near << 2, low);
             if (y0 > eye && down < last){
               flat_colour(s, s->under, colours[0]);
               down = flat_down(down, last, far << 2, low);
@@ -530,18 +618,18 @@ static void column(struct Seen* s, int rx, int rz){
         }
       }
       /* The first one, or one that stands apart from what is there. */
-      int side_top = fx_max(row_at(high, near), first);
-      int side_end = fx_min(row_at(low, near), last);
+      int side_top = fx_max(project_row(high, near), first);
+      int side_end = fx_min(project_row(low, near), last);
       int top = side_top;
       int end = side_end;
-      if (entered >= 0 && side_top < side_end) side_up(side_end - 1, side_top, near << 2, 0x7FFFFFFF);
+      if (entered >= 0 && side_top < side_end) paint_up(side_end - 1, side_top, near << 2, 0x7FFFFFFF);
       if (y1 <= eye){
-        top = fx_max(row_at(high, far), first);
+        top = fx_max(project_row(high, far), first);
         flat_colour(s, s->shade, colours[y1 - y0 - 1]);
         flat_rows(top, fx_min(side_top, last));
       }
       if (y0 > eye){
-        end = fx_min(row_at(low, far), last);
+        end = fx_min(project_row(low, far), last);
         flat_colour(s, s->under, colours[0]);
         flat_rows(fx_max(side_end, first), end);
       }
@@ -560,7 +648,7 @@ static void column(struct Seen* s, int rx, int rz){
       m.top = cover_top <= first ? 0x7FFFFFFF : g_view->tau[cover_top - 1];
       m.low = cover_end >= last ? -0x7FFFFFFF : g_view->tau[cover_end];
     }
-    if (!march(&m)) return;
+    if (!advance(&m)) return;
     entered = m.side == 1 ? in_x : in_z;
   }
 }
@@ -754,8 +842,8 @@ static void body_column(struct SeenBody* s, int rx, int rz){
       int y1 = runs[k * 2 + 1];
       int high = (y1 << FIX_SHIFT) - s->eye_y;
       int low = (y0 << FIX_SHIFT) - s->eye_y;
-      int side_top = row_at(high, d_in);
-      int side_end = row_at(low, d_in);
+      int side_top = project_row(high, d_in);
+      int side_end = project_row(low, d_in);
       if (entered >= 0 && side_top < side_end){
         int hit = entered < 2 ? s->eye_z + fx_mul(d_in, gz) : s->eye_x + fx_mul(d_in, gx);
         int u = (hit >> 12) & 15;
@@ -787,8 +875,8 @@ static void body_column(struct SeenBody* s, int rx, int rz){
       int up = y1 <= eye;
       if (!up && y0 <= eye) continue;
       int plane = up ? high : low;
-      int first = up ? row_at(plane, d_next) : side_end;
-      int last = up ? side_top : row_at(plane, d_next);
+      int first = up ? project_row(plane, d_next) : side_end;
+      int last = up ? side_top : project_row(plane, d_next);
       if (first >= last) continue;
       struct Block* block = &g_blocks[col[up ? y1 - 1 : y0]];
       int part = (x & 1) + (z & 1) * 2;
@@ -829,7 +917,7 @@ static void body_column(struct SeenBody* s, int rx, int rz){
 static void find_columns(int forward, int right, int radius, int half, int* col, int* end){
   if (forward <= radius + FIX_ONE / 2) return;
   int near = forward - radius;
-  int wide = fx_mul(FOCAL << 8, band_forward);
+  int wide = fx_mul(FOCAL << 8, projection.forward);
   int from = right - radius;
   int to = right + radius;
   *col = fx_max(*col, half + (fx_mul(fx_div(from, from < 0 ? near : forward + radius), wide) >> 8) - 1);
@@ -842,9 +930,11 @@ void models_item(int index){
   int half = band->cols / 2;
   int step_x = -cam_forward_z / FOCAL;
   int step_z = cam_forward_x / FOCAL;
-  row_top = item->row0;
-  row_end = item->row1;
-  band_forward = band->forward;
+  projection.first = item->row0;
+  projection.end = item->row1;
+  projection.forward = band->forward;
+  projection.sine = g_view->sin_pitch >> 2;
+  projection.cosine = g_view->cos_pitch >> 2;
   for (int i = 0; i < seen_body_count + seen_count; ++i){
     struct SeenBody* sb = i < seen_body_count ? &seen_bodies[i] : NULL;
     struct Seen* s = sb ? NULL : &seen[order[i - seen_body_count]];

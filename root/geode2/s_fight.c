@@ -84,6 +84,13 @@ static int dodge;                    /* ticks into it, 0: none */
 static int dodge_x;
 static int dodge_z;
 static int dodge_rest;
+static int shade;                    /* ticks left of the way through a wall; the black heart */
+static int shade_x;                  /* what of it is still to go */
+static int shade_z;
+static int shade_y;                  /* and where the floor is behind it */
+#define SHADE 7
+#define SHADE_FAR 16                 /* half blocks that it reaches */
+#define SHADE_NEAR 5                 /* and so near the wall has to be */
 static int down_for;                 /* ticks the key for it has been down */
 static int slipped;
 static int drawn;                    /* ticks the bow has been drawn */
@@ -305,6 +312,31 @@ static void blow_tick(void){
 
 /* ---- the dodge ---- */
 
+/* With the black heart a dodge goes through what stands in its way, to the first free place behind
+ * it: 1 if there is a wall close by and such a place. */
+static int shade_begins(void){
+  int wall = 0;
+  if (!power(HEART_BLACK)) return 0;
+  for (int k = 1; k <= SHADE_FAR; ++k){
+    int x = pl.x + dodge_x / 2 * k;
+    int z = pl.z + dodge_z / 2 * k;
+    int up = 0;
+    while (up < 2 && !body_fits(x, pl.y + 600 + (up << FIX_SHIFT), z, BODY_HALF, BODY_HEIGHT)) up += 1;
+    if (up == 2 || (up && wall)){
+      if (!wall && k > SHADE_NEAR) return 0;
+      wall = 1;
+    } else if (wall){
+      if (!guard_lets(x, z)) return 0;
+      shade = SHADE;
+      shade_x = x - pl.x;
+      shade_z = z - pl.z;
+      shade_y = pl.y;
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static void dodge_begin(struct Input* in){
   int ahead = ((in->held & IN_FORWARD) != 0) - ((in->held & IN_BACK) != 0);
   int aside = ((in->held & IN_RIGHT) != 0) - ((in->held & IN_LEFT) != 0);
@@ -322,6 +354,9 @@ static void dodge_begin(struct Input* in){
   gathered = 0;
   lean = -aside * 260;
   audio_effect(SFX_DODGE, 200);
+  if (!shade_begins()) return;
+  audio_effect(SFX_CALL_OUT, 150);
+  spark_burst(pl.x, pl.y + FIX_ONE, pl.z, 0x518, 26, 3600, 3);
 }
 
 static void dodge_tick(struct Input* in){
@@ -342,6 +377,23 @@ static void dodge_tick(struct Input* in){
   }
   if (!dodge) return;
   dodge += 1;
+  if (shade){
+    /* It is nowhere for as long as that takes. */
+    int dx = shade_x / shade;
+    int dz = shade_z / shade;
+    pl.x += dx;
+    pl.z += dz;
+    pl.y = shade_y;
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.vz = 0;
+    shade_x -= dx;
+    shade_z -= dz;
+    shade -= 1;
+    if (!shade) spark_burst(pl.x, pl.y + FIX_ONE, pl.z, 0x718, 26, 3600, 4);
+    else for (int i = 0; i < 3; ++i) spark(pl.x, pl.y + 24000 + i * 24000, pl.z, 0, 300, 0, 0x415, 26, 3);
+    return;
+  }
   pl.vx = fx_mul(dodge_x, DODGE_SPEED);
   pl.vz = fx_mul(dodge_z, DODGE_SPEED);
   if (dodge & 1) spark(pl.x, pl.y + 12000, pl.z, 0, 300, 0, 0xCDE, 18, 3);

@@ -102,7 +102,8 @@ struct Sand {
   int wild;                          /* creatures of the night come here, too */
   struct Where steeds[2];            /* tame striders; y 0: none */
   unsigned char beings_more[8];      /* what is known of the creatures from the 25th on */
-  int spare[9];
+  int lights;                        /* of the Eclipse, bit HEART_*: they burn; bit 8: it lies on its disc */
+  int spare[8];
 };
 #define COUNT_DUG 0
 #define COUNT_PUT 1
@@ -136,6 +137,7 @@ int sand_may_leave(void);
 /* Leave it: save, and everything is as the story needs it. */
 void sand_leave(void);
 void sand_tick(struct Input* in);
+int sand_page(void);                 /* one of the pages is open, and the world waits */
 void sand_draw(struct Frame* f);
 /* Go to a place in this realm or in another: the picture fades, and there one is. y 0: on the
  * ground. */
@@ -240,6 +242,8 @@ void power_tick(struct Input* in);
 void power_draw(struct Frame* f);
 void power_shift(int dx, int dz);
 void power_clear(void);
+/* 1 while one sees what the violet bell has shown. */
+int bell_shows(void);
 /* E at a block of a gate: 1 if it was one. */
 int gate_use(int x, int y, int z);
 void gate_tick(void);
@@ -305,6 +309,8 @@ int mob_new(int kind, int x, int y, int z);
 /* Somebody touches the heart of a geode, or strikes it: it wakes. */
 void guard_touch(int x, int y, int z);
 int guard_awake(void);
+/* May somebody come to this place through a wall, or would that lead out of a fight? */
+int guard_lets(int x, int z);
 /* Does the air of the hall carry one, so that no fall hurts? */
 int guard_carries(void);
 /* 1 while a guardian moves the water of its hall itself; and is a place in there? */
@@ -332,12 +338,27 @@ struct Mob;
 /* A part of a guardian is hit (s_mob.c). */
 int guard_struck(struct Mob* m, int harm, int yaw, int how);
 void guard_draw(struct Frame* f);
+/* The stone at the Edge: is that it, and a hand is laid on it. */
+int guard_stone(int x, int y, int z);
+void guard_lay_hand(void);
+/* E in a fight: 1 if it was for that. And what is shown of it over the picture. */
+int guard_use(void);
+void guard_hud(struct Frame* f);
 void guard_shift(int dx, int dz);
 
 /* ---- s_sky.c: the hour, the sky, the weather ---- */
 
 void sky_begin(void);
 void sky_tick(void);
+/* s_heart.c: the heart of a geode while its guardian sleeps. Is this block one, or the pillar under
+ * one? y goes to the heart's. The colour of one that is close by and before the eye, or -1. The
+ * pillar of light that stands where one has been takes somebody up: 1. */
+void heart_clear(void);
+void heart_tick(void);
+void heart_draw(struct Frame* f);
+int heart_holds(int x, int* y, int z);
+int heart_near(void);
+int heart_lifts(int x, int y, int z);
 /* s_secret.c: what nobody tells anybody. A bell has been struck, a root has grown, the violet
  * bell has been rung. */
 void secret_clear(void);

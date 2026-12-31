@@ -98,7 +98,8 @@ static void breathe(void){
     return;
   }
   breath += charm_worn(CHARM_TIDE) ? (g_ticks & 3) == 0 : 1;
-  if (g_ticks % 40 == 0) spark(pl.x + look_x / 3, pl.y + pl.eye, pl.z + look_z / 3, 0, 900, 0, 0xFEC, 60, 2);
+  /* Breath, from below the eye and far enough before it that a bubble is not as large as the picture. */
+  if (g_ticks % 40 == 0) spark(pl.x + look_x * 3 / 2 - look_z / 3, pl.y + pl.eye - 40000, pl.z + look_z * 3 / 2 + look_x / 3, 0, 900, 0, 0xFEC, 60, 2);
   if (breath > BREATH && (breath - BREATH) % DROWN_PACE == 0){
     pl.safe = 0;
     sand_hurt(2, pl.x, pl.z, 0);

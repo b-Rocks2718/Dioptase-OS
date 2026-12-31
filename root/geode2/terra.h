@@ -23,6 +23,13 @@ void terra_grow(int tx, int tz);
 void terra_grow_piece(int tx, int tz, int piece);
 /* The first air over the ground, without caves and trees. */
 int terra_height(int X, int Z);
+/* The Edge: the stone in the middle of its disc, on the first air over it; the lamp on the i-th of
+ * the eight pillars round it; and the middle of the i-th torn piece, with the first air there. */
+#define EDGE_X 0
+#define EDGE_Y 64
+#define EDGE_Z 84
+void edge_light(int i, int* X, int* y, int* Z);
+void edge_piece(int i, int* X, int* y, int* Z);
 int terra_biome(int X, int Z);       /* BIOME_* */
 /* About how high the land is there with all that grows on it, cheaply, for what is seen from
  * afar. */

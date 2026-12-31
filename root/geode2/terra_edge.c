@@ -11,9 +11,8 @@
 
 #define PIECES 12
 #define RING 84                      /* from the middle of the disc to the middle of a piece */
-#define EDGE_Z 84                    /* where the disc has its middle; X is 0 */
 #define DISC 28
-#define DISC_Y 64                    /* the first air over it */
+#define DISC_Y EDGE_Y                /* the first air over it; its middle is at 0, EDGE_Z */
 #define STONES 4                     /* blocks from one stone to the next */
 
 #define TORN_GATE 0
@@ -385,15 +384,32 @@ static void crumbs(int X0, int Z0){
   }
 }
 
-/* Eight lights stand round the disc, one in the colour of each heart. */
+void edge_light(int i, int* X, int* y, int* Z){
+  *X = (fx_cos(i * 512 + 256) >> 8) * (DISC + 5) >> 8;
+  *y = DISC_Y + 5;
+  *Z = EDGE_Z + ((fx_sin(i * 512 + 256) >> 8) * (DISC + 5) >> 8);
+}
+
+void edge_piece(int i, int* X, int* y, int* Z){
+  *X = torn[i].X;
+  *y = torn[i].y;
+  *Z = torn[i].Z;
+}
+
+/* Eight lights stand round the disc, one in the colour of each heart; and in its middle a stone
+ * with an empty place for one more. */
 static void eight_lights(void){
   static short lamps[8] = {BLOCK_LAMP_GREEN, BLOCK_LAMP_BLUE, BLOCK_LAMP_WHITE, BLOCK_LAMP_YELLOW, BLOCK_LAMP_VIOLET, BLOCK_LAMP_RED, BLOCK_LAMP_OPAL, BLOCK_LAMP_BLACK};
   for (int i = 0; i < 8; ++i){
-    int X = (fx_cos(i * 512 + 256) >> 8) * (DISC + 5) >> 8;
-    int Z = EDGE_Z + ((fx_sin(i * 512 + 256) >> 8) * (DISC + 5) >> 8);
+    int X;
+    int y;
+    int Z;
+    edge_light(i, &X, &y, &Z);
     for (int k = -6; k < 5; ++k) draw_disc(X, DISC_Y + k, Z, k < -3 ? 0 : k < 0 ? 1 : 0, BLOCK_VOIDSTONE);
-    draw_leaf(X, DISC_Y + 5, Z, lamps[i]);
+    draw_leaf(X, y, Z, lamps[i]);
   }
+  draw_leaf(EDGE_X, EDGE_Y, EDGE_Z, BLOCK_VOIDSTONE);
+  draw_leaf(EDGE_X, EDGE_Y + 1, EDGE_Z, BLOCK_SOCKET);
 }
 
 void edge_grow(int tx, int tz, int piece){

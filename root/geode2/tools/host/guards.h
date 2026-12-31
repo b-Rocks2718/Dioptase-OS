@@ -12,6 +12,13 @@
  *                           takes, what hits it how often, in which phase it falls
  *   gsay 0|1                tell every blow that hits it
  *   gkill                   the guardian has one point left
+ *                           8: beside the stone of the Edge, with all hearts; gwake, gfight, gtry go
+ *                           on from there
+ *   glights MASK            of the Eclipse burn already; 511: it has fallen
+ *   gone N [SECONDS]        only light N, by the test player: how long that takes
+ *   gend                    in its last minute: all its lights burn, and it falls
+ *   gabout N [SECONDS]      wait until the Eclipse is about light N (8 rest, 9 the dark, 10 the last minute)
+ *   ghearts MASK            the hearts one has
  *   gtest HEART             all that could go wrong around a fight: the hall is as it was, dying,
  *                           leaving, building, saving and loading in the middle, the end
  *
@@ -19,6 +26,7 @@
  * 100); it goes where none of them will be, jumps over what is low, dodges when it is too late for
  * that, strikes what lies bare, and eats when nothing is about to happen. */
 #include "../../s_guard.h"
+#include "../../s_end.h"
 
 struct GuardSight {
   struct Zone zones[ZONES];
@@ -43,6 +51,9 @@ static int gitem = ITEM_SWORD + 2;
 static int gcoat = ITEM_COAT_COPPER;
 static int ghealth = 14;
 static int gfood = 4;
+static int gheart;
+static int glights;
+static int gdraws;                   /* ticks for which it has drawn a blow back */
 
 static void gear(void){
   for (int i = 0; i < PACK; ++i) sb.pack[i].count = 0;
@@ -57,16 +68,34 @@ static void gear(void){
   for (int i = 0; i < BOONS; ++i) sb.boon[i] = 0;
   gmeals = gfood;
   sb.hints = -1;
+  if (gheart == ECLIPSE) sb.hearts = 255;
 }
 
 static int heart_at[5];
 static int geode_goto(int heart){
   int at[3];
+  gheart = heart;
+  if (heart == ECLIPSE){
+    sand_travel(SB_EDGE, 5, EDGE_Y, EDGE_Z);
+    for (int i = 0; i < 60; ++i) tick(0, 0, 0);
+    heart_at[0] = EDGE_X;
+    heart_at[1] = EDGE_Y;
+    heart_at[2] = EDGE_Z;
+    heart_at[3] = 26;
+    heart_at[4] = 0;
+    return 1;
+  }
   if (!terra_nearest(PLACE_GEODE + heart, win_x + 120, win_z + 120, 3000, at)) return 0;
   sand_travel(win_realm, at[0] + 3, at[1] - 3, at[2]);
   for (int i = 0; i < 60; ++i) tick(0, 0, 0);
   terra_geode(at[0], at[1], at[2], heart_at);
   return 1;
+}
+
+/* Touch it, whichever it is. */
+static void gwakes(void){
+  if (gheart == ECLIPSE) guard_lay_hand();
+  else guard_touch(heart_at[0] - win_x, heart_at[1], heart_at[2] - win_z);
 }
 
 static void before_heart(void){
@@ -146,6 +175,24 @@ static void gway(int* gx, int* gz){
 }
 
 static int gkeys[9] = {0, IN_FORWARD, IN_FORWARD | IN_RIGHT, IN_RIGHT, IN_BACK | IN_RIGHT, IN_BACK, IN_BACK | IN_LEFT, IN_LEFT, IN_FORWARD | IN_LEFT};
+
+/* What a power needs of the keys, in place of what it would do else. */
+static int gpower(struct Advice* a, int keys, int off, int off_up){
+  int aims = fx_abs(off) < 3000;
+  int beat = gcount % 24;
+  if (a->keys & ADVICE_ROOT) keys = aims && (fx_abs(off_up) < 5000 || pl.pitch > 8000) && beat < 3 ? IN_ROOT : 0;
+  if (a->keys & ADVICE_UP) keys = IN_FORWARD | IN_JUMP;
+  if (a->keys & ADVICE_GLIDE) keys = (keys & ~IN_DOWN) | (pl.ground && beat < 4 ? 0 : IN_JUMP);
+  if (a->keys & ADVICE_BELL && beat < 3) keys |= IN_BELL;
+  if (a->keys & ADVICE_USE && beat < 3) keys |= IN_USE;
+  if (a->keys & ADVICE_DASH) keys = IN_FORWARD | (aims && beat < 4 ? IN_DOWN : 0);
+  if (a->keys & ADVICE_STRIKE && gcount % 14 < 3) keys |= IN_DIG;
+  if (a->keys & ADVICE_HEAVY){
+    gdraws = gdraws > 60 ? 0 : gdraws + 1;
+    keys = (keys & ~IN_DIG) | (gdraws < 50 ? IN_DIG : 0);
+  }
+  return keys;
+}
 
 static void gbot(void){
   gsee();
@@ -273,6 +320,7 @@ static void gbot(void){
     else geat = 0;
   }
   gmeals = sb.pack[1].count;
+  if (a.keys && gknows && !geat && (soon > 12 || a.keys & (ADVICE_UP | ADVICE_GLIDE))) keys = gpower(&a, keys, off, off_up);
   tick(keys, fx_clamp(off / 3, -1100, 1100), fx_clamp(off_up / 4, -700, 700));
 }
 
@@ -285,6 +333,7 @@ static void gfresh(void){
 }
 
 static void gline(void){
+  if (guard.heart == ECLIPSE) printf("about %d, lights %d; ", eclipse_about(), sb.lights);
   printf("stage %d phase %d for %d s, life %d of %d, health %d of %d, %.1f from the middle (%.1f %.1f %.1f)\n", guard.stage, guard.phase, guard.phase_time / 60, guard.life, guard.most, sb.health, sb.most, guard_out(pl.x, pl.z) / 65536.0,
     (pl.x - guard.x) / 65536.0,  (pl.y - guard.floor) / 65536.0, (pl.z - guard.z) / 65536.0);
 }
@@ -296,7 +345,8 @@ static int gfight_whole(int* ticks, int* fell){
   before_heart();
   pl.lost = 0;
   pl.safe = 0;
-  guard_touch(heart_at[0] - win_x, heart_at[1], heart_at[2] - win_z);
+  sb.lights = glights;
+  gwakes();
   gfresh();
   int t = 0;
   int before = sb.health;
@@ -358,7 +408,7 @@ static unsigned hall_sum(void){
 static void idle(int ticks, int keys){ for (int i = 0; i < ticks; ++i) tick(keys, 0, 0); }
 static void wake_it(void){
   before_heart();
-  guard_touch(heart_at[0] - win_x, heart_at[1], heart_at[2] - win_z);
+  gwakes();
 }
 static void until_it_fights(void){ for (int i = 0; i < 900 && guard.stage == GS_WAKES; ++i) sb.health = sb.most, tick(0, 0, 0); }
 
@@ -375,7 +425,213 @@ static void at_the_door(void){
   idle(90, 0);
 }
 
+/* ---- the same for the Eclipse, whose hall is the disc of the Edge ---- */
+
+static unsigned char disc_kept[63][63][30];
+/* Keep the disc and what is round it; or how many blocks of it are something else now. */
+static int disc_look(int keep){
+  int n = 0;
+  for (int z = -31; z <= 31; ++z) for (int x = -31; x <= 31; ++x) for (int y = 0; y < 30; ++y){
+    int type = world_get(EDGE_X - win_x + x, EDGE_Y - 6 + y, EDGE_Z - win_z + z);
+    unsigned char* k = &disc_kept[z + 31][x + 31][y];
+    if (!x && !z && y == 7) type = BLOCK_SOCKET;                         /* that it burns in the end is as it should be */
+    if (!keep && *k != type && n++ < 6) printf("    at %d %d %d was %d is %d\n", x, y - 6, z, *k, type);
+    if (keep) *k = (unsigned char)type;
+  }
+  return n;
+}
+static int pillars_burn(void){
+  int n = 0;
+  for (int i = 0; i < 8; ++i){
+    int X;
+    int y;
+    int Z;
+    edge_light(i, &X, &y, &Z);
+    n += world_get(X - win_x, y, Z - win_z) != BLOCK_NIGHTGLASS;
+  }
+  return n;
+}
+static void quits(void){
+  sand_save();
+  keep_flush();
+  win_leave();
+  sand_load(0);
+  idle(10, 0);
+}
+static void dies(void){
+  pl.safe = 0;
+  sb.health = 1;
+  sand_hurt(20, pl.x + 1000, pl.z, 0);
+  gis(pl.lost, "one can die");
+  idle(200, 0);
+}
+/* Over, and everything is where it was. */
+static void eis(const char* when){
+  char what[200];
+  sprintf(what, "%s: nobody is awake, one is alive", when);
+  gis(guard.stage == GS_NONE && !pl.lost, what);
+  sprintf(what, "%s: the disc is what it was", when);
+  gis(!disc_look(0), what);
+  sprintf(what, "%s: the pillars burn", when);
+  gis(pillars_burn() == 8, what);
+  sprintf(what, "%s: one stands on the disc", when);
+  gis(pl.y >> 16 == EDGE_Y && fx_near_hypot(pl.x - (EDGE_X - win_x << 16), pl.z - (EDGE_Z - win_z << 16)) < 30 << 16 && body_fits(pl.x, pl.y, pl.z, BODY_HALF, BODY_HEIGHT), what);
+}
+/* Wake it, and wait until it is about a light, for so many ticks. */
+static void about(int lights, int what, int ticks){
+  struct Where w;
+  if (guard.stage != GS_NONE) guard_again(&w);
+  sb.lights = lights;
+  sb.health = sb.most;
+  before_heart();
+  gwakes();
+  for (int i = 0; i < 1500 && !(guard.stage == GS_FIGHTS && eclipse_about() == what); ++i) sb.health = sb.most, tick(0, 0, 0);
+  for (int i = 0; i < ticks; ++i) sb.health = sb.most, tick(0, 0, 0);
+  if (guard.stage != GS_FIGHTS || eclipse_about() != what) printf("  wanted %d with %d, it is %d with %d\n", what, lights, eclipse_about(), sb.lights);
+  gis(guard.stage == GS_FIGHTS && eclipse_about() == what, "it is about that light");
+}
+static int bits_of(int v){
+  int n = 0;
+  for (int i = 0; i < 8; ++i) n += v >> i & 1;
+  return n;
+}
+static void falls_down(int ticks){
+  before_heart();
+  gwakes();
+  for (int i = 0; i < 900 && guard.stage != GS_FALLS; ++i) tick(0, 0, 0);
+  gis(guard.stage == GS_FALLS, "it falls");
+  idle(ticks, 0);
+}
+/* Beside it, and a hand on it. */
+static void lays_hand(void){
+  for (int i = 0; i < 600 && !end_given(); ++i){
+    if (i > 170) player_place(guard.x + (7 << 16), guard.floor, guard.z, 32768);
+    tick(i % 20 < 3 ? IN_USE : 0, 0, 0);
+  }
+  gis(end_given(), "one can lay a hand on it");
+}
+
+static void etest(void){
+  char what[100];
+  gbad = 0;
+  mob_alone = 1;
+  geode_goto(ECLIPSE);
+  gear();
+  sb.mode = SB_SURVIVAL;
+  int x = EDGE_X - win_x;
+  int z = EDGE_Z - win_z;
+  /* Somebody has lived here; the stone has been taken away, but it comes back. */
+  for (int k = 0; k < 6; ++k) set_block(x + 8 + k, EDGE_Y, z + 9, BLOCK_PLANKS);
+  set_block(x + 8, EDGE_Y + 1, z + 9, BLOCK_TORCH);
+  set_block(x - 10, EDGE_Y, z - 12, BLOCK_CHEST);
+  set_block(x + 14, EDGE_Y - 1, z, BLOCK_AIR);
+  set_block(x + 14, EDGE_Y - 2, z, BLOCK_AIR);
+  set_block(x, EDGE_Y + 1, z, BLOCK_AIR);
+  idle(120, 0);
+  gis(world_get(x, EDGE_Y + 1, z) == BLOCK_SOCKET, "the stone comes back");
+  disc_look(1);
+  sb.hearts = 127;
+  before_heart();
+  gwakes();
+  gis(guard.stage == GS_NONE, "with seven hearts it does not wake");
+  sb.hearts = 255;
+  /* In each of its lights: die, go away, save and quit. */
+  for (int h = 0; h < 8; ++h){
+    about(255 & ~(1 << h), h, 90 + h * 20);
+    dies();
+    sprintf(what, "dead at light %d", h);
+    eis(what);
+    gis(bits_of(sb.lights) == 5, "two lights less");
+    gis(sb.grave.realm < 0 && pack_count(ITEM_ROAST_MEAT) == gfood, "with everything one had");
+    about(255 & ~(1 << h), h, 70 + h * 9);
+    quits();
+    sprintf(what, "quit at light %d", h);
+    before_heart();
+    eis(what);
+    gis(bits_of(sb.lights) == 7, "the lights one had");
+    about(255 & ~(1 << h), h, 75);
+    player_place(guard.x + (40 << 16), guard.floor + (2 << 16), guard.z, 0);
+    pl.flying = 1;
+    for (int i = 0; i < 260 && guard.stage != GS_NONE; ++i) pl.vy = 0, player_place(guard.x + (40 << 16), guard.floor + (2 << 16), guard.z, 0), tick(0, 0, 0);
+    pl.flying = 0;
+    before_heart();
+    sprintf(what, "gone at light %d", h);
+    eis(what);
+  }
+  /* It cannot be fallen out of. */
+  about(0xFE, 0, 100);
+  player_place(guard.x + (31 << 16), guard.floor - (60 << 16), guard.z, 0);
+  sb.health = 20;
+  idle(30, 0);
+  gis(guard.stage == GS_FIGHTS && pl.y >> 16 == EDGE_Y && sb.health >= 9, "whoever falls is back on the disc");
+  /* In the dark, and in the last minute. */
+  for (int k = 9; k < 11; ++k){
+    about(255, k, 40);
+    dies();
+    eis(k == 9 ? "dead in the dark" : "dead in the last minute");
+    about(255, k, 100);
+    quits();
+    before_heart();
+    eis(k == 9 ? "quit in the dark" : "quit in the last minute");
+  }
+  /* It falls: before a hand is on it it is found lying again, and after that it is done. */
+  static int whens[7] = {20, 80, 250, 0, 0, 0, 0};
+  for (int k = 0; k < 3; ++k){
+    sb.lights = 511;
+    falls_down(whens[k]);
+    if (k == 1) sb.mode = SB_SURVIVAL, dies();
+    else quits();
+    before_heart();
+    eis("broken off while it falls or lies");
+    gis(sb.lights == 511 && !(sb.beaten >> 8 & 1), "it still lies there");
+  }
+  static int after[4] = {60, 460, 650, 1150};
+  for (int k = 0; k < 4; ++k){
+    sb.lights = 511;
+    sb.beaten = 0;
+    set_block(EDGE_X - win_x, EDGE_Y + 1, EDGE_Z - win_z, BLOCK_SOCKET);
+    falls_down(10);
+    lays_hand();
+    idle(after[k], 0);
+    printf("  %d ticks after the hand: stage %d, star %d\n", after[k], guard.stage, end_star());
+    quits();
+    before_heart();
+    idle(60, 0);
+    eis("quit after the hand");
+    gis(sb.beaten >> 8 & 1 && end_star() == 2 && !sb.lights, "it is done, and the star shines");
+    gis(world_get(EDGE_X - win_x, EDGE_Y + 1, EDGE_Z - win_z) == BLOCK_SOCKET_LIT, "the stone burns");
+  }
+  /* And once without a break. */
+  sb.lights = 511;
+  sb.beaten = 0;
+  falls_down(10);
+  lays_hand();
+  int t = 0;
+  while (guard.stage != GS_NONE && t < 4000) tick(0, 0, 0), t += 1;
+  gis(end_shown(), "at the end there is the page");
+  printf("  from the hand to the page %d ticks\n", t);
+  idle(200, 0);
+  gis(end_shown(), "it stays");
+  idle(3, IN_FORWARD);
+  idle(40, 0);
+  gis(!end_shown() && sand_flies(), "it goes, and one can fly");
+  before_heart();
+  eis("after the end");
+  gwakes();
+  gis(end_shown() && guard.stage == GS_NONE, "a hand on the stone shows the page again");
+  idle(100, 0);
+  idle(3, IN_JUMP);
+  idle(40, 0);
+  gis(sb.hearts == 255, "the hearts are one's own");
+  gis(!sb.lost[0].count && pl.y > 0, "alive");
+  printf("the Eclipse: %s\n", gbad ? "NOT GOOD" : "all as it should be");
+}
+
 static void gtest(int heart){
+  if (heart == ECLIPSE){
+    etest();
+    return;
+  }
   struct Mob* none = NULL;
   gbad = 0;
   mob_alone = 1;
@@ -517,7 +773,7 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
     return 1;
   }
   if (!strcmp(word, "gwake")){
-    guard_touch(heart_at[0] - win_x, heart_at[1], heart_at[2] - win_z);
+    gwakes();
     return 1;
   }
   if (!strcmp(word, "gphase")){
@@ -534,6 +790,43 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
   }
   if (!strcmp(word, "gkill")){
     guard.life = 1;
+    return 1;
+  }
+  if (!strcmp(word, "glights")){
+    glights = (int)v[0];
+    sb.lights = glights;
+    return 1;
+  }
+  if (!strcmp(word, "gone")){
+    /* One light alone: how long somebody needs who fights as the test player does. */
+    struct Where w;
+    int h = (int)v[0];
+    if (guard.stage != GS_NONE) guard_again(&w);
+    gear();
+    before_heart();
+    pl.lost = 0;
+    sb.lights = 255 & ~(1 << h);
+    gwakes();
+    gfresh();
+    for (int i = 0; i < 1200 && !(guard.stage == GS_FIGHTS && eclipse_about() == h); ++i) gbot();
+    int t = 0;
+    for (; t < 60 * (v[1] > 0 ? (int)v[1] : 90) && eclipse_about() == h && !pl.lost && guard.stage == GS_FIGHTS; ++t) gbot();
+    printf("light %d: %s after %.1f s, health %d; ", h, sb.lights == 255 ? "burns" : pl.lost ? "dead" : "NOT YET", t / 60.0, sb.health);
+    gline();
+    pl.lost = 0;
+    return 1;
+  }
+  if (!strcmp(word, "gend")){
+    /* All of its lights burn: it falls. */
+    for (int i = 0; i < 60 && guard.stage == GS_FIGHTS; ++i) sb.lights = 255, sb.health = sb.most, tick(0, 0, 0);
+    return 1;
+  }
+  if (!strcmp(word, "gabout")){
+    for (int i = 0; i < (int)((v[1] > 0 ? v[1] : 20) * 60) && !(guard.stage == GS_FIGHTS && eclipse_about() == (int)v[0]); ++i) sb.health = sb.most, tick(0, 0, 0);
+    return 1;
+  }
+  if (!strcmp(word, "ghearts")){
+    sb.hearts = (int)v[0];
     return 1;
   }
   if (!strcmp(word, "gknows")){

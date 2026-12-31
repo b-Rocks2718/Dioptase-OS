@@ -251,7 +251,7 @@ void fix_changed(int x, int y, int z, int before, int now){
   /* What has stood on this block, or hung on it, comes down with it. */
   if ((g_blocks[before].flags & BF_SOLID) && !(g_blocks[now].flags & BF_SOLID)){
     int over = world_get(x, y + 1, z);
-    if (is_shape(over) && !holds(x, y + 1, z, over)) drop(x, y + 1, z);
+    if (is_shape(over) && over != BLOCK_HEARTSTONE && !holds(x, y + 1, z, over)) drop(x, y + 1, z);
     for (int d = 0; d < 4; ++d){
       int nx = x + dir_x[d];
       int nz = z + dir_z[d];
@@ -430,6 +430,7 @@ static void show(struct Frame* f, unsigned e, int x, int z, int far){
   struct Look* l = &looks[look_of[FIX_TYPE(e)] - 1];
   int type = FIX_TYPE(e);
   int y = FIX_Y(e);
+  if (type == BLOCK_HEARTSTONE) return;                                 /* s_heart.c does that */
   unsigned h = (unsigned)((win_x + x) * 374761393 + (win_z + z) * 668265263 + y * 1274126177);
   h = h ^ h >> 15;
   struct ModelDraw* m = &f->model[f->models++];

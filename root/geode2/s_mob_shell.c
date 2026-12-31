@@ -296,6 +296,7 @@ int thornback_hit(struct Mob* m, int harm, int yaw, int how){
 #define GN_RUNS 420                  /* ticks before it looks for a place to dig */
 #define GN_SAFE (9 << FIX_SHIFT)
 #define GN_DIG_TIME 75
+#define GN_GIVES_UP 260              /* ticks for which it finds no soft ground near the player */
 
 /* The ground over it: the first air above, near the player's own height. -1: there is none. */
 static int crust(int x, int z, int near){
@@ -360,11 +361,17 @@ void gnawer_turn(struct Mob* m){
     }
     if (far > GN_NEAR || m->time < 90) return;
     if (y < 0 || !soft_there(x, y - 1, z) || !mob_may(m)){
-      /* Not here: once round the player. */
+      /* Not here: once round the player, and if there is no soft place at all it goes. */
+      if (++m->round > GN_GIVES_UP){
+        sound_at(SFX_GNAWER_FAR, m->x, pl.y, m->z, 200);
+        mob_free(m);
+        return;
+      }
       m->x += fx_mul(fx_cos(aim + 1024), GN_PACE * 2) - fx_mul(fx_cos(aim), GN_PACE);
       m->z += fx_mul(fx_sin(aim + 1024), GN_PACE * 2) - fx_mul(fx_sin(aim), GN_PACE);
       return;
     }
+    m->round = 0;
     mob_sign(m);
     sound_at(SFX_GNAWER_NEAR, m->x, m->y, m->z, 255);
     return;

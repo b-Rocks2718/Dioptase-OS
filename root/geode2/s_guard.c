@@ -22,6 +22,7 @@
  * part_at where it can be hit, with zone_new where it hits, and calls guard_phase itself. When
  * guard.life has come to 0 it gets no more NAME_tick but NAME_falls, for the time its row says. */
 #include "s_guard.h"
+#include "s_end.h"
 #include "air.h"
 #include "plat.h"
 
@@ -38,7 +39,7 @@ struct GuardKind {
   short shards;                      /* and so many shards of its colour */
   short lamp;                        /* what its hall is lit with from then on */
 };
-static struct GuardKind kinds[8] = {
+static struct GuardKind kinds[9] = {
   {1300, 230, 460, ITEM_CHARM + CHARM_MOSS, 6, BLOCK_LAMP_GREEN},
   {2000, 240, 460, ITEM_CHARM + CHARM_TIDE, 6, BLOCK_LAMP_BLUE},
   {1900, 240, 460, ITEM_CHARM + CHARM_FEATHER, 6, BLOCK_LAMP_WHITE},
@@ -46,14 +47,16 @@ static struct GuardKind kinds[8] = {
   {1680, 240, 430, ITEM_BELL_HAMMER, 8, BLOCK_LAMP_VIOLET},
   {1620, 240, 430, ITEM_CINDER_BLADE, 8, BLOCK_LAMP_RED},
   {1860, 240, 430, ITEM_CHARM + CHARM_GLOW, 8, BLOCK_LAMP_OPAL},
-  {2460, 240, 430, ITEM_CHARM + CHARM_MOON, 8, BLOCK_LAMP_BLACK}};
+  {2460, 240, 430, ITEM_CHARM + CHARM_MOON, 8, BLOCK_LAMP_BLACK},
+  {30000, 370, 0, 0, 0, 0}};           /* the Eclipse: its end is as long as it takes */
 /* 0x0BGR, as sparks have it. */
-static short guard_lights[8] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79};
+static short guard_lights[9] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79, 0xFDE};
 
 #define SHUTS 46                     /* ticks in which the ball shuts and is made ready */
 #define FLOOR_FROM 40                /* then its floor changes, from the middle outwards */
 #define FLOOR_PACE 7                 /* ticks for a block of that */
 #define AWAY_MOST 150                /* ticks outside until it goes to sleep again */
+#define STANDS_THERE 60              /* and over the Edge, where nobody is to build their way up */
 #define STANDS 260                   /* ticks that a block stands which somebody has put into the hall */
 #define THROWN_BACK 11000            /* how the player is pushed off when it wakes */
 
@@ -106,6 +109,7 @@ int guard_ticks(int ticks){
 }
 
 int guard_awake(void){ return guard.stage != GS_NONE; }
+int guard_lets(int x, int z){ return guard.stage == GS_NONE || guard_out(x, z) < guard.wide; }
 int guard_plays(void){ return plays; }
 
 void guard_shake(int much){ g_quake = fx_max(g_quake, much); }
@@ -123,9 +127,13 @@ void guard_dust(int x, int z, int type, int count){ dust(x >> FIX_SHIFT, guard.y
  * `was` holds what stood there before the fight, `want` what the hall is made of for its time:
  * the ball as the land has made it, with the floor of the guardian. */
 
-#define SIDE 38                      /* columns; the largest ball has 37 */
-#define TALL 40
-#define CELLS 57760                  /* SIDE * SIDE * TALL */
+#define BALL_SIDE 38                 /* columns; the largest ball has 37 */
+#define BALL_TALL 40
+#define DISC_SIDE 57                 /* and the disc of the Edge */
+#define DISC_TALL 17
+#define CELLS 57760                  /* BALL_SIDE * BALL_SIDE * BALL_TALL, and that is more than the disc has */
+static int side = BALL_SIDE;
+static int tall = BALL_TALL;
 #define NOTHING 255                  /* no block: this place does not belong to the ball */
 static unsigned char* was;
 static unsigned char* want;
@@ -137,8 +145,8 @@ static int water_top;                /* under this height what is empty is water
 static int own;                      /* 1: it is the fight that changes a block just now */
 
 static int cell_of(int cx, int y, int cz){
-  if (cx < 0 || cz < 0 || cx > half * 2 || cz > half * 2 || y < low || y >= low + TALL) return -1;
-  return (cz * SIDE + cx) * TALL + y - low;
+  if (cx < 0 || cz < 0 || cx > half * 2 || cz > half * 2 || y < low || y >= low + tall) return -1;
+  return (cz * side + cx) * tall + y - low;
 }
 static int cell_at(int x, int y, int z){ return cell_of(x + win_x - guard.X + half, y, z + win_z - guard.Z + half); }
 
@@ -226,15 +234,16 @@ static int column_ready(int cx, int cz){
   int x = guard.X - win_x + dx;
   int z = guard.Z - win_z + dz;
   int n = 0;
-  for (int k = 0; k < TALL; ++k) col[low + k] = NOTHING;
-  terra_geode_column(guard.heart, guard.X, guard.Z, dx, dz, col);
-  int at = (cz * SIDE + cx) * TALL;
-  for (int k = 0; k < TALL; ++k){
+  for (int k = 0; k < tall; ++k) col[low + k] = NOTHING;
+  if (guard.heart == ECLIPSE) eclipse_column(dx, dz, x, z, col);
+  else terra_geode_column(guard.heart, guard.X, guard.Z, dx, dz, col);
+  int at = (cz * side + cx) * tall;
+  for (int k = 0; k < tall; ++k){
     was[at + k] = (unsigned char)world_get(x, low + k, z);
     want[at + k] = col[low + k];
   }
   for (int pass = 0; pass < 2; ++pass){
-    for (int k = TALL - 1; k >= 0; --k){
+    for (int k = tall - 1; k >= 0; --k){
       int now = world_get(x, low + k, z);
       if (want[at + k] == NOTHING || now == want[at + k] || (!pass && !(g_blocks[now].flags & BF_SHAPE))) continue;
       if ((g_blocks[want[at + k]].flags & BF_SOLID) && in_the_way(x, low + k, z)) continue;
@@ -249,11 +258,11 @@ static int column_ready(int cx, int cz){
 static void again(void){
   int moved = 0;
   for (int cz = 0; cz <= half * 2; ++cz) for (int cx = 0; cx <= half * 2; ++cx){
-    int at = (cz * SIDE + cx) * TALL;
+    int at = (cz * side + cx) * tall;
     int x = guard.X - win_x + cx - half;
     int z = guard.Z - win_z + cz - half;
     if (fx_abs((x << FIX_SHIFT) + FIX_HALF - pl.x) > 4 * FIX_ONE || fx_abs((z << FIX_SHIFT) + FIX_HALF - pl.z) > 4 * FIX_ONE) continue;
-    for (int k = 0; k < TALL; ++k){
+    for (int k = 0; k < tall; ++k){
       if (want[at + k] == NOTHING || want[at + k] == world_get(x, low + k, z) || !(g_blocks[want[at + k]].flags & BF_SOLID)) continue;
       if (in_the_way(x, low + k, z) && !moved){
         /* They stand in the wall: into the hall with them. */
@@ -291,10 +300,10 @@ static void restore(int floor_too){
   for (int pass = 0; pass < 2; ++pass){
     for (int cz = 0; cz <= half * 2; ++cz) for (int cx = 0; cx <= half * 2; ++cx){
       if (cz * (half * 2 + 1) + cx >= made) break;
-      int at = (cz * SIDE + cx) * TALL;
+      int at = (cz * side + cx) * tall;
       int x = guard.X - win_x + cx - half;
       int z = guard.Z - win_z + cz - half;
-      for (int k = 0; k < TALL; ++k){
+      for (int k = 0; k < tall; ++k){
         int type = was[at + k];
         if (want[at + k] == NOTHING || type == world_get(x, low + k, z)) continue;
         if (!floor_too && low + k == guard.y - 1 && (cx - half) * (cx - half) + (cz - half) * (cz - half) <= (guard.r - 3) * (guard.r - 3)) continue;
@@ -335,8 +344,9 @@ static void loose_tick(void){
     struct Loose* l = &loose[i];
     if (!l->type) continue;
     l->time += 1;
-    if (l->time > STANDS - 60 && l->time % 9 == 0) dust(guard.X - win_x + l->x, l->y, guard.Z - win_z + l->z, l->type, 2);
-    if (l->time > STANDS) crumble(l);
+    int stands = guard.heart == ECLIPSE ? STANDS_THERE : STANDS;
+    if (l->time > stands - 60 && l->time % 9 == 0) dust(guard.X - win_x + l->x, l->y, guard.Z - win_z + l->z, l->type, 2);
+    if (l->time > stands) crumble(l);
   }
 }
 
@@ -370,6 +380,11 @@ int guard_holds(int x, int y, int z){
   if (guard.stage == GS_NONE) return 0;
   int at = cell_at(x, y, z);
   if (at < 0 || want[at] == NOTHING) return 0;
+  if (guard.heart == ECLIPSE){
+    /* What it has made there is not to be cut either; only what somebody has put. */
+    for (int i = 0; i < LOOSE; ++i) if (loose[i].type && loose[i].x == x + win_x - guard.X && loose[i].y == y && loose[i].z == z + win_z - guard.Z) return 0;
+    return 1;
+  }
   int type = world_get(x, y, z);
   return type == want[at];
 }
@@ -392,6 +407,8 @@ static int step_colour(int from, int to, int most){
 }
 
 static void light_set(int rgb){
+  /* Over the Edge there are no crystals whose light that would be. */
+  if (guard.heart == ECLIPSE) return;
   int hue = guard.heart + 1;
   int* mine = &light_hues[hue * 3];
   light_now = rgb;
@@ -585,6 +602,7 @@ static void parts_clear(void){
 int guard_struck(struct Mob* m, int harm, int yaw, int how){
   int which = m->kind - MOB_PART;
   struct MobKind* k = &mob_kinds[m->kind];
+  if (guard.stage == GS_FALLS && guard.heart == ECLIPSE && !m->a && how <= HOW_SPEAR) sound_at(SFX_BELL_0, pl.x, pl.y, pl.z, 60);
   if (guard.stage != GS_FIGHTS || m->a) return 0;
   /* Where the blow meets it: on this side, at about the height of the eye. */
   int mx = m->x - fx_mul(fx_cos(yaw), k->half);
@@ -602,6 +620,7 @@ int guard_struck(struct Mob* m, int harm, int yaw, int how){
   case HEART_RED: lost = kiln_hit(which, harm, how); break;
   case HEART_OPAL: lost = prism_hit(which, harm, how); break;
   case HEART_BLACK: lost = umbra_hit(which, harm, how); break;
+  case ECLIPSE: lost = eclipse_hit(which, harm, how); break;
   }
   if (lost < 0){
     spark_burst(mx, my, mz, 0x8DF, 9, 5200, 6);
@@ -641,6 +660,7 @@ static void door_tick(void){
 
 /* Is the player in the ball? */
 static int inside(void){
+  if (guard.heart == ECLIPSE) return guard_out(pl.x, pl.z) < 36 << FIX_SHIFT;
   int dy = pl.y + FIX_ONE - guard.floor - (guard.r << (FIX_SHIFT - 1));
   return fx_hypot(guard_out(pl.x, pl.z), dy) < (guard.r + 1) << FIX_SHIFT;
 }
@@ -650,6 +670,7 @@ static int inside(void){
 /* Everything the fight has brought with it goes; the hall is as it was. */
 static void ends(int floor_too){
   if (guard.stage == GS_NONE) return;
+  if (guard.heart == ECLIPSE) eclipse_pillars(255);
   for (int i = 0; i < LOOSE; ++i) if (loose[i].type) crumble(&loose[i]);
   restore(floor_too);
   guard_tide = 0;
@@ -665,11 +686,13 @@ static void ends(int floor_too){
   guard.stage = GS_NONE;
 }
 
+void guard_ends(void){ ends(1); }
+
 void guard_clear(void){
   if (guard.stage != GS_NONE){
     if (guard.stage == GS_FALLS) guard_award();
     light_goal = 0xFFFFFF;
-    air_hue_own(guard.heart + 1);
+    if (guard.heart != ECLIPSE) air_hue_own(guard.heart + 1);
     light_now = 0xFFFFFF;
     if (plays) audio_music(MUSIC_NONE);
   }
@@ -690,7 +713,12 @@ int guard_again(struct Where* w){
   if (guard.stage == GS_NONE) return 0;
   if (guard.stage == GS_FALLS) guard_award();
   int here = door.realm == win_realm && fx_abs(door.X - guard.X) < 40 && fx_abs(door.Z - guard.Z) < 40;
-  if (here) *w = door;
+  if (guard.heart == ECLIPSE){
+    /* Beside its stone, with two lights less than one had. */
+    if (guard.stage == GS_FIGHTS) eclipse_loses(2);
+    where_is(w, (guard.x >> FIX_SHIFT) + 5, guard.y, guard.z >> FIX_SHIFT);
+    door_yaw = 32768;
+  } else if (here) *w = door;
   else {
     where_is(w, (guard.x + guard.wide - 2 * FIX_ONE) >> FIX_SHIFT, guard.y, guard.z >> FIX_SHIFT);
     door_yaw = 32768;
@@ -702,6 +730,7 @@ int guard_again(struct Where* w){
   return 1;
 }
 
+static void wakes_it(int heart, int* at);
 void guard_touch(int x, int y, int z){
   int at[5];
   if (guard.stage != GS_NONE || pl.lost) return;
@@ -711,6 +740,53 @@ void guard_touch(int x, int y, int z){
     audio_effect(SFX_BELL_3, 120);
     return;
   }
+  wakes_it(heart, at);
+}
+
+/* The stone in the middle of the disc of the Edge. */
+int guard_stone(int x, int y, int z){ return win_realm == SB_EDGE && win_x + x == EDGE_X && win_z + z == EDGE_Z && (y == EDGE_Y || y == EDGE_Y + 1); }
+
+void guard_lay_hand(void){
+  int at[5];
+  if (guard.stage != GS_NONE || pl.lost) return;
+  if (sb.beaten >> ECLIPSE & 1){
+    end_page();
+    return;
+  }
+  if (sb.mode == SB_SURVIVAL && (sb.hearts & 255) != 255){
+    /* Each heart one has answers; there is a place for the others. */
+    for (int i = 0; i < 8; ++i) if (sb.hearts >> i & 1) spark_fly(pl.x, pl.y + FIX_ONE, pl.z, (EDGE_X - win_x << FIX_SHIFT) + FIX_HALF, EDGE_Y + 2 << FIX_SHIFT, (EDGE_Z - win_z << FIX_SHIFT) + FIX_HALF, guard_lights[i], 24 + i * 5);
+    audio_effect(SFX_BELL_0, 120);
+    return;
+  }
+  at[0] = EDGE_X;
+  at[1] = EDGE_Y;
+  at[2] = EDGE_Z;
+  at[3] = 26;
+  at[4] = 0;
+  wakes_it(ECLIPSE, at);
+}
+
+/* E in a fight, before anything else is asked: 1 if it was for that. */
+int guard_use(void){
+  if (guard.heart != ECLIPSE || pl.lost) return 0;
+  return guard.stage == GS_FIGHTS ? eclipse_use() : guard.stage == GS_FALLS ? end_use() : 0;
+}
+
+void guard_hud(struct Frame* f){ if (guard.stage != GS_NONE && guard.heart == ECLIPSE) eclipse_hud(f); }
+
+/* Its stone is always there, whatever somebody has done to it: nobody can lose the end. */
+static void stone_stays(void){
+  int x = EDGE_X - win_x;
+  int z = EDGE_Z - win_z;
+  if (win_realm != SB_EDGE || g_ticks % 50 || x < 2 || z < 2 || x >= WORLD_W - 2 || z >= WORLD_W - 2 || !win_ready(x, z)) return;
+  int is = world_get(x, EDGE_Y + 1, z);
+  int want = sb.beaten >> ECLIPSE & 1 ? BLOCK_SOCKET_LIT : BLOCK_SOCKET;
+  if (is != want && !in_the_way(x, EDGE_Y + 1, z)) set_block(x, EDGE_Y + 1, z, want);
+}
+
+/* It begins: whose hall, where its heart stands, its radius, and how high the heart is over the floor. */
+static void wakes_it(int heart, int* at){
   if (!was){
     was = (unsigned char*)plat_alloc(CELLS);
     want = (unsigned char*)plat_alloc(CELLS);
@@ -728,8 +804,8 @@ void guard_touch(int x, int y, int z){
   guard.top = (guard.r + guard.r / 2 - 2) << FIX_SHIFT;
   guard.floor = guard.y << FIX_SHIFT;
   guard.plane = guard.floor;
-  guard.x = (x << FIX_SHIFT) + FIX_HALF;
-  guard.z = (z << FIX_SHIFT) + FIX_HALF;
+  guard.x = ((at[0] - win_x) << FIX_SHIFT) + FIX_HALF;
+  guard.z = ((at[2] - win_z) << FIX_SHIFT) + FIX_HALF;
   guard.most = kinds[heart].life;
   guard.life = guard.most;
   guard.phase = 1;
@@ -739,6 +815,14 @@ void guard_touch(int x, int y, int z){
   guard.away = 0;
   half = guard.r + 2;
   low = fx_max(guard.y + guard.r / 2 - guard.r - 2, 2);
+  side = BALL_SIDE;
+  tall = BALL_TALL;
+  if (heart == ECLIPSE){
+    side = DISC_SIDE;
+    tall = DISC_TALL;
+    low = guard.y - 1;
+    guard.wide = 26 << FIX_SHIFT;
+  }
   made = 0;
   floored = 0;
   awarded = 0;
@@ -770,6 +854,7 @@ void guard_touch(int x, int y, int z){
   case HEART_RED: kiln_wakes(); break;
   case HEART_OPAL: prism_wakes(); break;
   case HEART_BLACK: umbra_wakes(); break;
+  case ECLIPSE: eclipse_wakes(); break;
   }
 }
 
@@ -819,6 +904,16 @@ static void wakes(void){
 
 void guard_award(void){
   if (guard.stage != GS_FALLS || awarded) return;
+  if (guard.heart == ECLIPSE){
+    /* Until somebody has laid a hand on it sb.lights remembers that it lies there. */
+    if (!end_given()) return;
+    awarded = 1;
+    sb.beaten |= 1 << ECLIPSE;
+    sb.lights = 0;
+    sb.count[COUNT_BEATEN] += 1;
+    sb.health = sb.most;
+    return;
+  }
   struct GuardKind* k = &kinds[guard.heart];
   int bit = 1 << guard.heart;
   awarded = 1;
@@ -837,7 +932,9 @@ void guard_award(void){
   }
 }
 
-/* The hall of light that stays: the floor of the guardian, a ring of lamps in it, and no heart. */
+#define LIGHT_HIGH 3
+/* The hall of light that stays: the floor of the guardian, a ring of lamps in it, and in the
+ * place of the heart a pillar of light that leads up into the open (heart_lifts). */
 static void stays(void){
   int lamp = kinds[guard.heart].lamp;
   for (int dz = 1 - guard.r; dz < guard.r; ++dz) for (int dx = 1 - guard.r; dx < guard.r; ++dx){
@@ -849,16 +946,20 @@ static void stays(void){
     was[at] = (unsigned char)type;
     keep_put(guard.X + dx, guard.y - 1, guard.Z + dz, type);
   }
-  /* The heart and what it stood on. */
   for (int k = 0; k <= guard.high; ++k){
     int at = cell_of(half, guard.y + k, half);
-    was[at] = BLOCK_AIR;
-    keep_put(guard.X, guard.y + k, guard.Z, BLOCK_AIR);
+    int type = k < LIGHT_HIGH ? BLOCK_VEIL : BLOCK_AIR;
+    was[at] = (unsigned char)type;
+    keep_put(guard.X, guard.y + k, guard.Z, type);
   }
 }
 
 #define HEART_COMES 150              /* ticks before the end: the heart is on its way to the player */
 static void falls(void){
+  if (guard.heart == ECLIPSE){
+    end_tick();
+    return;
+  }
   int left = kinds[guard.heart].falls - guard.time;
   switch (guard.heart){
   case HEART_GREEN: root_falls(); break;
@@ -896,6 +997,19 @@ static int trying;
 static int trying_phase;
 void guard_try(int heart, int phase){
   int at[3];
+  if (heart == ECLIPSE){
+    /* phase: how many of the lights burn already; 8: it has fallen; 9: it does not wake. */
+    if (win_realm != SB_EDGE){
+      trying = -1 - heart;
+      trying_phase = phase;
+      sand_travel(SB_EDGE, 5, EDGE_Y, EDGE_Z);
+      return;
+    }
+    trying = heart + 1;
+    sb.hearts = 255;
+    sb.lights = phase == 8 ? 255 | LIGHTS_FALLEN : (1 << fx_min(phase, 7)) - 1;
+    return;
+  }
   /* The machine starts on the Surface. A negative request waits for the window to change
    * before looking up the geode, since terra_nearest only knows the current realm. */
   if (heart >= HEART_VIOLET && win_realm != SB_HOLLOW){
@@ -911,14 +1025,27 @@ void guard_try(int heart, int phase){
   sand_travel(win_realm, at[0] + 3, at[1] - 3, at[2]);
 }
 
+/* The same for the disc: it stands at its rim and looks at what there is to see. */
+static void try_disc(void){
+  if (guard.stage == GS_NONE && trying_phase < 9 && !(sb.beaten >> ECLIPSE & 1)) guard_lay_hand();
+  if (guard.stage == GS_NONE) return;
+  if (guard.stage == GS_FALLS && guard.time > 400) guard_use();
+  player_place(guard.x + (15 << FIX_SHIFT), guard.floor, guard.z, 32768);
+  pl.pitch = 2600;
+}
+
 static void try_tick(void){
   int at[5];
   if (trying < 0){
-    if (win_realm == SB_HOLLOW) guard_try(-1 - trying, trying_phase);
+    if (win_realm == (trying == -1 - ECLIPSE ? SB_EDGE : SB_HOLLOW)) guard_try(-1 - trying, trying_phase);
     return;
   }
   sb.health = sb.most;
   sb.hints = -1;
+  if (trying == ECLIPSE + 1){
+    try_disc();
+    return;
+  }
   if (guard.stage == GS_NONE){
     if (terra_geode(win_x + (pl.x >> FIX_SHIFT), pl.y >> FIX_SHIFT, win_z + (pl.z >> FIX_SHIFT), at) == trying - 1 && trying_phase < 9) guard_touch(at[0] - win_x, at[1], at[2] - win_z);
     if (trying_phase < 9) return;
@@ -947,6 +1074,7 @@ static void its_tick(void){
   case HEART_RED: kiln_tick(); break;
   case HEART_OPAL: prism_tick(); break;
   case HEART_BLACK: umbra_tick(); break;
+  case ECLIPSE: eclipse_tick(); break;
   }
 }
 
@@ -955,6 +1083,7 @@ void guard_tick(void){
   if (trying) try_tick();
   if (guard.stage == GS_NONE){
     door_tick();
+    stone_stays();
     return;
   }
   guard.x = ((guard.X - win_x) << FIX_SHIFT) + FIX_HALF;
@@ -973,6 +1102,7 @@ void guard_tick(void){
   /* Somebody who has got out, whichever way, has left the fight. */
   guard.away = inside() || pl.lost ? 0 : guard.away + 1;
   if (guard.away > AWAY_MOST){
+    if (guard.heart == ECLIPSE) eclipse_loses(2);
     ends(1);
     return;
   }
@@ -981,7 +1111,7 @@ void guard_tick(void){
   for (int i = 0; i < GUARD_PARTS; ++i) if (part_mob(i)) part_mob(i)->life = PART_LIFE;
   its_tick();
   zones_tick();
-  sand_hud_guard(guard.heart, guard.life, guard.most);
+  if (guard.heart != ECLIPSE) sand_hud_guard(guard.heart, guard.life, guard.most);
   if (guard.life > 0 || pl.lost) return;
   guard.stage = GS_FALLS;
   guard.time = 0;
@@ -995,6 +1125,7 @@ void guard_tick(void){
   guard_shake(60);
   audio_effect(SFX_COUNTER, 240);
   audio_effect(SFX_MOB_BURSTS, 240);
+  if (guard.heart == ECLIPSE) end_begin();
 }
 
 void guard_shift(int dx, int dz){
@@ -1018,6 +1149,7 @@ void guard_shift(int dx, int dz){
   case HEART_RED: kiln_shift(dx, dz); break;
   case HEART_OPAL: prism_shift(dx, dz); break;
   case HEART_BLACK: umbra_shift(dx, dz); break;
+  case ECLIPSE: eclipse_shift(dx, dz); break;
   }
 }
 
@@ -1080,12 +1212,14 @@ void guard_draw(struct Frame* f){
   case HEART_RED: kiln_draw(f); break;
   case HEART_OPAL: prism_draw(f); break;
   case HEART_BLACK: umbra_draw(f); break;
+  case ECLIPSE: eclipse_draw(f); break;
   }
 }
 
 void guard_advice(struct Advice* a){
   a->go = 0;
   a->strike = 0;
+  a->keys = 0;
   switch (guard.heart){
   case HEART_GREEN: root_advice(a); break;
   case HEART_BLUE: wyrm_advice(a); break;
@@ -1095,5 +1229,6 @@ void guard_advice(struct Advice* a){
   case HEART_RED: kiln_advice(a); break;
   case HEART_OPAL: prism_advice(a); break;
   case HEART_BLACK: umbra_advice(a); break;
+  case ECLIPSE: eclipse_advice(a); break;
   }
 }

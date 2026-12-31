@@ -560,9 +560,12 @@ static void build_small(void){
     ground_floor(-2, -2, 2, 2, y, 6, BLOCK_OLD_TILE, grass);
     for (int v = -1; v <= 1; ++v) for (int u = -1; u <= 1; ++u){
       int rim = u || v;
-      for (int k = y - 9; k < y; ++k) part(u, k, v, rim || k == y - 9 ? BLOCK_OLD_BRICK : k < y - 2 ? BLOCK_WATER : BLOCK_AIR);
+      for (int k = y - 9; k < y; ++k) part(u, k, v, rim || k == y - 9 ? BLOCK_OLD_BRICK : BLOCK_WATER);
       if (rim) part(u, y, v, u && v ? BLOCK_OLD_CARVED : BLOCK_OLD_SLAB);
     }
+    /* Whoever looks in sees a light down there, and beside it is what somebody has hidden. */
+    part(1, y - 8, 0, BLOCK_CHEST);
+    part(1, y - 7, 0, BLOCK_LANTERN);
     for (int k = 1; k < 4; ++k){
       part(-1, y + k, 0, BLOCK_BEAM);
       part(1, y + k, 0, BLOCK_BEAM);

@@ -372,6 +372,8 @@ static int keys_of(const char* s){
     if (*s == 'f') k |= IN_FLY;
     if (*s == 'b') k |= IN_PALETTE;
     if (*s == 't') k |= IN_TIME;
+    if (*s == 'z') k |= IN_ROOT;
+    if (*s == 'x') k |= IN_BELL;
   }
   return k;
 }

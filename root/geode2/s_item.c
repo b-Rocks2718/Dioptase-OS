@@ -124,7 +124,25 @@ char* charm_does(int charm){
   return charm >= 0 && charm < CHARMS ? words[charm] : "";
 }
 
+/* An arrow to the right, seven wide. */
+static void arrow(struct Frame* f, int x, int y){
+  hud_box(f, x, y + 5, 6, 1, 0x998, 0);
+  hud_box(f, x + 4, y + 4, 1, 3, 0x998, 0);
+  hud_box(f, x + 3, y + 3, 1, 5, 0x998, 0);
+}
+
 void heart_line(struct Frame* f, int heart, int x, int y, int right){
+  if (!power(heart)){
+    /* One that has not been won: a shard makes a fork, the fork leads to the ball, there it is. */
+    ui_thing(f, ITEM_SHARD + heart, 0, x, y - 3, 0);
+    arrow(f, x + 21, y);
+    ui_thing(f, ITEM_FORK, 0, x + 32, y - 3, 0);
+    arrow(f, x + 53, y);
+    ui_thing(f, BLOCK_CRYSTAL_GREEN + heart, 0, x + 64, y - 3, 0);
+    arrow(f, x + 85, y);
+    ui_sign(f, SICON_HEART_GREEN + heart, x + 97, y - 2, 3);
+    return;
+  }
   static char* names[8] = {"ROOT", "TIDE", "KITE", "SPARK", "BELL", "EMBER", "WAY", "SHADE"};
   static char* does[8] = {"A BRIDGE GROWS", "BREATHE IN WATER", "GLIDE", "LIGHTNING JUMPS", "SEE THROUGH ROCK", "FIRE IS NOTHING", "FROM LAMP TO LAMP", "THROUGH WALLS"};
   hud_text(f, x, y, names[heart], 0);

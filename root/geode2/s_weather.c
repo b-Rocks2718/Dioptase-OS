@@ -175,6 +175,7 @@ void weather_tick(void){
 }
 
 #define HIGH_BITS 20                 /* the box is 16 blocks high */
+#define NEAREST 78000                /* so far before the eye they begin: closer a speck would fill the picture */
 /* One kind of flakes around the eye, `much` of 256 of them. */
 static void fill_air(struct Frame* f, int kind, int much){
   struct Flakes* a = &airs[kind];
@@ -203,7 +204,7 @@ static void fill_air(struct Frame* f, int kind, int much){
     int sway_z = a->sway ? FXMUL(fx_cos(turn & ANGLE_MASK), a->sway) : 0;
     int dx = ((int)h + a->vx * g_ticks + sway_x - here_x + box / 2 & box - 1) - box / 2 + ahead_x;
     int dz = ((int)h2 + a->vz * g_ticks + sway_z - here_z + box / 2 & box - 1) - box / 2 + ahead_z;
-    if ((dx >> 8) * c + (dz >> 8) * s < 0) continue;                    /* behind the eye */
+    if ((dx >> 8) * c + (dz >> 8) * s < NEAREST) continue;
     int dy = ((int)h3 + a->vy * g_ticks - f->cam.y & high - 1) - below;
     int x = f->cam.x + dx;
     int y = f->cam.y + dy;
