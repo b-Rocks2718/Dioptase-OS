@@ -26,6 +26,7 @@ void nests_clear(void){ nest.realm = -1; }
 static int nest_kind(void){
   static unsigned char above[4] = {MOB_SKITTER, MOB_GLOOMLING, MOB_SKITTER, MOB_PUFFCAP};
   int dice = (nest.X * 7 + nest.Z * 13 + nest.y * 3) & 3;
+  if (nest.realm == SB_HOLLOW) return dice ? MOB_CINDERHOUND : MOB_SKITTER;
   return above[dice];
 }
 

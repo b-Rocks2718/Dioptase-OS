@@ -28,7 +28,6 @@ void crew_job(int job, int step, int pieces){
       light_faces(i * 2, i * 2 + 2);
     } else if (job == JOB_SHADE) tables_shade(i * 4, i * 4 + 4, step);
     else if (job == JOB_RELIGHT) light_work();
-    else if (job == JOB_LAND) land_rows(step, i * 8, i * 8 + 8);
     else if (job == JOB_TILE) win_piece(step, i);
   }
 }

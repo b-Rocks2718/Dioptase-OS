@@ -22,10 +22,10 @@ void lore_shot(unsigned short* picture);
 /* The files of a world's book go with it. */
 void lore_forget(int slot);
 
-/* The figures of the creatures for another page: `step` 0 .. 41 draws a third of one each into
+/* The figures of the creatures for another page: `step` 0 .. FIGURE_STEPS - 1 draws a third of one each into
  * the canvas; the kind (MOB_*) and the name of the i-th, 0 after the last; and one on a page,
  * 46 x 38. */
-#define FIGURE_STEPS 42
+#define FIGURE_STEPS 78
 void figure_make(int step);
 int figure_kind(int i, char** name);
 void figure_draw(struct Frame* f, int i, int x, int y);

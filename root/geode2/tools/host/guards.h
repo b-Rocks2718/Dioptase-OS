@@ -5,6 +5,7 @@
  *   gwake                   touch the heart; the fight begins by itself after some seconds
  *   gphase N                go on with phase N (what is lost until then is lost)
  *   gfight SECONDS          the test player (player REACT HEED ERR) fights the guardian
+ *   gfgo SECONDS            the same, and it goes on where it was
  *   gknows 0|1              it knows the trick of every phase, or does only what everybody would
  *   gtell                   the course of the fight in a line
  *   gtry ROUNDS             it fights that often from the start: how often it wins, how long that
@@ -99,6 +100,51 @@ static int gdanger(struct GuardSight* s, int x, int y, int z, int later, int low
   return 0;
 }
 
+/* The way round what stands in the hall: the place to go to next on the shortest way over its
+ * floor to (gx, gz), at the height the player is at. */
+static void gway(int* gx, int* gz){
+  static int far[48 * 48];
+  static short queue[48 * 48];
+  int y = ((pl.y + 600) >> 16) + 0;
+  int ox = (guard.x >> 16) - 24;
+  int oz = (guard.z >> 16) - 24;
+  int from = ((pl.z >> 16) - oz) * 48 + (pl.x >> 16) - ox;
+  int to = ((*gz >> 16) - oz) * 48 + (*gx >> 16) - ox;
+  if (from < 0 || from >= 48 * 48 || to < 0 || to >= 48 * 48 || from == to) return;
+  for (int i = 0; i < 48 * 48; ++i) far[i] = 9999;
+  int in = 0;
+  int out = 0;
+  far[to] = 0;
+  queue[in++] = (short)to;
+  while (out < in && far[from] == 9999){
+    int at = queue[out++];
+    for (int k = 0; k < 8; ++k){
+      static int sx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
+      static int sz[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+      int x = at % 48 + sx[k];
+      int z = at / 48 + sz[k];
+      if (x < 0 || z < 0 || x >= 48 || z >= 48 || far[z * 48 + x] != 9999) continue;
+      if ((g_blocks[world_get(ox + x, y + 1, oz + z)].flags & BF_SOLID) || (k > 3 && ((g_blocks[world_get(ox + x, y + 1, oz + at / 48)].flags & BF_SOLID) || (g_blocks[world_get(ox + at % 48, y + 1, oz + z)].flags & BF_SOLID)))) continue;
+      far[z * 48 + x] = far[at] + 1;
+      if (in < 48 * 48) queue[in++] = (short)(z * 48 + x);
+    }
+  }
+  if (far[from] == 9999) return;
+  int at = from;
+  for (int n = 0; n < 1 && far[at]; ++n){
+    int best = at;
+    for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx){
+      int x = at % 48 + dx;
+      int z = at / 48 + dz;
+      if (x >= 0 && z >= 0 && x < 48 && z < 48 && far[z * 48 + x] < far[best]) best = z * 48 + x;
+    }
+    at = best;
+  }
+  if (at == to) return;
+  *gx = ((ox + at % 48) << 16) + 32768;
+  *gz = ((oz + at / 48) << 16) + 32768;
+}
+
 static int gkeys[9] = {0, IN_FORWARD, IN_FORWARD | IN_RIGHT, IN_RIGHT, IN_BACK | IN_RIGHT, IN_BACK, IN_BACK | IN_LEFT, IN_LEFT, IN_FORWARD | IN_LEFT};
 
 static void gbot(void){
@@ -149,12 +195,18 @@ static void gbot(void){
     want = 0;
   }
   if (a.strike && gknows) tx = a.at_x, ty = a.at_y, tz = a.at_z;
+  int wx = gx;
+  int wz = gz;
+  if (!mob_clear_line(pl.x, pl.y + 80000, pl.z, gx, pl.y + 80000, gz)) gway(&wx, &wz);
+  if (wx != gx || wz != gz) gx = wx, gz = wz, want = 0;
   double far = fx_near_hypot(tx - pl.x, tz - pl.z) / 65536.0;
   int yaw = fx_atan2((tz - pl.z) >> 4, (tx - pl.x) >> 4) << 4;
   int up = fx_atan2((ty - pl.y - pl.eye) >> 4, (int)(far * 4096));
   if (gcount % 24 == 0) bot_waver = bot_random(bot_error * 1000 + 1) - bot_error * 500;
   int off = wrap(yaw + bot_waver - pl.yaw);
   int off_up = ((up > 2048 ? up - 4096 : up) << 4) - pl.pitch;
+  int base = pl.y - guard.floor > 100000 ? pl.y : guard.floor;           /* the height at which it is hit */
+  int high = pl.y - guard.floor > 100000 && pl.ground;
   /* Where to go: every way it could take is thought through for the next half second. */
   int keys = 0;
   double least = 1e18;
@@ -167,11 +219,20 @@ static void gbot(void){
     int hit = 999;
     int x = pl.x;
     int z = pl.z;
+    int stuck = 0;
+    int off_it = 0;
+    if (pl.wet) fast = fast ? 3277 : 0;
     for (int t = 2; t <= 44; t += 3){
-      x = pl.x + fx_mul(fx_cos(ang), fast * (t < 30 ? t : 30));
-      z = pl.z + fx_mul(fx_sin(ang), fast * (t < 30 ? t : 30));
+      int nx = pl.x + fx_mul(fx_cos(ang), fast * (t < 30 ? t : 30));
+      int nz = pl.z + fx_mul(fx_sin(ang), fast * (t < 30 ? t : 30));
+      /* Round what stands in the way, and not down from where one stands high. */
+      if (stuck || (!body_fits(nx, pl.y + (pl.wet ? -900 : 600), nz, BODY_HALF, BODY_HEIGHT) && !body_fits(nx, (pl.y & ~65535) + 65536 + 600, nz, BODY_HALF, BODY_HEIGHT))){
+        if (!stuck && t < 16) cost += 9 - t / 2;
+        stuck = 1;
+      } else x = nx, z = nz;
+      if (high && a.go && !guard_carries() && !off_it && t < 30 && body_fits(nx, pl.y - 2 * 65536, nz, BODY_HALF, 65536)) off_it = 1, cost += 12;
       if (guard_out(x, z) > guard.wide - 20000) cost += 3;
-      if (gdanger(s, x, guard.floor, z, t, 0) && t < hit) hit = t;
+      if (gdanger(s, x, base, z, t, 0) && t < hit) hit = t;
     }
     if (hit < 999) cost += 400 - hit * 6;
     double away = fx_near_hypot(gx - x, gz - z) / 65536.0;
@@ -185,10 +246,12 @@ static void gbot(void){
   /* Over what is low it jumps in time, and it stays down when something comes at the height of the
    * head. */
   int jump = 0;
-  for (int t = 3; t <= 11; t += 2) jump |= gdanger(s, pl.x + pl.vx * t, guard.floor, pl.z + pl.vz * t, t, 1);
+  for (int t = 3; t <= 11; t += 2) jump |= gdanger(s, pl.x + pl.vx * t, base, pl.z + pl.vz * t, t, 1);
   int over = 0;
-  for (int t = 0; t <= 40; t += 5) over |= gdanger(s, pl.x, guard.floor + 65536, pl.z, t, 0) && !gdanger(s, pl.x, guard.floor, pl.z, t, 0);
+  for (int t = 0; t <= 40; t += 5) over |= gdanger(s, pl.x, base + 65536, pl.z, t, 0) && !gdanger(s, pl.x, base, pl.z, t, 0);
   if (jump && !over && pl.ground) gjump = 16;
+  if (pl.wet) keys |= IN_JUMP;
+  if (a.go == 2 && gknows && pl.ground && !(gcount & 7)) gjump = 8;                    /* off it */
   if (gjump > 0){
     gjump -= 1;
     keys |= IN_JUMP;
@@ -222,7 +285,8 @@ static void gfresh(void){
 }
 
 static void gline(void){
-  printf("stage %d phase %d for %d s, life %d of %d, health %d of %d, %.1f from the middle\n", guard.stage, guard.phase, guard.phase_time / 60, guard.life, guard.most, sb.health, sb.most, guard_out(pl.x, pl.z) / 65536.0);
+  printf("stage %d phase %d for %d s, life %d of %d, health %d of %d, %.1f from the middle (%.1f %.1f %.1f)\n", guard.stage, guard.phase, guard.phase_time / 60, guard.life, guard.most, sb.health, sb.most, guard_out(pl.x, pl.z) / 65536.0,
+    (pl.x - guard.x) / 65536.0,  (pl.y - guard.floor) / 65536.0, (pl.z - guard.z) / 65536.0);
 }
 
 /* One fight from the heart on. 1: won. */
@@ -248,6 +312,8 @@ static int gfight_whole(int* ticks, int* fell){
     before = sb.health;
   }
   int won = guard.stage == GS_FALLS;
+  if (gsay || t >= 60 * 900) gline();
+  if (gsay) printf("  it has taken %d s\n", t / 60);
   *ticks = t;
   *fell = guard.phase;
   if (guard.stage != GS_NONE) guard_again(&w);
@@ -340,7 +406,9 @@ static void gtest(int heart){
   hz = heart_at[2] - win_z;
   gis(world_get(hx - 6, fy, hz + 5) == BLOCK_AIR, "what somebody has built is away");
   gis(world_get(hx - 5, fy - 1, hz - 4) != BLOCK_AIR, "the hole in the floor is shut");
-  gis(world_get(hx + heart_at[3] - 1, fy, hz) != BLOCK_AIR, "the way in is shut");
+  /* ball_column can carve air up to r - 1. At r the two-block tunnel crosses solid shell. */
+  for (int dy = 0; dy < 2; ++dy)
+    gis(g_blocks[world_get(hx + heart_at[3], fy + dy, hz)].flags & BF_SOLID, "the shell closes both heights of the entrance");
 
   /* A block that is put there, crumbles, and comes back; the floor is not to be dug. */
   sb.health = sb.most;
@@ -480,8 +548,8 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
     gline();
     return 1;
   }
-  if (!strcmp(word, "gfight")){
-    gfresh();
+  if (!strcmp(word, "gfight") || !strcmp(word, "gfgo")){
+    if (!strcmp(word, "gfight")) gfresh();
     for (int i = 0; i < (int)(v[0] * 60) && !pl.lost && guard.stage != GS_NONE; ++i){
       guard_blame = -1;
       gbot();

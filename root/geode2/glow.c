@@ -258,9 +258,9 @@ int glow_nearest(int type, int x, int y, int z, int reach, int* out){
 /* How large the cubes are, as a power of two, of which one block shines for the others; 0:
  * each shines for itself. That is for models and for whatever current switches, which stand
  * alone. The cubes of crystals are the largest: a geode is a hollow ball of a thousand of
- * them, and with cubes of four its light took a second and a half. So are those of a sea of lava,
- * and of the crowns and vines of the glow forest. */
-#define MANY(type) ((type) >= BLOCK_CRYSTAL_GREEN && (type) <= BLOCK_CRYSTAL_BLACK || (type) == BLOCK_LAVA || (type) == BLOCK_GLOW_LEAVES || (type) == BLOCK_ROSE_LEAVES || (type) == BLOCK_GLOWVINE)
+ * them, and with cubes of four its light took a second and a half. So are those of a sea of lava
+ * and the crust beside it, and of the crowns and vines of the glow forest. */
+#define MANY(type) ((type) >= BLOCK_CRYSTAL_GREEN && (type) <= BLOCK_CRYSTAL_BLACK || (type) == BLOCK_LAVA || (type) == BLOCK_EMBERCRUST || (type) == BLOCK_GLOW_LEAVES || (type) == BLOCK_ROSE_LEAVES || (type) == BLOCK_GLOWVINE)
 static int shared_by(int type){
   struct Block* b = &g_blocks[type];
   if (b->flags & (BF_SHAPE | BF_PART)) return 0;
@@ -268,7 +268,7 @@ static int shared_by(int type){
 }
 
 /* How far the lamp reaches that such a block is. Those of the largest cubes are farther apart than others. */
-static int reach_of(int type){ return g_blocks[type].light + (MANY(type) ? 2 : 0); }
+static int reach_of(int type){ return g_blocks[type].light + (MANY(type) && type != BLOCK_LAVA ? 2 : 0); }
 
 /* Is there air beside a block of a tile, or anything else that light goes through? 1 for
  * certain, 2 only if there is in the tile next to it, which is not looked at. */

@@ -11,10 +11,7 @@
 #define MENU_NEW 1
 #define MENU_GO_ON 2
 #define MENU_FIRST 3                 /* a new game, and the island behind the title is that of one */
-#define MENU_FREE_NEW 4
-#define MENU_FREE_GO_ON 5
 #define MENU_SAND 6                  /* a world of the sandbox is there and waits (sand.h) */
-extern int menu_free_seed;
 int menu_title(void);
 /* 1 if the player wants to leave the game. */
 int menu_pause(void);

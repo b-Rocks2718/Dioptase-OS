@@ -378,7 +378,11 @@ void tables_sea(int height, int colour){
 }
 
 static int air_full = STORY_FOG_FULL;
-void tables_fog_full(int eighths){ air_full = eighths; }
+static int air_reach = SAND_SEES;    /* so many blocks away nothing is left but the fog */
+void tables_fog_full(int eighths, int blocks){
+  air_full = eighths;
+  air_reach = blocks;
+}
 
 void tables_glow(int colour){ air_glow = colour; }
 
@@ -398,10 +402,11 @@ static void haze_rows(struct View* v){
   int over = fx_max((v->eye_y >> FIX_SHIFT) - PLAIN, 5) * FOCAL;
   for (int r = 0; r < VIEW_H; ++r){
     int down = 127 - v->sky_step[r];
-    /* `down` rows under the horizon a plain is over / down blocks away; the fog is full at 100. */
-    int rgb = down <= 0 ? air_level : mix_rgb(far, air_level, fx_min(down * 25600 / over, 256));
+    /* `down` rows under the horizon a plain is over / down blocks away. */
+    int near = down <= 0 ? 0 : down * 256 * air_reach / over;
+    int rgb = down <= 0 ? air_level : mix_rgb(far, air_level, fx_min(near, 256));
     /* Between two colours that the screen has every second pixel takes the other one. */
-    int off = down <= 0 || down * 25600 / over >= 256 ? 0 : 0x040404;
+    int off = down <= 0 || near >= 256 ? 0 : 0x040404;
     v->haze[r] = (unsigned short)pixel_of(rgb + off);
     v->haze_too[r] = (unsigned short)pixel_of(rgb - (off & (rgb >> 1 & 0x040404 | rgb >> 2 & 0x040404 | rgb >> 3 & 0x040404 | rgb >> 4 & 0x040404 | rgb >> 5 & 0x040404)));
   }

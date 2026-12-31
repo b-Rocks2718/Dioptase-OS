@@ -16,7 +16,20 @@ struct MobKind mob_kinds[MOB_KINDS] = {
   /* puffcap */ {MODEL_PUFFCAP, 12, 3, 32, 21000, 62000, 3000, 90, 300, MF_LIGHT | MF_NIGHT, SFX_CLERK_CHIRP, SFX_DIG_SOFT},
   /* nightwing */ {MODEL_NIGHTWING, 11, 3, 46, 26000, 62000, 6400, 40, 200, MF_FLIES | MF_NIGHT, SFX_MOTH_CALL, SFX_MOTH_DUST},
   /* spindle */ {MODEL_SPINDLE, 13, 3, 38, 22000, 150000, 4300, 70, 200, MF_NIGHT, SFX_ROOT_GROW, SFX_BREAK_WOOD},
-  /* gnawer */ {MODEL_GNAWER, 16, 2, 34, 27000, 56000, 6900, 90, 160, 0, SFX_GNAWER_FAR, SFX_GNAWER_NEAR}};
+  /* gnawer */ {MODEL_GNAWER, 16, 2, 34, 27000, 56000, 6900, 90, 160, 0, SFX_GNAWER_FAR, SFX_GNAWER_NEAR},
+  /* still one */ {MODEL_STILL_ONE, 46, 6, 40, 24000, 128000, 5200, 90, 40, 0, SFX_STILL_MOVE, SFX_DIG_OLD_STONE},
+  /* lanternjaw */ {MODEL_LANTERNJAW, 44, 7, 46, 46000, 110000, 2400, 30, 90, MF_FLIES | MF_SWIMS, SFX_LAMP_FADE, SFX_SWIM},
+  /* furrow */ {MODEL_FURROW, 60, 6, 46, 30000, 46000, 8200, 60, 60, 0, SFX_FURROW_RUNS, SFX_DIG_SAND},
+  /* shardback */ {MODEL_SHARDBACK, 64, 6, 44, 44000, 84000, 1700, 30, 20, 0, SFX_SHARD_CURLS, SFX_DIG_CRYSTAL},
+  /* icehorn */ {MODEL_ICEHORN, 60, 6, 46, 30000, 112000, 4200, 60, 60, 0, SFX_ICE_SNORT, SFX_DIG_CRYSTAL},
+  /* bogmaw */ {MODEL_BOGMAW, 36, 4, 34, 50000, 30000, 0, 0, 0, 0, SFX_BOG_CURLS, SFX_DIG_SOFT},
+  /* cinderhound */ {MODEL_CINDERHOUND, 34, 7, 32, 22000, 62000, 7200, 130, 170, MF_LIGHT, SFX_HOUND_BARK, SFX_DIG_STONE},
+  /* slagger */ {MODEL_SLAGGER, 165, 9, 48, 46000, 170000, 2300, 34, 10, 0, SFX_SLAG_LIFTS, SFX_DIG_METAL},
+  /* wisp-mother */ {MODEL_WISP_MOTHER, 95, 8, 50, 52000, 156000, 2400, 30, 60, MF_FLIES, SFX_WISP_TOLL, SFX_DIG_CRYSTAL},
+  /* wisp */ {MODEL_WISP, 6, 5, 34, 13000, 28000, 6000, 200, 256, MF_FLIES | MF_LIGHT, SFX_WISP_SIGN, SFX_DIG_CRYSTAL},
+  /* choir */ {MODEL_CHOIR, 60, 8, 50, 30000, 130000, 5200, 60, 60, MF_FLIES, SFX_CHOIR_LOW, SFX_DIG_OLD_STONE},
+  /* hooksail */ {MODEL_HOOKSAIL, 95, 12, 38, 42000, 62000, 6600, 44, 160, MF_FLIES, SFX_SAIL_CREAKS, SFX_DIG_WOOD},
+  /* echo */ {MODEL_ECHO, 130, 12, 30, 20000, 122000, 5000, 60, 0, 0, SFX_ECHO_FORMS, SFX_DIG_SOFT}};
 
 #define GRAVITY 240
 #define FALL_MOST 32768
@@ -33,6 +46,12 @@ struct MobKind mob_kinds[MOB_KINDS] = {
 #define DUST_TIME 90                 /* ticks in the light of day */
 
 int mob_random(int n){ return fx_random(&g_seed, n); }
+
+void mob_about(int x, int y, int z, int wide, int high, int* out){
+  out[0] = x + mob_random(wide * 2 + 1) - wide;
+  out[1] = y + mob_random(high * 2 + 1) - high;
+  out[2] = z + mob_random(wide * 2 + 1) - wide;
+}
 
 /* ---- where things are ---- */
 
@@ -261,7 +280,7 @@ void mob_noise(int x, int y, int z, int loud){
 }
 
 /* Under the ground nothing reaches it. */
-int mob_hidden(struct Mob* m){ return (m->kind == MOB_GNAWER && m->model < 0) || (m->kind >= MOB_PART && m->kind < MOB_GRAZER && m->a); }
+int mob_hidden(struct Mob* m){ return ((m->kind == MOB_GNAWER || m->kind == MOB_FURROW) && m->model < 0) || (m->kind >= MOB_PART && m->kind < MOB_GRAZER && m->a); }
 
 /* ---- taking turns ---- */
 
@@ -312,7 +331,12 @@ void mob_burn(struct Mob* m){
 /* What has caught fire loses a point every half second, and one sees it. */
 static void burns(struct Mob* m){
   m->fire -= 1;
-  if (m->fire % 4 == 0) spark(m->x + mob_random(40000) - 20000, m->y + mob_random(mob_kinds[m->kind].height), m->z + mob_random(40000) - 20000, 0, 900, 0, m->fire & 4 ? 0x4AF : 0x27F, 22, 6);
+  if (m->fire % 4 == 0){
+    int at[3];
+    int half = mob_kinds[m->kind].height / 2;
+    mob_about(m->x, m->y + half, m->z, 20000, half, at);
+    spark(at[0], at[1], at[2], 0, 900, 0, m->fire & 4 ? 0x4AF : 0x27F, 22, 6);
+  }
   if (m->fire % 30) return;
   m->life -= 1;
   m->flash = 2;
@@ -343,6 +367,18 @@ int mob_hurt(struct Mob* m, int harm, int yaw, int push, int how){
   case MOB_THORNBACK: harm = thornback_hit(m, harm, yaw, how); break;
   case MOB_GNAWER: harm = gnawer_hit(m, harm); break;
   case MOB_CLODDER: harm = clodder_hit(m, harm, yaw, how); break;
+  case MOB_STILL: harm = still_hit(m, harm, how); break;
+  case MOB_LANTERNJAW: harm = lanternjaw_hit(m, harm); break;
+  case MOB_FURROW: if (m->state != MS_OPEN && m->state != MS_REEL) harm = fx_max(harm / 2, 1); break;
+  case MOB_SHARDBACK: harm = shardback_hit(m, harm, how); break;
+  case MOB_ICEHORN: harm = icehorn_hit(m, harm, yaw, how); break;
+  case MOB_BOGMAW: harm = bogmaw_hit(m, harm, how); break;
+  case MOB_CINDERHOUND: harm = hound_hit(m, harm, how); break;
+  case MOB_SLAGGER: harm = slagger_hit(m, harm, how); break;
+  case MOB_WISP_MOTHER: harm = mother_hit(m, harm); break;
+  case MOB_CHOIR: harm = choir_hit(m, harm); break;
+  case MOB_HOOKSAIL: harm = hooksail_hit(m, harm); break;
+  case MOB_ECHO: harm = echo_hit(m, harm); break;
   default: if (m->kind >= MOB_GRAZER) harm = beast_hit(m, harm);
   }
   if (harm < -1) return 0;
@@ -361,7 +397,7 @@ int mob_hurt(struct Mob* m, int harm, int yaw, int push, int how){
   m->flash = MOB_WHITE;
   dust((mx - FIX_HALF) >> FIX_SHIFT, (my - FIX_HALF) >> FIX_SHIFT, (mz - FIX_HALF) >> FIX_SHIFT, crumbs_of(m->kind), 3);
   spark_burst(mx, my, mz, 0xDEF, 5, 4200, 5);
-  sound_at(m->kind == MOB_CLODDER || m->kind == MOB_THORNBACK || m->kind == MOB_SPINDLE ? SFX_HIT_HARD : SFX_HIT, m->x, m->y, m->z, 235);
+  sound_at(m->kind == MOB_CLODDER || m->kind == MOB_STILL || m->kind == MOB_SHARDBACK || m->kind == MOB_SLAGGER ? SFX_HIT_STONE : m->kind == MOB_THORNBACK || m->kind == MOB_SPINDLE || m->kind == MOB_ICEHORN ? SFX_HIT_HARD : SFX_HIT, m->x, m->y, m->z, 235);
   sound_at(k->cry, m->x, m->y, m->z, 90);
   push = push * k->push >> 8;
   if (push){
@@ -445,7 +481,7 @@ int mob_new(int kind, int x, int y, int z){
     m->life = mob_kinds[kind].life;
     m->model = mob_kinds[kind].model;
     m->yaw = mob_random(ANGLE_COUNT);
-    if (kind != MOB_CLODDER && kind != MOB_GNAWER) m->a = mob_random(1024);     /* so that no two do the same */
+    if (kind != MOB_CLODDER && kind != MOB_GNAWER && kind != MOB_FURROW && kind != MOB_WISP_MOTHER) m->a = mob_random(1024);     /* so that no two do the same */
     return i;
   }
   return -1;
@@ -469,6 +505,8 @@ void mob_clear(void){
   webs_clear();
   beasts_clear();
   nests_clear();
+  lands_clear();
+  deep_clear();
   beast_kinds();
   shots_clear();
 }
@@ -479,15 +517,19 @@ void mob_shift(int dx, int dz){
   for (int i = 0; i < MOBS; ++i){
     mobs[i].x -= dx;
     mobs[i].z -= dz;
-    /* For most a goal is an angle; a gloomling on its way to a light keeps the place of that. */
-    if (mobs[i].kind == MOB_GLOOMLING && mobs[i].state == MS_OWN){
+    /* For most a goal is an angle; a gloomling on its way to a light keeps the place of that, and
+     * a furrow where it has heard somebody. */
+    if ((mobs[i].kind == MOB_GLOOMLING && mobs[i].state == MS_OWN) || mobs[i].kind == MOB_FURROW){
       mobs[i].goal_x -= dx;
       mobs[i].goal_z -= dz;
     }
   }
   shots_shift(dx, dz);
+  deep_shift(dx, dz);
+  echo_shift(dx, dz);
   way_shift(dx >> FIX_SHIFT, dz >> FIX_SHIFT);
   webs_shift(dx >> FIX_SHIFT, dz >> FIX_SHIFT);
+  lands_shift(dx >> FIX_SHIFT, dz >> FIX_SHIFT);
 }
 
 void mob_tile_out(int x0, int z0){
@@ -557,6 +599,64 @@ static void leave(struct Mob* m){
     mob_leaves(m, ITEM_HIDE, 2, 4, 256);
     break;
   case MOB_CLODDER: clodder_falls(m); break;
+  case MOB_STILL:
+    mob_leaves(m, BLOCK_OLD_CARVED, 1, 3, 256);
+    mob_leaves(m, ITEM_GEAR, 1, 2, 130);
+    mob_leaves(m, ITEM_CHARM + CHARM_STONE, 1, 1, 26);
+    break;
+  case MOB_LANTERNJAW:
+    mob_leaves(m, ITEM_FISH, 2, 3, 256);
+    mob_leaves(m, ITEM_LUMEN, 2, 4, 220);
+    mob_leaves(m, ITEM_CHARM + CHARM_GLOW, 1, 1, 50);
+    break;
+  case MOB_FURROW:
+    mob_leaves(m, ITEM_HIDE, 2, 4, 256);
+    mob_leaves(m, ITEM_DEW, 1, 1, 30);
+    break;
+  case MOB_SHARDBACK:
+    mob_leaves(m, ITEM_SHARD + mob_random(8), 2, 4, 256);
+    mob_leaves(m, ITEM_SHARD + mob_random(8), 1, 3, 200);
+    break;
+  case MOB_ICEHORN:
+    mob_leaves(m, ITEM_SHARD + HEART_WHITE, 2, 4, 256);
+    mob_leaves(m, ITEM_HIDE, 2, 3, 230);
+    mob_leaves(m, ITEM_ICE_ANTLER, 1, 1, 90);
+    break;
+  case MOB_BOGMAW:
+    if (m->c) mob_leaves(m, m->c, 1, 1, 256);
+    mob_leaves(m, ITEM_PEPPER, 1, 2, 230);
+    mob_leaves(m, ITEM_FIBRE, 2, 4, 230);
+    break;
+  case MOB_CINDERHOUND:
+    mob_leaves(m, ITEM_COAL, 2, 4, 256);
+    mob_leaves(m, ITEM_HIDE, 1, 2, 160);
+    mob_leaves(m, ITEM_CHARM + CHARM_EMBER, 1, 1, 12);
+    break;
+  case MOB_SLAGGER:
+    mob_leaves(m, ITEM_IRON, 3, 6, 256);
+    mob_leaves(m, ITEM_STAR, 1, 2, 150);
+    mob_leaves(m, ITEM_CINDER_BLADE, 1, 1, 26);
+    break;
+  case MOB_WISP_MOTHER:
+    mob_leaves(m, ITEM_LUMEN, 6, 10, 256);
+    mob_leaves(m, ITEM_SHARD + HEART_OPAL, 2, 4, 256);
+    mob_leaves(m, ITEM_DEW, 1, 1, 110);
+    break;
+  case MOB_WISP: mob_leaves(m, ITEM_LUMEN, 1, 1, 110); break;
+  case MOB_CHOIR:
+    mob_leaves(m, ITEM_SHARD + HEART_VIOLET, 1, 3, 256);
+    mob_leaves(m, BLOCK_BELL0 + mob_random(8), 1, 1, 150);
+    mob_leaves(m, ITEM_BELL_HAMMER, 1, 1, 18);
+    break;
+  case MOB_HOOKSAIL:
+    mob_leaves(m, ITEM_SILK, 2, 5, 256);
+    mob_leaves(m, BLOCK_SAILCLOTH, 2, 5, 220);
+    break;
+  case MOB_ECHO:
+    mob_leaves(m, ITEM_GLOOM, 4, 7, 256);
+    mob_leaves(m, ITEM_SHARD + HEART_BLACK, 1, 3, 230);
+    mob_leaves(m, ITEM_CHARM + CHARM_MOON, 1, 1, 36);
+    break;
   default:
     if (m->kind >= MOB_GRAZER) beast_leaves(m);
     break;
@@ -571,18 +671,20 @@ static void leave(struct Mob* m){
 /* It is flung by the last blow, and where it comes down it bursts. 1: it is over. */
 #define DIES_LATEST 26
 static int die(struct Mob* m){
-  if (m->kind == MOB_CLODDER){
+  if (m->kind == MOB_CLODDER || m->kind == MOB_BOGMAW){
+    if (m->kind == MOB_BOGMAW) spark_burst(m->x, m->y + 20000, m->z, 0x395, 30, 5600, 0);
     leave(m);
     return 1;
   }
   mob_move(m);
   m->flash = (short)(m->time & 2);
+  if (m->kind == MOB_FURROW) m->model = MODEL_FURROW;
   if (!(m->ground && m->time > 5) && !m->wall && m->time < DIES_LATEST) return 0;
   int x = m->x;
   int y = m->y + mob_kinds[m->kind].height / 2;
   int z = m->z;
-  static short colours[9] = {0x456, 0x635, 0x567, 0x858, 0x346, 0x36C, 0x425, 0x456, 0x345};
-  int colour = colours[m->kind < 9 ? m->kind : 0];
+  static short colours[22] = {0x456, 0x635, 0x567, 0x858, 0x346, 0x36C, 0x425, 0x456, 0x345, 0x889, 0x543, 0x5AD, 0xE9C, 0xFEC, 0x395, 0x48F, 0x59D, 0xFEB, 0xFEB, 0x9CE, 0x547, 0xF6A};
+  int colour = colours[m->kind < 22 ? m->kind : 0];
   spark_burst(x, y, z, colour, 20, 5600, 0);
   spark_burst(x, y, z, 0xBCE, 9, 7000, 0);
   spark_trace(x, y, z, 0xBEF, 22);
@@ -606,6 +708,19 @@ static void turn(struct Mob* m){
   case MOB_THORNBACK: thornback_turn(m); break;
   case MOB_GNAWER: gnawer_turn(m); break;
   case MOB_CLODDER: clodder_turn(m); break;
+  case MOB_STILL: still_turn(m); break;
+  case MOB_LANTERNJAW: lanternjaw_turn(m); break;
+  case MOB_FURROW: furrow_turn(m); break;
+  case MOB_SHARDBACK: shardback_turn(m); break;
+  case MOB_ICEHORN: icehorn_turn(m); break;
+  case MOB_BOGMAW: bogmaw_turn(m); break;
+  case MOB_CINDERHOUND: hound_turn(m); break;
+  case MOB_SLAGGER: slagger_turn(m); break;
+  case MOB_WISP_MOTHER: mother_turn(m); break;
+  case MOB_WISP: wisp_turn(m); break;
+  case MOB_CHOIR: choir_turn(m); break;
+  case MOB_HOOKSAIL: hooksail_turn(m); break;
+  case MOB_ECHO: echo_turn(m); break;
   default: if (m->kind >= MOB_GRAZER) beast_turn(m);
   }
 }
@@ -629,7 +744,11 @@ void mob_tick(void){
     }
     if (m->slow > 0){
       m->slow -= 1;
-      if (g_ticks % 6 == 0) spark(m->x, m->y + mob_kinds[m->kind].height, m->z, mob_random(1200) - 600, -300, mob_random(1200) - 600, 0xFEC, 24, 3);
+      if (g_ticks % 6 == 0){
+        int at[3];
+        mob_about(m->x, m->y + mob_kinds[m->kind].height, m->z, 20000, 1, at);
+        spark(at[0], at[1], at[2], 0, -300, 0, 0xFEC, 24, 3);
+      }
     }
     if (m->fire > 0 && m->state != MS_DIES) burns(m);
     m->time += 1;
@@ -637,12 +756,15 @@ void mob_tick(void){
     if (m->kind && (mob_kinds[m->kind].flags & MF_NIGHT) && ((g_ticks + i) & 7) == 0) daylight(m);
   }
   mob_come();
+  lands_come();
   beast_come();
   apart();
   way_tick();
   shots_tick();
   webs_tick();
   nests_tick();
+  lands_tick();
+  deep_tick();
 }
 
 /* ---- the picture ---- */
@@ -709,8 +831,21 @@ void mob_draw(struct Frame* f){
     }
     if (m->kind == MOB_CLODDER) clodder_draw(f, m, x, z);
     if (m->kind == MOB_GNAWER) gnawer_draw(f, m);
-    mob_model(f, m->model, m->pose, x, m->y, z, m->yaw, m->flash ? HUE_FLASH : HUE_OWN, m->flash ? 255 : m->bright);
+    if (m->kind == MOB_FURROW) furrow_draw(f, m);
+    if (m->kind == MOB_SHARDBACK) shardback_draw(f, m);
+    if (m->kind == MOB_ICEHORN) icehorn_draw(f, m);
+    if (m->kind == MOB_BOGMAW) bogmaw_draw(f, m);
+    if (m->kind == MOB_SLAGGER) slagger_draw(f, m);
+    if (m->kind == MOB_WISP_MOTHER) mother_draw(f, m);
+    if (m->kind == MOB_WISP && m->state != MS_DIES) wisp_draw(f, m);
+    if (m->kind == MOB_CHOIR) choir_draw(f, m);
+    if (m->kind == MOB_ECHO) echo_draw(f, m);
+    /* What is of ice shines cold, whatever light falls on it. */
+    int hue = m->flash ? HUE_FLASH : m->kind == MOB_ICEHORN ? HUE_ICE : m->kind == MOB_ECHO ? HUE_VIOLET : HUE_OWN;
+    mob_model(f, m->model, m->pose, x, m->y, z, m->yaw, hue, m->flash ? 255 : m->bright);
     if (m->state == MS_REEL) reel_lights(f, m);
   }
   shots_draw(f);
+  lands_draw(f);
+  deep_draw(f);
 }

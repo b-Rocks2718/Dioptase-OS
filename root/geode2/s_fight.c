@@ -195,7 +195,11 @@ static void lightning(int harm){
     if (best < 0) return;
     struct Mob* m = &mobs[best];
     int to_y = m->y + mob_kinds[m->kind].height / 2;
-    for (int i = 0; i < 9; ++i) spark(x + (m->x - x) / 8 * i + mob_random(16000) - 8000, y + (to_y - y) / 8 * i + mob_random(16000) - 8000, z + (m->z - z) / 8 * i + mob_random(16000) - 8000, 0, 0, 0, 0xAEF, 12, 6);
+    for (int i = 0; i < 9; ++i){
+      int at[3];
+      mob_about(x + (m->x - x) / 8 * i, y + (to_y - y) / 8 * i, z + (m->z - z) / 8 * i, 8000, 8000, at);
+      spark(at[0], at[1], at[2], 0, 0, 0, 0xAEF, 12, 6);
+    }
     x = m->x;
     y = to_y;
     z = m->z;
@@ -235,6 +239,7 @@ static void wave_dust(void){
 }
 
 static void hits(struct Blow* b){
+  echo_struck();
   int harm;
   int grade;
   weapon(&harm, &grade);
@@ -273,7 +278,7 @@ static void blow_tick(void){
     return;
   }
   blow_time += 1;
-  if (blow_time == fx_max(b->hit - 4, 1)) audio_effect(held == KIND_HAMMER || blow == BLOW_TURN ? SFX_SWISH_HEAVY : SFX_SWISH, 180);
+  if (blow_time == fx_max(b->hit - 4, 1)) audio_effect(held == KIND_HAMMER || blow == BLOW_TURN ? SFX_SWISH_HEAVY : held == KIND_SPEAR ? SFX_SPEAR_THRUST : SFX_SWISH, 180);
   if (blow == BLOW_LUNGE && blow_time >= 4 && blow_time < 4 + LUNGE_TIME){
     pl.vx = fx_mul(fx_cos(pl.yaw >> 4), LUNGE_SPEED);
     pl.vz = fx_mul(fx_sin(pl.yaw >> 4), LUNGE_SPEED);

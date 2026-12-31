@@ -96,7 +96,11 @@ void clodder_turn(struct Mob* m){
     int x = m->x >> FIX_SHIFT;
     int y = m->y >> FIX_SHIFT;
     int z = m->z >> FIX_SHIFT;
-    if (m->time % 5 == 0) dust(x + mob_random(3) - 1, y, z + mob_random(3) - 1, LEG_BLOCK(m), 4);
+    if (m->time % 5 == 0){
+      int at[3];
+      mob_about(x, y, z, 1, 0, at);
+      dust(at[0], at[1], at[2], LEG_BLOCK(m), 4);
+    }
     if (m->time == 1) sound_at(SFX_CLOD_RISE, m->x, m->y, m->z, 255);
     if (m->time % 24 == 1){
       if (far < 12 << FIX_SHIFT) g_quake = fx_max(g_quake, 14);
@@ -251,7 +255,9 @@ static void loses(struct Mob* m, int i, int yaw, int push){
   int z;
   stand(m);
   limb_at(m, &limbs[i], &x, &y, &z);
-  lump_new(block_of(m, i), x, y, z, fx_mul(fx_cos(yaw), push) + mob_random(3000) - 1500, 3600 + mob_random(1600), fx_mul(fx_sin(yaw), push) + mob_random(3000) - 1500);
+  int v[3];
+  mob_about(fx_mul(fx_cos(yaw), push), 4400, fx_mul(fx_sin(yaw), push), 1500, 800, v);
+  lump_new(block_of(m, i), x, y, z, v[0], v[1], v[2]);
   dust((x - FIX_HALF) >> FIX_SHIFT, y >> FIX_SHIFT, (z - FIX_HALF) >> FIX_SHIFT, block_of(m, i), 6);
   sound_at(SFX_BREAK_SOFT + hand_voice(block_of(m, i)), x, y, z, 230);
 }

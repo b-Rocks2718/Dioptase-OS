@@ -38,8 +38,11 @@ void air_sea(int height, int colour);
 
 /* The eye is under water, or not. */
 void air_water(int under);
-/* How far one sees in the open, before air_world: as in the sandbox (1) or the story (0). */
-void air_far(int sand);
+/* How far one sees in the open: so many blocks in the sandbox, or as in the story (0). The fog
+ * follows with air_day. */
+void air_far(int blocks);
+/* So many blocks. */
+int air_sees(void);
 
 /* The radius of the player's lamp in blocks, 16.16; 12 is what its curve is made for. */
 void air_lamp(int radius);

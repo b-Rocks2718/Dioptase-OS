@@ -41,6 +41,7 @@ int sand_hurt(int points, int from_x, int from_z, int push){
     pl.vy = fx_max(pl.vy, push >> 1);
     pl.ground = 0;
   }
+  audio_effect(SFX_PLAYER_HURT, 220);
   audio_moment(MOMENT_HURT, 0);
   if (!sb.health){
     pl.lost = 1;
@@ -76,12 +77,12 @@ int sand_eat(int item){
     sb.most = fx_min(sb.most + 2, MOST_HEALTH);
     sb.health = sb.most;
     spark_burst(pl.x, pl.y + FIX_ONE, pl.z, 0xFEA, 40, 5200, 6);
-    audio_effect(SFX_LAMP_RUSH, 200);
+    audio_effect(SFX_DRINK, 200);
     return 1;
   }
   sand_heal(it->value);
   for (int i = 0; i < BITES; ++i) if (bites[i].item == item) sb.boon[bites[i].boon] = BOON_TIME;
-  audio_effect(SFX_DROP_0, 120);
+  audio_effect(SFX_EAT, 180);
   return 1;
 }
 
@@ -122,7 +123,7 @@ void health_put(void){
 
 /* How hard one has come down, once the feet, water or something to hold on to are there. */
 static void land(void){
-  int held = pl.wet || pl.climbing || pl.flying || pl.glide || pl.lost;
+  int held = guard_carries() || pl.wet || pl.climbing || pl.flying || pl.glide || pl.lost;
   if (!pl.ground && !held && pl.vy <= 0) return;
   int fell = (top - pl.y) >> FIX_SHIFT;
   top = pl.y;
@@ -131,6 +132,33 @@ static void land(void){
   int soft = on == BLOCK_CLOUD || on == BLOCK_THATCH || on == BLOCK_SNOW || (g_blocks[on].flags & BF_CLIMB);
   audio_effect(SFX_LAND, 200);
   if (!soft) sand_hurt(fell - FALL_FREE, pl.x, pl.z, 0);
+}
+
+/* At the Edge there is nothing below. Whoever falls is back where they stood last with ground all
+ * around them, a little weaker for it. */
+#define CAUGHT_AT 8                  /* blocks over y 0 */
+static struct Where stood;
+static void catch_fall(void){
+  int x = pl.x >> FIX_SHIFT;
+  int y = pl.y >> FIX_SHIFT;
+  int z = pl.z >> FIX_SHIFT;
+  if (pl.lost) return;
+  if (pl.ground && y > CAUGHT_AT + 2){
+    int all = (g_blocks[world_get(x, y - 1, z)].flags & BF_SOLID) != 0;
+    for (int i = 0; i < 4; ++i) all &= (g_blocks[world_get(x + (i == 0) - (i == 1), y - 1, z + (i == 2) - (i == 3))].flags & BF_SOLID) != 0;
+    if (all) where_is(&stood, x, y, z);
+    return;
+  }
+  if (y >= CAUGHT_AT || pl.flying) return;
+  if (stood.realm != SB_EDGE || !where_at(&stood, &x, &y, &z)){
+    x = -win_x;
+    y = terra_height(0, 4);
+    z = 4 - win_z;
+  }
+  player_place((x << FIX_SHIFT) + FIX_HALF, y << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, pl.yaw);
+  if (sb.mode != SB_CREATIVE && sb.health > 3) sb.health -= 2;
+  spark_burst(pl.x, pl.y + FIX_ONE, pl.z, 0xFCB, 50, 7000, 6);
+  audio_effect(SFX_TRAVEL, 150);
 }
 
 void health_tick(void){
@@ -147,11 +175,7 @@ void health_tick(void){
     sand_hurt(1, pl.x, pl.z, 0);
     prick = PRICK_PACE;
   }
-  /* Fallen out of the world, at the Edge. */
-  if (pl.y < -8 * FIX_ONE && !pl.lost){
-    sb.health = 0;
-    pl.lost = 1;
-  }
+  if (win_realm == SB_EDGE) catch_fall();
 }
 
 /* ---- sleep ---- */

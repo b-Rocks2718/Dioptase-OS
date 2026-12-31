@@ -14,6 +14,7 @@
 #include "game.h"
 #include "sand.h"
 #include "plat.h"
+#include "air.h"
 #include "far.h"
 
 #define NET 64                       /* cells along each side of a net */
@@ -23,7 +24,9 @@
 #define LAYERS 3
 #define ALL_HEADINGS 1536            /* LAYERS * HEADINGS */
 #define TURNS 8                      /* headings looked at in a tick */
-/* From where to where a layer goes, in blocks: the first begins behind the last real ones. */
+/* From where to where a layer goes, in blocks: the first begins BEHIND the last real ones, however
+ * far one sees these. */
+#define BEHIND 4
 static short layer_from[LAYERS] = {104, 200, 448};
 static short layer_to[LAYERS] = {192, 416, 992};
 static unsigned char layer_net[LAYERS] = {0, 1, 1};
@@ -50,7 +53,7 @@ static int seen_Z;
 int far_init(void){
   outline = (struct Outline*)plat_shared_pages(sizeof(struct Outline));
   nets = (struct Net*)plat_alloc(2 * sizeof(struct Net));
-  return outline && nets ? 0 : -1;
+  return outline && nets && !deep_far_init() ? 0 : -1;
 }
 
 /* The height of the land in a cell of a net, 1 << shift blocks wide. */
@@ -110,18 +113,32 @@ static void look_along(int layer, int i){
 static void heading(int i){ for (int layer = 0; layer < LAYERS; ++layer) look_along(layer, i); }
 
 void far_open(void){
+  far_again();
+  if (outline->on == FAR_DEEP){
+    deep_far_open();
+    return;
+  }
   /* Another land may stand under the same numbers. */
   for (int k = 0; k < 2; ++k) for (int i = 0; i < NET_CELLS; ++i) nets[k].tag[i] = 0;
-  left = 0;
-  seen_y = -100;                     /* as if one had moved */
   if (!outline->on) return;
   for (int i = 0; i < HEADINGS; ++i) heading(i);
+}
+
+void far_again(void){
+  layer_from[0] = (short)(air_sees() + BEHIND);
+  deep_far_from(layer_from[0]);
+  left = 0;
+  seen_y = -100;                     /* as if one had moved */
 }
 
 /* Which point of a layer stands highest changes only for somebody who moves: a round of all
  * headings for every two blocks at the most. */
 void far_tick(void){
   if (!outline->on) return;
+  if (outline->on == FAR_DEEP){
+    deep_far_tick();
+    return;
+  }
   if (!left){
     int X = win_x + (pl.x >> FIX_SHIFT);
     int Z = win_z + (pl.z >> FIX_SHIFT);
@@ -181,6 +198,10 @@ static int next_free(unsigned short* out, int r, int row1){
 
 void far_column(struct View* v, int angle, int length, unsigned short* out, unsigned short* deep, int row0, int row1, int deep_as){
   if (!outline || !outline->on || v->sky_only) return;
+  if (outline->on == FAR_DEEP){
+    deep_far_column(v, angle, length, out, deep, row0, row1, deep_as);
+    return;
+  }
   int eye = v->eye_y >> 8;
   int near = row_under(v, FXMUL(steep(0, eye, angle), length), row0, row1);
   int middle = row_under(v, FXMUL(steep(1, eye, angle), length), row0, near);
@@ -197,7 +218,7 @@ void far_column(struct View* v, int angle, int length, unsigned short* out, unsi
     out[r] = mist[fx_min((r - top) >> 1, RIDGE_STEPS - 1)];
     deep[r] = (unsigned short)deep_as;
   }
-  int odd = (int)((unsigned)(int)out >> FAN_COL_SHIFT & 1);
+  int odd = (int)((unsigned)(int)out >> (FAN_COL_SHIFT + 1) & 1);       /* the renderer lets two columns share a ray */
   int r = near;
   while ((r = next_free(out, r, row1)) < row1){
     do {

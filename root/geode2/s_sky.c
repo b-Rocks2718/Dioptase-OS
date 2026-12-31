@@ -56,20 +56,26 @@ struct Deep {
   int above;
   int below;
   int light;
+  int dim;                           /* how much of it there is, 256 for DIM */
 };
 #define DEEP_FIRST BIOME_GLOW_FOREST
 #define DEEPS 9
 static struct Deep deeps[DEEPS] = {
-  {0x103C48, 0x1E7070, 0x06141C, 0x0A2830, 0x70D8D0},
-  {0x501C14, 0xA84418, 0x1C0808, 0x702808, 0xF0A078},
-  {0x30285C, 0x6450A0, 0x0E0A20, 0x1C1838, 0xB8A8F0},
-  {0x5C5044, 0x988468, 0x1C1814, 0x4C4238, 0xF0DCC0},
-  {0x1C4474, 0x4488B8, 0x0A1830, 0x183C60, 0x90C8F8},
-  {0x243840, 0x4C6C70, 0x0A1014, 0x141E22, 0xB0D0C8},
-  {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0},
-  {0x080414, 0x100A24, 0x040210, 0x020108, 0xA8A0E8}};
+  {0x103C48, 0x2C9C90, 0x06141C, 0x0A2830, 0x70D8D0, 60},
+  {0x501C14, 0xE06820, 0x1C0808, 0x702808, 0xF0A078, 64},
+  {0x30285C, 0x8C70D8, 0x0E0A20, 0x1C1838, 0xB8A8F0, 96},
+  {0x483E3C, 0xB8A484, 0x181414, 0x3C3432, 0xF0EAE4, 256},
+  {0x1C4474, 0x60B0E0, 0x0A1830, 0x183C60, 0x90C8F8, 96},
+  {0x243840, 0x709C98, 0x0A1014, 0x141E22, 0xB0D0C8, 108},
+  {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0},
+  {0x140F30, 0x140F30, 0x0A081C, 0x06040E, 0xC4C0F4, 214}};
+/* The Edge once its star shines. */
+#define EDGE_DIM 84                  /* the light on what lies in shadow there, for DIM */
+#define EDGE_CLEAR 50
+static struct Deep edge_day = {0xD0A898, 0xF0C088, 0x283878, 0x4858A0, 0xFFF0DC, 256};
+#define STAR_SHINES (sb.beaten >> 8 & 1)
 static struct Deep deep_now;
-#define DIM 40                       /* how bright that light is, of 255 */
+#define DIM 190                      /* how bright that light is, of 255 */
 
 #define STEP_DAY 12                  /* so much brighter or darker at a time */
 #define STEP_GAP 150                 /* ticks from one step to the next, at least */
@@ -115,7 +121,7 @@ static void sky_now(struct Hour* out){
   out->water = mixed(a->water, b->water, t);
   out->sun = mixed(a->sun, b->sun, t);
   if (win_realm != SB_SURFACE){
-    out->day = 256;
+    out->day = deep_now.dim;
     out->sun = deep_now.light;
   }
 }
@@ -126,7 +132,15 @@ static void colour_deep(void){
   int share = guard_air(&hall);
   air_sky(mixed(deep_now.below, hall, share), mixed(deep_now.level, hall, share), mixed(deep_now.above, hall, share), mixed(deep_now.level, 0x04121C, 128));
   tables_glow(mixed(deep_now.glow, hall, share));
-  far_show(0);
+  far_show(win_realm == SB_HOLLOW && !g_lighting->under ? FAR_DEEP : 0);
+  if (win_realm != SB_HOLLOW) return;
+  int glow[6];
+  int shine[6];
+  for (int i = 0; i < 6; ++i){
+    glow[i] = mixed(deeps[i].glow, hall, share);
+    shine[i] = mixed(deeps[i].light, 0xFFFFFF, 40);
+  }
+  deep_far_colours(mixed(deep_now.level, hall, share), mixed(deep_now.above, hall, share), mixed(deep_now.below, hall, share), mixed(deep_now.glow, hall, share), glow, shine);
 }
 
 /* Give the air the colours of this moment. */
@@ -164,13 +178,14 @@ int sky_night(void){
 static void feel(void){
   int land = terra_biome(win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT));
   if (win_realm != SB_SURFACE){
-    struct Deep* to = &deeps[fx_clamp(land - DEEP_FIRST, 0, DEEPS - 1)];
+    struct Deep* to = win_realm == SB_EDGE && STAR_SHINES ? &edge_day : &deeps[fx_clamp(land - DEEP_FIRST, 0, DEEPS - 1)];
     deep = 0;
     deep_now.level = mixed(deep_now.level, to->level, 48);
     deep_now.glow = mixed(deep_now.glow, to->glow, 48);
     deep_now.above = mixed(deep_now.above, to->above, 48);
     deep_now.below = mixed(deep_now.below, to->below, 48);
     deep_now.light = mixed(deep_now.light, to->light, 48);
+    deep_now.dim += (to->dim - deep_now.dim) / 4;
     return;
   }
   int cell = CELL(pl.x >> FIX_SHIFT, pl.z >> FIX_SHIFT);
@@ -193,15 +208,17 @@ void sky_hour(int time){
 void sky_begin(void){
   struct Hour h;
   sky_now(&h);
-  day_goal = h.day;
-  stepped = g_ticks;
-  g_lighting->sun[0] = (unsigned char)(win_realm == SB_SURFACE ? curve_sun[0] : DIM);
-  g_lighting->curves += 1;
-  for (int r = 0; r < 4; ++r) g_lighting->awake[r] = h.day;
   deep = 0;
   tint_share = 0;
   for (int i = 0; i < 30; ++i) feel();
   sky_now(&h);
+  day_goal = h.day;
+  stepped = g_ticks;
+  g_lighting->sun[0] = (unsigned char)(win_realm == SB_SURFACE ? curve_sun[0] : win_realm == SB_HOLLOW ? DIM : EDGE_DIM);
+  /* The air at the Edge is clear: what one has torn loose is seen from the other side. */
+  tables_fog_full(air_sees() - SAND_FOG_LESS + (win_realm == SB_EDGE ? EDGE_CLEAR : 0), air_sees());
+  g_lighting->curves += 1;
+  for (int r = 0; r < 4; ++r) g_lighting->awake[r] = h.day;
   colour_air(&h);
   colour_sun(&h, 1);
   far_open();
@@ -272,9 +289,92 @@ static void sky_spot(struct Frame* f, int dx, int dy, int dz, int size, int colo
   s->over = 0;
 }
 
+#define EDGE_STARS 130
+static int edge_dir[390];            /* all round, below as well */
+static void strew_edge(void){
+  unsigned rng = 0x7A11E5u;
+  for (int i = 0; i < EDGE_STARS; ++i){
+    int yaw = (int)(fx_rand(&rng) & ANGLE_MASK);
+    int up = fx_random(&rng, FIX_ONE * 2) - FIX_ONE;                     /* evenly over the ball */
+    int flat = (int)fx_isqrt((unsigned)(FIX_ONE - fx_mul(up, up))) << 8;
+    edge_dir[i * 3] = fx_mul(fx_cos(yaw), flat);
+    edge_dir[i * 3 + 1] = up;
+    edge_dir[i * 3 + 2] = fx_mul(fx_sin(yaw), flat);
+  }
+}
+
+/* The star of the Edge over its disc (terra_edge.c): dark, with a thin ring of light around it;
+ * and what it is when it shines. */
+#define STAR_X 0
+#define STAR_Y 94
+#define STAR_Z 84
+#define STAR_ROUND 9
+#define RING_SPOTS 40
+static void edge_star(struct Frame* f){
+  int dx = (STAR_X - win_x << FIX_SHIFT) + FIX_HALF - f->cam.x;
+  int dy = (STAR_Y << FIX_SHIFT) - f->cam.y;
+  int dz = (STAR_Z - win_z << FIX_SHIFT) + FIX_HALF - f->cam.z;
+  int flat = fx_max(fx_hypot(dx, dz), FIX_ONE);
+  int away = fx_hypot(flat, dy);
+  int most = g_lighting->view_dist - 6 * FIX_ONE;
+  int part = away > most ? fx_div(most, away) : FIX_ONE;                /* farther than one sees it stands nearer and is smaller */
+  int x = f->cam.x + fx_mul(dx, part);
+  int y = f->cam.y + fx_mul(dy, part);
+  int z = f->cam.z + fx_mul(dz, part);
+  /* Across the line of sight: level to the right, and upwards. */
+  int rx = -fx_div(dz, flat);
+  int rz = fx_div(dx, flat);
+  int rise = fx_div(dy, away);
+  int ux = -fx_mul(rz, rise);
+  int uy = fx_div(flat, away);
+  int uz = fx_mul(rx, rise);
+  int count = STAR_SHINES ? 3 : RING_SPOTS;
+  /* The ball: squares of black over each other. */
+  if (!STAR_SHINES) for (int i = 0; i < 17 && f->spots < SPOTS_MAX; ++i){
+    struct Spot* s = &f->spot[f->spots++];
+    int c = i ? fx_mul(fx_cos(i * 512 + (i > 8) * 256) * (i > 8 ? 13 : 10) / 2, part) : 0;
+    int u = i ? fx_mul(fx_sin(i * 512 + (i > 8) * 256) * (i > 8 ? 13 : 10) / 2, part) : 0;
+    s->x = x + fx_mul(rx, c) + fx_mul(ux, u);
+    s->y = y + fx_mul(uy, u);
+    s->z = z + fx_mul(rz, c) + fx_mul(uz, u);
+    s->size = (short)fx_mul(i > 8 ? 60 : i ? 100 : 190, part);
+    s->colour = 0;
+    s->glow = 0;
+    s->over = 0;
+  }
+  static short sizes[3] = {720, 420, 230};
+  static short tones[3] = {0x7BE, 0xBDF, 0xFFF};
+  for (int i = 0; i < count && f->spots < SPOTS_MAX; ++i){
+    struct Spot* s = &f->spot[f->spots++];
+    int a = i * ANGLE_COUNT / RING_SPOTS;
+    int c = STAR_SHINES ? 0 : fx_mul(fx_cos(a) * STAR_ROUND, part);
+    int u = STAR_SHINES ? 0 : fx_mul(fx_sin(a) * STAR_ROUND, part);
+    int beat = fx_sin(a * 3 + g_ticks * 5 & ANGLE_MASK) >> 14;           /* light runs round in it, slowly */
+    s->x = x + fx_mul(rx, c) + fx_mul(ux, u);
+    s->y = y + fx_mul(uy, u);
+    s->z = z + fx_mul(rz, c) + fx_mul(uz, u);
+    s->size = (short)fx_max(fx_mul(STAR_SHINES ? sizes[i] : 42, part), 8);
+    s->colour = STAR_SHINES ? tones[i] : (short)(i & 1 ? 0xDEF : 0xFDC);
+    s->glow = (short)(STAR_SHINES ? 8 : 5 + beat);
+    s->over = 0;
+  }
+}
+
+static void edge_sky(struct Frame* f){
+  static short tones[4] = {0xFFF, 0xFDC, 0xDEF, 0xFCE};
+  if (!edge_dir[1]) strew_edge();
+  int glow = STAR_SHINES ? 2 : 5;
+  for (int i = 0; i < EDGE_STARS; ++i){
+    int beat = fx_sin((g_ticks * 7 + i * 971) & ANGLE_MASK) >> 14;
+    sky_spot(f, edge_dir[i * 3], edge_dir[i * 3 + 1], edge_dir[i * 3 + 2], i % 9 ? 26 + (i & 15) : 60, tones[i & 3], fx_clamp(glow + beat, 1, 8));
+  }
+  edge_star(f);
+}
+
 void sky_draw(struct Frame* f){
   static short tones[6] = {0xFFF, 0xEFF, 0xDFE, 0xFED, 0xCDF, 0xFFD};
   weather_draw(f);
+  if (win_realm == SB_EDGE) edge_sky(f);
   if (win_realm != SB_SURFACE || deep > 200 || g_lighting->under || weather_cloud() > 215) return;
   if (!stars_ready) strew_stars();
   /* The sun goes round in the day's two thirds, the moon in the rest, both aslant. */

@@ -98,13 +98,13 @@ $(HOST_DIR)/play: $(HOST_PLAY) $(HOST_DEPS)
 	mkdir -p $(@D)
 	tools/host/build.sh $@ $(HOST_PLAY)
 
-# Give each tour its own save directory. The tours "life" and "free" change worlds themselves.
+# Give each tour its own save directory. The tour "life" changes worlds itself.
 tests: host
 	$(PYTHON) -m unittest discover -s tools
 	@set -e; failed=0; for script in tools/tours/*.txt; do \
 		name=$${script##*/}; name=$${name%.txt}; \
 		out=$(HOST_DIR)/tours/$$name; mkdir -p "$$out"; \
-		world=$$name; case $$name in life|free) world=island;; esac; \
+		world=$$name; case $$name in life) world=island;; esac; \
 		echo "Tour $$script"; \
 		$(HOST_DIR)/play -world "$$world" -save "$$out" -pics "$$out" "$$script" || failed=1; \
 	done; exit $$failed

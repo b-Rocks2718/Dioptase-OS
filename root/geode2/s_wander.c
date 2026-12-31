@@ -88,12 +88,13 @@ static void sum_up(unsigned* out){
   }
 }
 
-/* Let everything arrive: tiles, light, current, and water that runs. What has run into the
- * window from a tile that is gone would go on; so all of it is asked whether it still has a
- * spring. */
+/* Let everything arrive: tiles, light, current, water that runs, and roots whose seed is gone.
+ * What has run into the window from a tile that is gone would go on; so all of it is asked
+ * whether it still has a spring. */
 static void arrive(void){
   int pieces = win_pieces;
   win_pieces = 100000;
+  sim_settle();
   for (int round = 0; round < 2; ++round){
     if (round) water_again(0, 0, WORLD_W - 1, WORLD_W - 1);
     int i = 0;
@@ -113,9 +114,9 @@ static void arrive(void){
   crew_job(JOB_FACES, 0, WORLD_W / 2);
 }
 
-/* The highest solid block near a height. */
+/* The highest solid block of a column; in the Hollow the one under the open cavern. */
 static int ground(int x, int z){
-  int y = WORLD_H - 4;
+  int y = win_realm == SB_HOLLOW ? 76 : WORLD_H - 4;
   while (y > 2 && !(g_blocks[world_get(x, y, z)].flags & BF_SOLID)) y -= 1;
   return y;
 }

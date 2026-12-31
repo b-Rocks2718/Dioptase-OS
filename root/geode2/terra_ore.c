@@ -166,6 +166,7 @@ static void ball_column(struct Geode* g, int x, int z, unsigned char* col){
 }
 
 int terra_geode(int X, int y, int Z, int* out){
+  if (terra_realm == SB_EDGE) return -1;
   int at[3];
   for (int c = FIRST; c < FIRST + COLOURS; ++c){
     if (!geode_nearest(c, X, Z, 30, at) || fx_abs(at[1] - y) > 40) continue;

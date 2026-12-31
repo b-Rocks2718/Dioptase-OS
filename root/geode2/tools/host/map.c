@@ -9,12 +9,21 @@
  *   map SEED start                          where a new game begins, and what is around
  *   map SEED lands [N]                     the lands around the middle, N each way
  *   map SEED spot X Z                      the nearest place to that with nothing overhead: X Z y
+ *   map SEED vista X Z                     somewhere near there with a wide view: X Z y YAW,YAW,YAW; with
+ *                                           a height after it, not below that
+ *   map SEED feet X Z                      where one gets on foot from there, and whether back
+ *   map SEED slab X y Z                    what is solid around a place at one height
+ *   map SEED col X Z                       what a column is made of
+ *   map eSEED leaps                         the Edge: where one gets by leaping from the gate
  *   map SEED test N [X Z]                  N tiles come out the same alone and in any company; and
  *                                           how much is hollow, what floats, what would leak
  *   map SEED halls [N]                     the halls under it and where they open; its geodes
  *   map SEED view X y Z FAR                 where to stand, about FAR blocks away, to see that place:
  *                                           X Z yaw pitch y
  *   map N starts                            is there room to stand at the start of the first N seeds?
+ *   map N reach                             how far those who begin there have to go: to each kind of
+ *                                           geode and place on the Surface, and in the Hollow from
+ *                                           where the nearest gate leads
  *   map SEED X Z SIDE count                 how much of each biome there is
  *
  * A seed with an h before it (h7) means the Hollow, one with an e the Edge.
@@ -51,6 +60,52 @@ static void write_out(char* name, int high){
   fclose(f);
 }
 
+#define KINDS 15
+#define LANDS_ASKED 60
+static char* kinds[KINDS] = {"green geode", "blue geode", "white geode", "yellow geode", "violet geode", "red geode", "opal geode", "black geode", "gate", "tower", "temple", "hall", "workshop", "wreck", "camp"};
+static int reach[KINDS + 1][LANDS_ASKED];
+
+/* How far it is from a place to the nearest of each kind, into a column of reach[]; which kinds:
+ * bits. The gate's place goes to gate[]. */
+static void ask_reach(int which, int X, int Z, int column, int* gate){
+  for (int k = 0; k < KINDS; ++k){
+    if (!(which >> k & 1)) continue;
+    int at[3];
+    int there = terra_nearest(k, X, Z, 4000, at);
+    int far = there ? fx_hypot((at[0] - X) << 4, (at[2] - Z) << 4) >> 4 : 9999;
+    int row = k == PLACE_GATE && which < 256 + 256 && !(which & 15) ? KINDS : k;
+    reach[row][column] = far;
+    if (k == PLACE_GATE && gate){
+      gate[0] = there ? at[0] : X;
+      gate[1] = there ? at[2] : Z;
+    }
+  }
+}
+
+/* map N reach */
+static void tell_reach(int n){
+  n = fx_min(n, LANDS_ASKED);
+  for (int i = 0; i < n; ++i){
+    unsigned seed = (unsigned)i * 7919u;
+    int X, y, Z, yaw;
+    int gate[2];
+    terra_begin(SB_SURFACE, seed);
+    terra_start(&X, &y, &Z, &yaw);
+    ask_reach(0x7F0F, X, Z, i, gate);
+    terra_begin(SB_HOLLOW, seed);
+    ask_reach(0x1F0, gate[0] / 4, gate[1] / 4, i, 0);
+  }
+  for (int k = 0; k <= KINDS; ++k){
+    int* r = reach[k];
+    for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) if (r[j] < r[i]){
+      int t = r[i];
+      r[i] = r[j];
+      r[j] = t;
+    }
+    printf("%-14s nearest %5d   half of them within %5d   nine in ten %5d   farthest %5d\n", k == KINDS ? "Hollow's gate" : kinds[k], r[0], r[n / 2], r[n * 9 / 10], r[n - 1]);
+  }
+}
+
 /* The mean colour of every block seen from above, from the pictures (data/sand.dat). */
 static int sand_ink[256];
 static void colours_of(char* path){
@@ -82,6 +137,9 @@ static unsigned sum_of(int tx, int tz){
 
 /* A block of the window of tiles in memory. */
 static int block_at(int X, int y, int Z){ return win_column(TILE_OF(X), TILE_OF(Z), X - TILE_OF(X) * TILE_CELLS, Z - TILE_OF(Z) * TILE_CELLS)[y]; }
+
+static int free_at(int X, int y, int Z){ return !(g_blocks[block_at(X, y, Z)].flags & BF_SOLID) && block_at(X, y, Z) != BLOCK_LAVA; }
+static int foot_at(int X, int y, int Z){ return y > 1 && y < 126 && free_at(X, y, Z) && free_at(X, y + 1, Z) && (g_blocks[block_at(X, y - 1, Z)].flags & BF_SOLID); }
 
 static int test(unsigned seed, int n, int X, int Z){
   unsigned rng = seed * 77u + 5u;
@@ -154,7 +212,7 @@ static int test(unsigned seed, int n, int X, int Z){
           int held = 0;
           for (int d = 0; d < 6; ++d) held |= block_at(x + (d == 0) - (d == 1), y + (d == 4) - (d == 5), z + (d == 2) - (d == 3)) != BLOCK_AIR;
           adrift += !held;
-          if (!held && adrift < 9) printf("block %d hangs alone at %d %d %d\n", col[y], x, y, z);
+          if (!held && adrift < 60) printf("block %d hangs alone at %d %d %d\n", col[y], x, y, z);
         }
       }
       hollow += caves;
@@ -164,6 +222,124 @@ static int test(unsigned seed, int n, int X, int Z){
   printf("%d tiles, %d of them not always the same; hollow under %d.%d%% of the columns, open to the day %d.%d%%, %d.%02d runs a column, %d leaks, %d holes in the bottom, %d single blocks in the air, %d trunks in water, %d shining blocks a tile\n", n, bad,
     hollow * 100 / columns, hollow * 1000 / columns % 10, open * 100 / columns, open * 1000 / columns % 10, 1 + runs / columns, (runs % columns) * 100 / columns, leaks, thin, adrift, wet, shines / (columns / 900));
   return bad || thin;
+}
+
+/* Where feet get from the middle of 7 x 7 tiles: a step up of one, down as far as one likes to
+ * fall (4), two high. Says how much of the floor that is, how high one gets, and from where one
+ * does not get back. */
+#define ROUND 210
+static unsigned char way_been[ROUND * ROUND * WORLD_H];
+static int way_list[4000000];
+static void walk_about(int X, int Z){
+  int x0 = (TILE_OF(X) - 3) * TILE_CELLS;
+  int z0 = (TILE_OF(Z) - 3) * TILE_CELLS;
+  static int dx[4] = {1, -1, 0, 0};
+  static int dz[4] = {0, 0, 1, -1};
+  for (int i = 0; i < 49; ++i) make(TILE_OF(x0) + i % 7, TILE_OF(z0) + i / 7);
+  int first = 0;
+  for (int r = 0; r < 60 && !first; ++r) for (int k = 0; k < 8 && !first; ++k){
+    int x = X - x0 + (fx_cos(k * 512) * r >> 16);
+    int z = Z - z0 + (fx_sin(k * 512) * r >> 16);
+    int y = terra_height(x0 + x, z0 + z);
+    if (y > sea_top && y < 50 && foot_at(x0 + x, y, z0 + z)) first = x + z * ROUND + y * ROUND * ROUND;
+  }
+  for (int pass = 1; pass < 3; ++pass){
+    /* First from there, then the same way back. */
+    int in = 0;
+    int out = 0;
+    way_list[in++] = first;
+    way_been[first] |= pass;
+    while (out < in){
+      int at = way_list[out++];
+      int x = at % ROUND;
+      int z = at / ROUND % ROUND;
+      int y = at / (ROUND * ROUND);
+      for (int k = 0; k < 4; ++k){
+        int nx = x + dx[k];
+        int nz = z + dz[k];
+        if (nx < 0 || nz < 0 || nx >= ROUND || nz >= ROUND) continue;
+        for (int up = pass == 1 ? -4 : -1; up <= (pass == 1 ? 1 : 4); ++up){
+          int ny = y + up;
+          if (!foot_at(x0 + nx, ny, z0 + nz)) continue;
+          int low = up > 0 ? y : ny;
+          int over_x = up > 0 ? x : nx;       /* the lower of the two has to be free up to the higher one's head */
+          int over_z = up > 0 ? z : nz;
+          int free = 1;
+          for (int u = low; u < fx_max(y, ny) + 2; ++u) free &= free_at(x0 + over_x, u, z0 + over_z);
+          int to = nx + nz * ROUND + ny * ROUND * ROUND;
+          if (!free || (way_been[to] & pass) || pass == 2 && !(way_been[to] & 1)) continue;
+          way_been[to] |= pass;
+          way_list[in++] = to;
+        }
+      }
+    }
+  }
+  int floors = 0;
+  int got = 0;
+  int high = 0;
+  int up70 = 0;
+  int stuck = 0;
+  int told = 0;
+  for (int z = 0; z < ROUND; ++z) for (int x = 0; x < ROUND; ++x){
+    int h = terra_height(x0 + x, z0 + z);
+    if (h > sea_top && h < 60 && foot_at(x0 + x, h, z0 + z)){
+      floors += 1;
+      got += way_been[x + z * ROUND + h * ROUND * ROUND] & 1;
+    }
+    for (int y = 2; y < 126; ++y){
+      int been = way_been[x + z * ROUND + y * ROUND * ROUND];
+      if (been) high = fx_max(high, y);
+      up70 += been && y >= 70;
+      if (been == 1){
+        stuck += 1;
+        if (told < 6 && stuck % 23 == 1){
+          told += 1;
+          printf("  no way back from %d %d %d (%s)\n", x0 + x, y, z0 + z, names[terra_biome(x0 + x, z0 + z)]);
+        }
+      }
+    }
+  }
+  printf("from %d %d %d on foot: %d%% of %d places on the floor, up to %d (%d places over 70), %d without a way back\n", x0 + first % ROUND, first / (ROUND * ROUND), z0 + first / ROUND % ROUND, got * 100 / fx_max(floors, 1), floors, high, up70, stuck);
+}
+
+/* Flood over all that one can stand on at the Edge, from the gate, with leaps of up to three
+ * columns, one up and three down; what one gets to at each twelfth of the ring, and on the disc. */
+static void walk_leaps(void){
+  static unsigned char been[240 * 240 * 128];
+  static int list[2000000];
+  int in = 0;
+  int out = 0;
+  for (int i = 0; i < 64; ++i) make(i % 8 - 4, i / 8 - 1);
+  list[in++] = 120 + 34 * 240 + terra_height(0, 4) * 57600;
+  been[list[0]] = 1;
+  while (out < in){
+    int at = list[out++];
+    int x = at % 240;
+    int z = at / 240 % 240;
+    int y = at / 57600;
+    for (int dz = -3; dz <= 3; ++dz) for (int dx = -3; dx <= 3; ++dx) for (int dy = -3; dy <= 1; ++dy){
+      int nx = x + dx;
+      int nz = z + dz;
+      if (dx * dx + dz * dz > 10 || nx < 0 || nz < 0 || nx > 239 || nz > 239 || !foot_at(nx - 120, y + dy, nz - 30)) continue;
+      int to = nx + nz * 240 + (y + dy) * 57600;
+      if (been[to]) continue;
+      been[to] = 1;
+      list[in++] = to;
+    }
+  }
+  int got[13];
+  for (int i = 0; i < 13; ++i) got[i] = 0;
+  for (int i = 0; i < in; ++i){
+    int x = list[i] % 240 - 120;
+    int z = list[i] / 240 % 240 - 30 - 84;
+    if (x * x + z * z < 27 * 27) got[12] += 1;
+    else got[((fx_atan2(z, x) - 3072 + 170) & 4095) / 342] += 1;
+  }
+  printf("one gets to so many places on the pieces, from the gate's on:");
+  for (int i = 0; i < 12; ++i) printf(" %d", got[i]);
+  printf("; on the disc %d; kinds", got[12]);
+  for (int i = 0; i < 12; ++i) printf(" %d", edge_kind(i));
+  printf("\n");
 }
 
 static void from_above(int X0, int Z0, int side){
@@ -234,6 +410,10 @@ int main(int argc, char** argv){
     printf("%d without room, %d in a meadow, %d with a broadwood within 70 blocks\n", bad, meadows, woods);
     return 0;
   }
+  if (!strcmp(argv[2], "reach")){
+    tell_reach(atoi(argv[1]));
+    return 0;
+  }
   if (!strcmp(argv[2], "start")){
     int X, y, Z, yaw;
     terra_start(&X, &y, &Z, &yaw);
@@ -274,6 +454,108 @@ int main(int argc, char** argv){
     printf("%d %d %d\n", out[0], out[1], out[2]);
     return 0;
   }
+  if (!strcmp(argv[2], "vista")){
+    /* Of some places around, the one from which one sees farthest, and its best directions. */
+    int X = atoi(argv[3]);
+    int Z = atoi(argv[4]);
+    int most = -1;
+    int out[3] = {0, 0, 0};
+    int far[16];
+    unsigned rng = 5;
+    for (int i = -3; i <= 3; ++i) for (int k = -3; k <= 3; ++k) make(TILE_OF(X) + i, TILE_OF(Z) + k);
+    for (int n = 0; n < 400; ++n){
+      int x = X - 45 + fx_random(&rng, 91);
+      int z = Z - 45 + fx_random(&rng, 91);
+      int y = terra_height(x, z);
+      if (argc > 5) for (y = atoi(argv[5]); y < 110 && !foot_at(x, y, z); ) y += 1;
+      if (y < sea_top || y > 109 || block_at(x, y, z) || block_at(x, y + 1, z) || block_at(x, y + 2, z) || !(g_blocks[block_at(x, y - 1, z)].flags & BF_SOLID)) continue;
+      int here[16];
+      int sum = 0;
+      for (int a = 0; a < 16; ++a){
+        int least = 1000;
+        for (int up = 1; up < 8; up += 3){
+          int t = 0;
+          while (t < 60 && !block_at(x + (fx_cos(a * 256) * t >> 16), y + up, z + (fx_sin(a * 256) * t >> 16))) t += 1;
+          least = fx_min(least, t);
+        }
+        here[a] = least;
+        sum += least < 6 ? least * 3 - 60 : least;
+      }
+      if (sum <= most) continue;
+      most = sum;
+      out[0] = x;
+      out[1] = y;
+      out[2] = z;
+      for (int a = 0; a < 16; ++a) far[a] = here[a];
+    }
+    printf("%d %d %d ", out[0], out[2], out[1]);
+    for (int i = 0; i < 3; ++i){
+      int a = 0;
+      for (int k = 1; k < 16; ++k) if (far[k] > far[a]) a = k;
+      printf(i ? ",%d" : "%d", a * 360 / 16);
+      for (int k = -2; k <= 2; ++k) far[(a + k) & 15] = -1;
+    }
+    printf("\n");
+    return 0;
+  }
+  if (!strcmp(argv[2], "ledge")){
+    /* A pillar's ledge, turn by turn: where one can stand on it (the way down there is .), 64
+     * places to a turn and four beside each other. */
+    static struct Pillar near[6];
+    int n = pillars_near(atoi(argv[3]), atoi(argv[4]), atoi(argv[3]), atoi(argv[4]), 60, near, 6);
+    for (int i = 0; i < n; ++i){
+      struct Pillar* p = &near[i];
+      printf("pillar at %d %d, %d thick, floor %d, turn %d\n", p->X, p->Z, p->r, p->y, p->turn);
+      if (!p->turn) continue;
+      for (int tx = -2; tx <= 2; ++tx) for (int tz = -2; tz <= 2; ++tz) make(TILE_OF(p->X) + tx, TILE_OF(p->Z) + tz);
+      for (int k = 0; k < 6; ++k) for (int out = 0; out < 4; ++out){
+        for (int a = 0; a < 64; ++a){
+          int angle = (p->turn < 0 ? -(a * 64) : a * 64) - p->phase;
+          int over = a / 4 + k * LEDGE_RISE;
+          int foot = 0;
+          while (foot < 20 && 46 / (foot + 1) - 1 > over) foot += 1;
+          int far = p->r + foot + out;
+          int x = p->X + (fx_cos(angle & 4095) * far >> 16);
+          int z = p->Z + (fx_sin(angle & 4095) * far >> 16);
+          int y = p->y + over;
+          printf("%c", foot_at(x, y, z) || foot_at(x, y + 1, z) || foot_at(x, y - 1, z) ? '.' : block_at(x, y, z) ? '#' : ' ');
+        }
+        printf("  %d %d\n", k, out);
+      }
+    }
+    return 0;
+  }
+  if (!strcmp(argv[2], "slab")){
+    /* Around a place at that height, 60 blocks each way: . air, # blocks, o blocks one can stand on. */
+    int X = atoi(argv[3]);
+    int y = atoi(argv[4]);
+    int Z = atoi(argv[5]);
+    for (int tx = -1; tx <= 1; ++tx) for (int tz = -1; tz <= 1; ++tz) make(TILE_OF(X) + tx, TILE_OF(Z) + tz);
+    for (int z = Z - 20; z <= Z + 20; ++z){
+      for (int x = X - 30; x <= X + 30; ++x) printf("%c", foot_at(x, y, z) ? 'o' : block_at(x, y, z) ? '#' : foot_at(x, y - 1, z) ? '-' : foot_at(x, y + 1, z) ? '+' : '.');
+      printf("\n");
+    }
+    return 0;
+  }
+  if (!strcmp(argv[2], "col")){
+    /* What a column is made of, from below. */
+    int X = atoi(argv[3]);
+    int Z = atoi(argv[4]);
+    make(TILE_OF(X), TILE_OF(Z));
+    printf("height %d:", terra_height(X, Z));
+    for (int y = 0; y < WORLD_H; ++y) if (!y || block_at(X, y, Z) != block_at(X, y - 1, Z)) printf(" %d:%s", y, block_at(X, y, Z) ? sand_names[block_at(X, y, Z)] : "-");
+    printf("\n");
+    return 0;
+  }
+  if (!strcmp(argv[2], "leaps")){
+    /* The Edge: is there a way round and to the disc with leaps over two blocks and one up? */
+    walk_leaps();
+    return 0;
+  }
+  if (!strcmp(argv[2], "feet")){
+    walk_about(atoi(argv[3]), atoi(argv[4]));
+    return 0;
+  }
   if (!strcmp(argv[2], "halls")){
     static char* kinds[5] = {"drip", "glow", "ice", "ember", "roots"};
     int n = argc > 3 ? atoi(argv[3]) : 3;
@@ -282,8 +564,13 @@ int main(int argc, char** argv){
       if (h->there) printf("%-6s %5d %5d y %3d, %2d wide; %s %5d %5d\n", kinds[h->kind], h->X, h->Z, h->y, h->wide, h->way ? "opens at" : "shut", h->mouth_X, h->mouth_Z);
     }
     for (int c = 0; c < 4; ++c) for (int i = 0; i < 4; ++i){
-      struct Geode* g = geode_at(c, (i & 1) - 1, (i >> 1) - 1);
+      struct Geode* g = geode_at(c + (realm == SB_HOLLOW ? HEART_VIOLET : 0), (i & 1) - 1, (i >> 1) - 1);
       printf("geode %d: %d %d %d, %s\n", c, g->X, g->y, g->Z, g->r ? names[terra_biome(g->X, g->Z)] : "none");
+    }
+    if (realm == SB_HOLLOW) for (int cz = -3; cz < 3; ++cz) for (int cx = -3; cx < 3; ++cx){
+      int X;
+      int Z;
+      if (giant_at(cx, cz, &X, &Z)) printf("giant    %5d %5d\n", X, Z);
     }
     static char* places[13] = {"gate", "tower", "temple", "hall", "workshop", "wreck", "camp", "small", "", "", "", "", "bridge"};
     for (int k = PLACE_GATE; k <= PLACE_SMALL + 5; ++k) for (int i = 0; i < 9; ++i){

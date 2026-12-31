@@ -414,8 +414,11 @@ void spindle_turn(struct Mob* m){
     if (m->c) m->pose = (short)(POSE_SPINDLE_ARMS + (part > 0));
     else {
       m->pose = (short)(POSE_SPINDLE_EYE + fx_min(part, 2));
-      if (g_ticks % 3 == 0) spark_fly(m->x + mob_random(90000) - 45000, m->y + SP_EYE + mob_random(70000) - 35000, m->z + mob_random(90000) - 45000,
-                                      m->x + fx_cos(m->yaw) / 3, m->y + SP_EYE, m->z + fx_sin(m->yaw) / 3, 0xFEA, 12);
+      if (g_ticks % 3 == 0){
+        int at[3];
+        mob_about(m->x, m->y + SP_EYE, m->z, 45000, 35000, at);
+        spark_fly(at[0], at[1], at[2], m->x + fx_cos(m->yaw) / 3, m->y + SP_EYE, m->z + fx_sin(m->yaw) / 3, 0xFEA, 12);
+      }
     }
     if (m->time < m->sign) break;
     int x = m->x + fx_cos(m->yaw) / 2;

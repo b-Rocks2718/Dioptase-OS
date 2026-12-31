@@ -1,7 +1,7 @@
 /* The game without the machine: plays a script, or by turns with somebody who writes a
  * line at a time.
  *
- *   play [-root GEODE2] [-save DIR] [-pics DIR] [-new | -world NAME | -free SEED] [-film N] SCRIPT
+ *   play [-root GEODE2] [-save DIR] [-pics DIR] [-new | -world NAME | -sand SEED [survival]] [-film N] SCRIPT
  *
  * SCRIPT - is standard input; saved games go to the directory after -save.
  *
@@ -64,6 +64,7 @@
  *   sand SEED [survival]  begin a new world there
  *   goto X Z [Y]          be at a place of the world, on the ground unless it says how high
  *   realm N X Z [Y]       the same in another realm: 0 the Surface, 1 the Hollow, 2 the Edge
+ *   gateway N X Z         the same as if one came out of a gate there
  *   hour N                it is that time, in 24ths of a day; 0 is sunrise, 16 sunset
  *   have ITEM N           (for tests) so many of an item, by number or by the name of a block
  *   mob KIND [N]          (for tests) that many of a kind of creature, close by
@@ -74,6 +75,7 @@
  *                         than so many blocks above or below
  *   bar HEART LIFE MOST   (for tests) a guardian's bar for half a second
  *   sandset NAME VALUE    (for tests) tools, lantern, hearts, health, most, level, day, beaten,
+ *                         sight (so many blocks one sees),
  *                         beings (1: all are known), hints (-1: none is needed)
  *   sandtell              where one is in the world, the hour, health and pack
  *   sandsum SEED          sums over the land of a seed (s_check.c), as geode2 sandsum prints them
@@ -1113,21 +1115,8 @@ static void command(char* line, int number){
     st.free = 0;
     for (int w = 0; w < WORLD_COUNT; ++w) if (!strcmp(arg, world_names[w])) realm_enter(w, MARK_START, 0);
     whale_watch_reset();
-  } else if (!strcmp(word, "free")){
-    free_new((int)v[0]);
-  } else if (!strcmp(word, "free_load")){
-    if (free_load()){
-      printf("line %d: no free save\n", number);
-      failures += 1;
-    }
   } else if (!strcmp(word, "fly")){
     pl.flying ^= 1;
-  } else if (!strcmp(word, "all")){
-    free_palette_pick(block_number(arg));
-  } else if (!strcmp(word, "palette")){
-    free_palette_toggle();
-  } else if (!strcmp(word, "day")){
-    free_set_phase((int)v[0]);
   } else if (!strcmp(word, "lightsum")){
     unsigned sum = 1;
     unsigned plain = 1;              /* without the hues, which of two equal lights may give */
@@ -1161,6 +1150,9 @@ static void command(char* line, int number){
     for (int i = 0; i < 60; ++i) tick(0, 0, 0);
   } else if (!strcmp(word, "realm")){
     sand_travel((int)v[0], (int)v[1], (int)v[3], (int)v[2]);
+    for (int i = 0; i < 60; ++i) tick(0, 0, 0);
+  } else if (!strcmp(word, "gateway")){
+    gate_try((int)v[0], (int)v[1], (int)v[2]);
     for (int i = 0; i < 60; ++i) tick(0, 0, 0);
   } else if (!strcmp(word, "hour")) sky_hour((int)(v[0] * DAY_TICKS / 24));
   else if (!strcmp(word, "have")){
@@ -1214,6 +1206,7 @@ static void command(char* line, int number){
     if (!strcmp(arg, "level")) sb.level = n;
     if (!strcmp(arg, "day")) sb.day = n;
     if (!strcmp(arg, "beaten")) sb.beaten = n;
+    if (!strcmp(arg, "sight")) sand_sight(n);
     if (!strcmp(arg, "beings")) for (int i = 0; i < 24; ++i) sb.beings[i] = (unsigned char)(n ? 255 : 0);
     if (!strcmp(arg, "hints")) sb.hints = n;
   } else if (!strcmp(word, "sandsum")){
@@ -1285,7 +1278,6 @@ int main(int argc, char** argv){
   static char line[1000];
   const char* script = 0;
   int world = -1;
-  int free_seed = -1;
   int sand_seed = -1;
   int sand_mode = SB_CREATIVE;
   int fresh = 0;
@@ -1299,7 +1291,6 @@ int main(int argc, char** argv){
     else if (!strcmp(argv[i], "-record") && i + 1 < argc) record = argv[++i];
     else if (!strcmp(argv[i], "-replay") && i + 1 < argc) replay = argv[++i];
     else if (!strcmp(argv[i], "-new")) fresh = 1;
-    else if (!strcmp(argv[i], "-free") && i + 1 < argc) free_seed = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-sand") && i + 1 < argc){
       sand_seed = atoi(argv[++i]);
       if (i + 1 < argc && !strcmp(argv[i + 1], "survival")){
@@ -1329,8 +1320,6 @@ int main(int argc, char** argv){
   }
   if (sand_seed >= 0){
     if (sand_new(0, "TEST", (unsigned)sand_seed, sand_mode, SB_NORMAL)) return 2;
-  } else if (free_seed >= 0){
-    if (free_new(free_seed)) return 2;
   } else if (world >= 0){
     save_new();
     st.world = world;

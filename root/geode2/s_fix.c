@@ -285,8 +285,9 @@ int fix_use(int x, int y, int z){
     return 1;
   }
   if (type == BLOCK_DOOR || type == BLOCK_DOOR_TOP || type == BLOCK_DOOR_OPEN || type == BLOCK_DOOR_OPEN_TOP){
-    swing(x, y, z, type == BLOCK_DOOR || type == BLOCK_DOOR_TOP, 1);
-    sound_at(SFX_PLACE_WOOD, x << FIX_SHIFT, y << FIX_SHIFT, z << FIX_SHIFT, 200);
+    int opens = type == BLOCK_DOOR || type == BLOCK_DOOR_TOP;
+    swing(x, y, z, opens, 1);
+    sound_at(opens ? SFX_DOOR_OPEN : SFX_DOOR_CLOSE, x << FIX_SHIFT, y << FIX_SHIFT, z << FIX_SHIFT, 210);
     return 1;
   }
   if (type == BLOCK_BED || type == BLOCK_BED_HEAD){

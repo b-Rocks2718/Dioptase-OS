@@ -251,7 +251,7 @@ extern unsigned* g_face;
 #define AIR_TEX_DIST 1835008
 #define AIR_FOG_SHIFT 19
 #define AIR_VIEW_DIST 7602176
-#define SAND_VIEW_DIST 6553600       /* 100: the window ends a little farther out (win.c) */
+#define SAND_SEES 100                /* blocks in the sandbox, at the most: its window ends a little farther out (win.c) */
 #define WATER_TEX_DIST 917504        /* 14 */
 #define WATER_FOG_SHIFT 18           /* 4 blocks a level */
 #define WATER_VIEW_DIST 3801088      /* 58 */
@@ -511,11 +511,12 @@ void tables_sea(int height, int colour);
  * fade into, so that far land stands out against it (far.h). -1: it has not. */
 void tables_glow(int colour);
 void tables_fog(int from, int to);
-/* After how many eighths of a fog level there is nothing but air: 11 levels in the story; in
- * the sandbox the ninth, the last that one sees, is all but the colour of what lies beyond. */
-void tables_fog_full(int eighths);
+/* After how many eighths of a fog level there is nothing but air, and how many blocks away: 11
+ * levels in the story; in the sandbox the last that one sees is all but the colour of what lies
+ * beyond. */
+void tables_fog_full(int eighths, int blocks);
 #define STORY_FOG_FULL 88
-#define SAND_FOG_FULL 67
+#define SAND_FOG_LESS 33             /* in the sandbox: so many eighths less than blocks one sees */
 void tables_sky(struct View* v);
 
 /* ---- render.c, gfx.s ---- */

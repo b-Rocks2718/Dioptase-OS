@@ -66,6 +66,15 @@ MODULE_ORDER = [
     "sand_fixtures",
     "sand_root",
     "sand_signs",
+    "sand_wyrm",
+    "sand_gale",
+    "sand_dynamo",
+    "sand_lands",
+    "sand_hollow",
+    "sand_bells",
+    "sand_kiln",
+    "sand_prism",
+    "sand_umbra",
 ]
 
 

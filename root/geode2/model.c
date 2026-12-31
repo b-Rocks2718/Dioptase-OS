@@ -53,6 +53,7 @@ struct Seen {
   unsigned short* under[2];
 };
 static struct Seen* seen;
+static unsigned char* order;         /* their numbers, the nearest first */
 static int seen_count;
 static int cam_forward_x;
 static int cam_forward_z;
@@ -70,7 +71,8 @@ int models_load(char* path){
   model_count = head[1];
   heads = (struct ModelHead*)(head + 2);
   seen = (struct Seen*)plat_alloc(DRAWN_MODELS * sizeof(struct Seen));
-  return seen ? 0 : -1;
+  order = (unsigned char*)plat_alloc(DRAWN_MODELS);
+  return seen && order ? 0 : -1;
 }
 
 /* The light at a place in the world, 0..255, and its hue. */
@@ -136,6 +138,9 @@ static void see(struct Camera* cam, struct ModelDraw* m){
   s->eye_x = ((FXMUL(ex, s->sin) - FXMUL(ez, s->cos)) << shift) + (h->anchor_x << 12);
   s->eye_z = ((FXMUL(ex, s->cos) + FXMUL(ez, s->sin)) << shift) + (h->anchor_z << 12);
   s->eye_y = (cam->y - m->y) << shift;
+  /* Whoever stands on a lamp or in a bush has their eye in it: a small thing is left out then,
+   * for what one saw would be the inside of a voxel. */
+  if (h->w <= 2 << shift && h->d <= 2 << shift && s->eye_x > 0 && s->eye_z > 0 && s->eye_x >> FIX_SHIFT < h->w && s->eye_z >> FIX_SHIFT < h->d && s->eye_y > 0 && s->eye_y >> FIX_SHIFT < h->h) return;
   unsigned char* data = file + h->at;
   int pose = m->pose >= 0 && m->pose < h->poses ? m->pose : 0;
   s->pose = (unsigned short*)(data + ((int*)data)[pose]);
@@ -179,6 +184,16 @@ void models_begin(struct Frame* f){
   cam_forward_x = fx_cos(f->cam.yaw);
   cam_forward_z = fx_sin(f->cam.yaw);
   for (int i = 0; i < f->models; ++i) see(&f->cam, &f->model[i]);
+  /* What is near is drawn first and hides what is behind it. */
+  for (int i = 0; i < seen_count; ++i){
+    int k = i;
+    int at = seen[i].forward - seen[i].radius;
+    while (k > 0 && seen[order[k - 1]].forward - seen[order[k - 1]].radius > at){
+      order[k] = order[k - 1];
+      k -= 1;
+    }
+    order[k] = (unsigned char)i;
+  }
   see_bodies(f);
 }
 
@@ -188,7 +203,7 @@ static int row_end;
 static int band_forward;
 static unsigned short* out;
 static unsigned short* deep;
-/* The rows this model has covered in this column: [cover_top, cover_end). */
+/* The rows this figure has covered in this column: [cover_top, cover_end). */
 static int cover_top;
 static int cover_end;
 
@@ -206,69 +221,185 @@ static int row_at(int rise, int d){
   return r < row_top ? row_top : r > row_end ? row_end : r;
 }
 
-/* Visible row slices left after clipping against the column's covered span. */
-static int part_top[2];
-static int part_end[2];
-
-/* Clip [top, end) against [cover_top, cover_end), merging adjacent coverage, and return 0..2 visible slices in part_top/part_end. */
-static int uncovered(int top, int end){
-  int n = 0;
-  if (top >= end) return 0;
-  if (cover_top >= cover_end){
-    cover_top = top;
-    cover_end = end;
-    part_top[0] = top;
-    part_end[0] = end;
-    return 1;
-  }
-  if (top < cover_top){
-    part_top[n] = top;
-    part_end[n] = fx_min(end, cover_top);
-    n += 1;
-  }
-  if (end > cover_end){
-    part_top[n] = fx_max(top, cover_end);
-    part_end[n] = end;
-    n += 1;
-  }
-  /* Only what touches the stretch becomes part of it. */
-  if (top <= cover_end && end >= cover_top){
-    cover_top = fx_min(cover_top, top);
-    cover_end = fx_max(cover_end, end);
-  }
-  return n;
-}
-
 /* The colour of a voxel in shade, seen through the air between. */
 #define MIST(s, pixel) ((s)->fog ? g_fog[((s)->fog << 12) + ((pixel) & 0xFFF)] : (pixel))
 
-/* One colour in the rows [top, end), at a depth. */
-static void flat_part(struct Seen* s, unsigned short** shade, int texel, int top, int end, int depth){
-  int n = uncovered(top, end);
-  for (int i = 0; i < n; ++i){
-    for (int r = part_top[i]; r < part_end[i]; ++r){
-      if (deep[r] <= depth) continue;
-      int pixel = shade[r & 1][texel];
-      out[r] = (unsigned short)MIST(s, pixel);
-      deep[r] = (unsigned short)depth;
+/* What a stretch of rows is painted with. */
+struct Paint {
+  int depth;
+  int even;                          /* the pixels of a flat part, for even and odd rows */
+  int odd;
+  int eye;                           /* of a side: the eye's height in 16.16 voxels, */
+  int y0;                            /* the lowest voxel of the run and the first over it, */
+  int y1;
+  unsigned char* colours;            /* and their colours from y0 on */
+  unsigned short** shade;
+  struct Seen* of;
+};
+static struct Paint paint;
+
+/* The side of a run at a distance d3 (as tau takes it), from row r upwards: until the rays go over
+ * `high` or the row `first` is done. Returns the first row that is not. One voxel mostly covers
+ * several rows: its two pixels are worked out once. */
+static int side_up(int r, int first, int d3, int high){
+  int* tau = g_view->tau;
+  int top = -0x7FFFFFFF;             /* how high the voxel in hand reaches */
+  int even = 0;
+  int odd = 0;
+  while (r >= first){
+    int h = MULH(d3, tau[r]) << 1;
+    if (h >= high) break;
+    if (h >= top){
+      int y = fx_clamp((h + paint.eye) >> FIX_SHIFT, paint.y0, paint.y1 - 1);
+      int texel = paint.colours[y - paint.y0];
+      even = MIST(paint.of, paint.shade[0][texel]);
+      odd = MIST(paint.of, paint.shade[1][texel]);
+      top = y == paint.y1 - 1 ? 0x7FFFFFFF : ((y + 1) << FIX_SHIFT) - paint.eye;
     }
+    if (deep[r] > paint.depth){
+      deep[r] = (unsigned short)paint.depth;
+      out[r] = (unsigned short)(r & 1 ? odd : even);
+    }
+    r -= 1;
+  }
+  return r;
+}
+
+/* The same downwards, until the rays go under `low`. */
+static int side_down(int r, int last, int d3, int low){
+  int* tau = g_view->tau;
+  int foot = 0x7FFFFFFF;
+  int even = 0;
+  int odd = 0;
+  while (r < last){
+    int h = MULH(d3, tau[r]) << 1;
+    if (h < low) break;
+    if (h < foot){
+      int y = fx_clamp((h + paint.eye) >> FIX_SHIFT, paint.y0, paint.y1 - 1);
+      int texel = paint.colours[y - paint.y0];
+      even = MIST(paint.of, paint.shade[0][texel]);
+      odd = MIST(paint.of, paint.shade[1][texel]);
+      foot = y == paint.y0 ? -0x7FFFFFFF : (y << FIX_SHIFT) - paint.eye;
+    }
+    if (deep[r] > paint.depth){
+      deep[r] = (unsigned short)paint.depth;
+      out[r] = (unsigned short)(r & 1 ? odd : even);
+    }
+    r += 1;
+  }
+  return r;
+}
+
+/* The top of a run, whose far edge is at d3, from row r upwards; and an underside downwards. */
+static int flat_up(int r, int first, int d3, int high){
+  int* tau = g_view->tau;
+  while (r >= first && MULH(d3, tau[r]) << 1 < high){
+    if (deep[r] > paint.depth){
+      deep[r] = (unsigned short)paint.depth;
+      out[r] = (unsigned short)(r & 1 ? paint.odd : paint.even);
+    }
+    r -= 1;
+  }
+  return r;
+}
+static int flat_down(int r, int last, int d3, int low){
+  int* tau = g_view->tau;
+  while (r < last && MULH(d3, tau[r]) << 1 >= low){
+    if (deep[r] > paint.depth){
+      deep[r] = (unsigned short)paint.depth;
+      out[r] = (unsigned short)(r & 1 ? paint.odd : paint.even);
+    }
+    r += 1;
+  }
+  return r;
+}
+
+/* One colour in the rows from `from` to before `to`, without looking at heights. */
+static void flat_rows(int from, int to){
+  for (int r = from; r < to; ++r){
+    if (deep[r] <= paint.depth) continue;
+    deep[r] = (unsigned short)paint.depth;
+    out[r] = (unsigned short)(r & 1 ? paint.odd : paint.even);
   }
 }
 
-/* The side of a run of voxels, whose colours begin at `colours` for height y0. */
-static void side_part(struct Seen* s, unsigned short** shade, unsigned char* colours, int y0, int y1, int top, int end, int d, int depth){
-  int n = uncovered(top, end);
-  int d3 = d << 2;                   /* as in render.c, wall: << 3, but for the voxels' larger numbers */
-  for (int i = 0; i < n; ++i){
-    for (int r = part_top[i]; r < part_end[i]; ++r){
-      if (deep[r] <= depth) continue;
-      int y = (s->eye_y + (MULH(d3, g_view->tau[r]) << 1)) >> FIX_SHIFT;
-      if (y < y0) y = y0;
-      if (y >= y1) y = y1 - 1;
-      int pixel = shade[r & 1][colours[y - y0]];
-      out[r] = (unsigned short)MIST(s, pixel);
-      deep[r] = (unsigned short)depth;
+/* The two pixels of a flat part. */
+static void flat_colour(struct Seen* s, unsigned short** shade, int texel){
+  paint.even = MIST(s, shade[0][texel]);
+  paint.odd = MIST(s, shade[1][texel]);
+}
+
+/* The way of a ray through the columns of voxels of a figure. */
+struct March {
+  unsigned short* pose;
+  unsigned short* here;              /* the entry of the column it is in */
+  int next_x;                        /* the distances at which it leaves that, on either axis */
+  int next_z;
+  int delta_x;
+  int delta_z;
+  int step_x;                        /* to the entry of the next one */
+  int step_z;
+  int left_x;                        /* columns until the figure ends */
+  int left_z;
+  int d_in;                          /* where it has entered this one, */
+  int d_out;                         /* and where it leaves the figure */
+  int eye;                           /* its height in 16.16 voxels */
+  int scale;                         /* from distances to those that tau takes */
+  int side;                          /* 1 it has come in along x, 2 along z */
+  int shuts;                         /* 1: something is covered already: */
+  int top;                           /* tau of the row above that, */
+  int low;                           /* and of the row below */
+};
+
+/* On to the next column in which there is anything to be seen: 0 if there is none. Most of a large
+ * figure is empty or stands behind what is there already; how high over the eye a column would have
+ * to reach, or how low, to be seen past that, is one product. Half a pixel to spare, for the rows
+ * are worked out in another way. */
+static int march(struct March* m){
+  unsigned short* here = m->here;
+  int next_x = m->next_x;
+  int next_z = m->next_z;
+  int left_x = m->left_x;
+  int left_z = m->left_z;
+  for (;;){
+    int d;
+    int side;
+    if (next_x < next_z){
+      d = next_x;
+      left_x -= 1;
+      next_x += m->delta_x;
+      here += m->step_x;
+      side = 1;
+    } else {
+      d = next_z;
+      left_z -= 1;
+      next_z += m->delta_z;
+      here += m->step_z;
+      side = 2;
     }
+    if ((left_x | left_z) < 0 || d >= m->d_out) return 0;
+    int at = *here;
+    if (!at) continue;
+    if (m->shuts){
+      unsigned short* p = m->pose + at;
+      if (*p == 1){
+        int near = d << m->scale;
+        int far = fx_min(next_x < next_z ? next_x : next_z, m->d_out) << m->scale;
+        int high = ((p[1] >> 8) << FIX_SHIFT) - m->eye;
+        int low = ((p[1] & 255) << FIX_SHIFT) - m->eye;
+        int spare = near >> 11;
+        if ((m->top == 0x7FFFFFFF || high + spare <= MULH(high < 0 ? far : near, m->top) << 1) &&
+            (m->low == -0x7FFFFFFF || low - spare >= MULH(low > 0 ? far : near, m->low) << 1)) continue;
+      }
+    }
+    m->here = here;
+    m->next_x = next_x;
+    m->next_z = next_z;
+    m->left_x = left_x;
+    m->left_z = left_z;
+    m->d_in = d;
+    m->side = side;
+    return 1;
   }
 }
 
@@ -313,7 +444,6 @@ static void column(struct Seen* s, int rx, int rz){
   if (entered == 2) z = 0;
   if (entered == 3) z = s->d - 1;
   int step_x = gx > 0 ? 1 : -1;
-  int step_z = gz > 0 ? 1 : -1;
   int delta_x = inv_x ? inv_x >> s->scale : FX_RECIP_MAX;
   int delta_z = inv_z ? inv_z >> s->scale : FX_RECIP_MAX;
   int next_x = inv_x ? fx_mul(((gx > 0 ? x + 1 : x) << (FIX_SHIFT - s->scale)) - ox, gx > 0 ? inv_x : -inv_x) : FX_RECIP_MAX;
@@ -324,53 +454,114 @@ static void column(struct Seen* s, int rx, int rz){
   /* All rows the model can have in this column: when they are covered, it is done. */
   int first = fx_min(row_at((s->h << FIX_SHIFT) - s->eye_y, d_in << s->scale), row_at((s->h << FIX_SHIFT) - s->eye_y, d_out << s->scale));
   int last = fx_max(row_at(-s->eye_y, d_in << s->scale), row_at(-s->eye_y, d_out << s->scale));
+  /* Rows in which something nearer stands already show nothing of it. */
+  int nearest = d_in >> DEPTH_SHIFT;
+  while (first < last && deep[first] <= nearest) first += 1;
+  while (first < last && deep[last - 1] <= nearest) last -= 1;
   if (first >= last) return;
-  int* tau = g_view->tau;
+  struct March m;
+  m.pose = s->pose;
+  m.here = s->pose + z * s->w + x;
+  m.next_x = next_x;
+  m.next_z = next_z;
+  m.delta_x = delta_x;
+  m.delta_z = delta_z;
+  m.step_x = step_x;
+  m.step_z = gz > 0 ? s->w : -s->w;
+  m.left_x = gx > 0 ? s->w - 1 - x : x;
+  m.left_z = gz > 0 ? s->d - 1 - z : z;
+  m.d_in = d_in;
+  m.d_out = d_out;
+  m.eye = s->eye_y;
+  m.scale = s->scale + 2;
+  m.side = 0;
+  m.shuts = 0;
+  int in_x = gx > 0 ? 0 : 1;
+  int in_z = gz > 0 ? 2 : 3;
+  if (!*m.here){
+    if (!march(&m)) return;
+    entered = m.side == 1 ? in_x : in_z;
+  }
+  paint.of = s;
+  paint.eye = s->eye_y;
   for (;;){
-    int d_next = next_x < next_z ? next_x : next_z;
+    unsigned short* p = m.pose + *m.here;
+    int d_next = m.next_x < m.next_z ? m.next_x : m.next_z;
     if (d_next > d_out) d_next = d_out;
-    int at = s->pose[z * s->w + x];
-    if (at){
-      unsigned short* p = s->pose + at;
-      int count = *p++;
-      int near = d_in << s->scale;
-      int far = d_next << s->scale;
-      int depth = d_in >> DEPTH_SHIFT;
-      /* What stands behind that which is there already is most of a figure: the rays through the
-       * rows next to the covered ones say how high over the eye it would have to reach, or how
-       * low, to be seen. Half a pixel to spare, for the rows are worked out in another way. */
-      int covers = cover_top < cover_end;
-      int spare = near >> 9;
-      for (; count > 0; --count){
-        int y0 = *p & 255;
-        int y1 = *p >> 8;
-        unsigned char* colours = (unsigned char*)(p + 1);
-        p += 1 + ((y1 - y0 + 1) >> 1);
-        int high = (y1 << FIX_SHIFT) - s->eye_y;
-        int low = (y0 << FIX_SHIFT) - s->eye_y;
-        if (covers && (cover_top <= first || high + spare <= MULH((high < 0 ? far : near) << 2, tau[cover_top - 1]) << 1) &&
-            (cover_end >= last || low - spare >= MULH((low > 0 ? far : near) << 2, tau[cover_end]) << 1)) continue;
-        int side_top = row_at(high, near);
-        int side_end = row_at(low, near);
-        if (entered >= 0) side_part(s, &s->shade[2 + entered * 2], colours, y0, y1, side_top, side_end, near, depth);
-        if (y1 <= eye) flat_part(s, s->shade, colours[y1 - y0 - 1], row_at(high, far), side_top, depth);
-        if (y0 > eye) flat_part(s, s->under, colours[0], side_end, row_at(low, far), depth);
+    int count = *p++;
+    int near = m.d_in << s->scale;
+    int far = d_next << s->scale;
+    paint.depth = m.d_in >> DEPTH_SHIFT;
+    paint.shade = &s->shade[2 + entered * 2];
+    for (; count > 0; --count){
+      int y0 = *p & 255;
+      int y1 = *p >> 8;
+      unsigned char* colours = (unsigned char*)(p + 1);
+      p += 1 + ((y1 - y0 + 1) >> 1);
+      int high = (y1 << FIX_SHIFT) - s->eye_y;
+      int low = (y0 << FIX_SHIFT) - s->eye_y;
+      paint.colours = colours;
+      paint.y0 = y0;
+      paint.y1 = y1;
+      if (cover_top < cover_end){
+        /* What is there already grows at both ends, if this run reaches it. */
+        int up = cover_top - 1;
+        int down = cover_end;
+        int over = up >= first && MULH(near << 2, g_view->tau[up]) << 1 < low;
+        int under = down < last && MULH(near << 2, g_view->tau[down]) << 1 >= high;
+        if (!over && !under){
+          if (up >= first){
+            if (entered >= 0) up = side_up(up, first, near << 2, high);
+            if (y1 <= eye && up >= first){
+              flat_colour(s, s->shade, colours[y1 - y0 - 1]);
+              up = flat_up(up, first, far << 2, high);
+            }
+            cover_top = up + 1;
+          }
+          if (down < last){
+            if (entered >= 0) down = side_down(down, last, near << 2, low);
+            if (y0 > eye && down < last){
+              flat_colour(s, s->under, colours[0]);
+              down = flat_down(down, last, far << 2, low);
+            }
+            cover_end = down;
+          }
+          continue;
+        }
       }
+      /* The first one, or one that stands apart from what is there. */
+      int side_top = fx_max(row_at(high, near), first);
+      int side_end = fx_min(row_at(low, near), last);
+      int top = side_top;
+      int end = side_end;
+      if (entered >= 0 && side_top < side_end) side_up(side_end - 1, side_top, near << 2, 0x7FFFFFFF);
+      if (y1 <= eye){
+        top = fx_max(row_at(high, far), first);
+        flat_colour(s, s->shade, colours[y1 - y0 - 1]);
+        flat_rows(top, fx_min(side_top, last));
+      }
+      if (y0 > eye){
+        end = fx_min(row_at(low, far), last);
+        flat_colour(s, s->under, colours[0]);
+        flat_rows(fx_max(side_end, first), end);
+      }
+      if (top >= end) continue;
+      if (cover_top >= cover_end){
+        cover_top = top;
+        cover_end = end;
+      } else if (top <= cover_end && end >= cover_top){
+        cover_top = fx_min(cover_top, top);
+        cover_end = fx_max(cover_end, end);
+      }
+    }
+    if (cover_top < cover_end){
       if (cover_top <= first && cover_end >= last) return;
+      m.shuts = 1;
+      m.top = cover_top <= first ? 0x7FFFFFFF : g_view->tau[cover_top - 1];
+      m.low = cover_end >= last ? -0x7FFFFFFF : g_view->tau[cover_end];
     }
-    if (d_next >= d_out) return;
-    d_in = d_next;
-    if (next_x < next_z){
-      next_x += delta_x;
-      x += step_x;
-      entered = step_x > 0 ? 0 : 1;
-      if (x < 0 || x >= s->w) return;
-    } else {
-      next_z += delta_z;
-      z += step_z;
-      entered = step_z > 0 ? 2 : 3;
-      if (z < 0 || z >= s->d) return;
-    }
+    if (!march(&m)) return;
+    entered = m.side == 1 ? in_x : in_z;
   }
 }
 
@@ -380,6 +571,39 @@ static void column(struct Seen* s, int rx, int rz){
  * the screen, so a side finds its texel for every row, and a top or an underside the
  * place where the row's ray meets it, by the reciprocal of the distance, which runs
  * evenly from row to row. */
+
+/* Visible row slices left after clipping against the column's covered span. */
+static int part_top[2];
+static int part_end[2];
+
+/* Clip [top, end) against [cover_top, cover_end), merging adjacent coverage, and return 0..2 visible slices in part_top/part_end. */
+static int uncovered(int top, int end){
+  int n = 0;
+  if (top >= end) return 0;
+  if (cover_top >= cover_end){
+    cover_top = top;
+    cover_end = end;
+    part_top[0] = top;
+    part_end[0] = end;
+    return 1;
+  }
+  if (top < cover_top){
+    part_top[n] = top;
+    part_end[n] = fx_min(end, cover_top);
+    n += 1;
+  }
+  if (end > cover_end){
+    part_top[n] = fx_max(top, cover_end);
+    part_end[n] = end;
+    n += 1;
+  }
+  /* Only what touches the stretch becomes part of it. */
+  if (top <= cover_end && end >= cover_top){
+    cover_top = fx_min(cover_top, top);
+    cover_end = fx_max(cover_end, end);
+  }
+  return n;
+}
 struct SeenBody {
   int w;
   int d;
@@ -623,7 +847,7 @@ void models_item(int index){
   band_forward = band->forward;
   for (int i = 0; i < seen_body_count + seen_count; ++i){
     struct SeenBody* sb = i < seen_body_count ? &seen_bodies[i] : NULL;
-    struct Seen* s = sb ? NULL : &seen[i - seen_body_count];
+    struct Seen* s = sb ? NULL : &seen[order[i - seen_body_count]];
     int col = item->chunk * 8;
     int end = col + 8;
     if (sb) find_columns(sb->forward, sb->right, sb->radius, half, &col, &end);

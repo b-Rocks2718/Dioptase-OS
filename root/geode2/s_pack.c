@@ -203,7 +203,7 @@ void pack_show(int with, int x, int y, int z){
   ui_open(0);
   if (sb.mode == SB_CREATIVE && with != BLOCK_CHEST) all_show();
   else make_list(0);
-  audio_effect(SFX_MENU_OPEN, 110);
+  audio_effect(with == BLOCK_CHEST ? SFX_CHEST_OPEN : with == BLOCK_KILN ? SFX_KILN_USE : SFX_MENU_OPEN, with ? 180 : 110);
 }
 
 void pack_hide(void){
@@ -213,6 +213,7 @@ void pack_hide(void){
     if (left) loot(pl.x, pl.y + FIX_ONE, pl.z, carried.item, left);
   }
   carried.count = 0;
+  if (shown && chest_at.realm >= 0) audio_effect(SFX_CHEST_CLOSE, 180);
   shown = 0;
   chest_at.realm = -1;
 }
@@ -368,7 +369,7 @@ static void make(int which){
   new_item = r->makes;
   new_time = 24;
   if (once) audio_moment(MOMENT_FOUND, 0);
-  else audio_effect(SFX_MENU_PICK, 130);
+  else audio_effect(r->at == BLOCK_ANVIL || r->at == BLOCK_KILN ? SFX_CRAFT_FORGE : SFX_CRAFT, 185);
   make_list(1);
 }
 

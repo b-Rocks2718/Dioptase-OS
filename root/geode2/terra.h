@@ -29,6 +29,10 @@ int terra_biome(int X, int Z);       /* BIOME_* */
 int terra_far(int X, int Z);
 /* Where a new game begins, and which way one looks (ANGLE_*). */
 void terra_start(int* X, int* y, int* Z, int* yaw);
+/* Where in the Hollow somebody comes out who is bound for (X, Z): on the nearest open floor, and y
+ * stays 0; or, `high`, on the ledge of a pillar near there with a wide view to the south, and y is
+ * the height of its ground. */
+void terra_arrive(int* X, int* y, int* Z, int high);
 /* The nearest place of a kind within so many blocks: 1, and it is in out[0..2]. */
 int terra_nearest(int kind, int X, int Z, int most, int* out);
 /* The geode of this realm that a place is in or right beside: its heart's colour (HEART_*), or -1;

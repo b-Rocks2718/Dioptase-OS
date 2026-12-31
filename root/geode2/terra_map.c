@@ -75,7 +75,7 @@ struct Land* land_at(int gx, int gz){
   l->dice = d;
   l->X = gx * land_size + (gz & 1) * (land_size >> 1) + land_rim + (int)((d & 255) * (unsigned)land_room >> 8);
   l->Z = gz * land_size + land_rim + (int)((d >> 8 & 255) * (unsigned)land_room >> 8);
-  l->biome = terra_realm == SB_HOLLOW ? hollow_biome(gx, gz) : biome_of(gx, gz, d >> 12);
+  l->biome = terra_realm == SB_HOLLOW ? hollow_biome(gx, gz) : terra_realm == SB_EDGE ? BIOME_EDGE : biome_of(gx, gz, d >> 12);
   l->cos = fx_cos((int)(d >> 20)) >> 8;
   l->sin = fx_sin((int)(d >> 20)) >> 8;
   l->full = 1;
@@ -171,7 +171,7 @@ struct Point* point_at(int gx, int gz){
   p->full = 1;
   p->far = 0;
   share_out(p, X, Z);
-  if (terra_realm == SB_HOLLOW){
+  if (terra_realm != SB_SURFACE){
     /* No water anywhere near. */
     p->coast = 1 << 14;
     p->river = 3000;
@@ -452,11 +452,12 @@ static int list_land(struct Quad* q, int gx, int gz){
 struct Quad* quad_at(int gx, int gz){
   struct Quad* q = &quads[(gx & 15) | (gz & 15) << 4];
   if (q->full && q->gx == gx && q->gz == gz) return q;
-  if (terra_realm == SB_HOLLOW){
+  if (terra_realm != SB_SURFACE){
     q->gx = gx;
     q->gz = gz;
     q->full = 1;
-    hollow_quad(q);
+    if (terra_realm == SB_HOLLOW) hollow_quad(q);
+    else edge_quad(q);
     return q;
   }
   static int share[20];              /* QUAD_LANDS for each corner */
@@ -601,6 +602,11 @@ struct Land* land_of(int X, int Z){
 
 /* Work out the height at a point, bare and as it is seen from afar. */
 static void rough_out(struct Point* p){
+  if (terra_realm == SB_EDGE){
+    p->rough = 2;
+    p->far = 2;
+    return;
+  }
   if (terra_realm == SB_HOLLOW){
     p->rough = hollow_rough(p);
     p->far = p->rough;

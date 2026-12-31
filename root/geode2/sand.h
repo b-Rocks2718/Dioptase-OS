@@ -246,6 +246,7 @@ void gate_tick(void);
 /* After one has come up somewhere: the gate one has come through has another side. */
 void gate_arrive(void);
 void gate_clear(void);
+void gate_try(int realm, int X, int Z);
 int gate_white(void);
 
 /* ---- s_fight.c: blows, arrows, the dodge ---- */
@@ -304,6 +305,11 @@ int mob_new(int kind, int x, int y, int z);
 /* Somebody touches the heart of a geode, or strikes it: it wakes. */
 void guard_touch(int x, int y, int z);
 int guard_awake(void);
+/* Does the air of the hall carry one, so that no fall hurts? */
+int guard_carries(void);
+/* 1 while a guardian moves the water of its hall itself; and is a place in there? */
+extern int guard_tide;
+int guard_waters(int x, int y, int z);
 /* For tests: go to the nearest geode of a colour and wake what sleeps there; the player does not
  * fall, and it begins with that phase. geode2 sand SEED 0 0 100 + heart * 10 + phase. */
 void guard_try(int heart, int phase);
@@ -332,6 +338,14 @@ void guard_shift(int dx, int dz);
 
 void sky_begin(void);
 void sky_tick(void);
+/* s_secret.c: what nobody tells anybody. A bell has been struck, a root has grown, the violet
+ * bell has been rung. */
+void secret_clear(void);
+void secret_bell(int pitch, int x, int y, int z);
+void secret_root(int x, int y, int z);
+void secret_call(void);
+void secret_tick(void);
+void secret_draw(struct Frame* f);
 /* s_sound.c: music, the room, what hums near by. */
 void sound_begin(void);
 void sound_tick(void);
@@ -369,6 +383,8 @@ void map_tick(struct Input* in);
 void map_draw(struct Frame* f);
 /* The place for saved worlds that this one lies in, or -1. */
 int sand_slot(void);
+/* How far one sees there, in blocks: a setting. */
+void sand_sight(int blocks);
 
 /* ---- s_wander.c: a test of the endless world ---- */
 

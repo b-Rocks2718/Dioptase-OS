@@ -51,9 +51,8 @@ struct State {
   short spare0;
   int deaths;                        /* times one's lamp has gone out */
   int ending;                        /* 0; 1, 2: which end has been reached (game_ending) */
-  int free;                          /* 1 in free play mode, 0 in story */
-  int free_seed;                     /* 0..999999 seed of the free-play island */
-  int free_time;                     /* ticks into the 12-minute free-play day */
+  int free;                          /* 1 in the sandbox (sand.h), where nothing of the story stirs */
+  int spare_free[2];                 /* of a free play that this game once had; the file keeps its shape */
   unsigned book_have;                /* bit 0..14: scene seen to end; 15, 16: endings 1, 2 */
   unsigned book_seen;                /* bit 0..16: page looked at in the book */
   unsigned hints;                    /* bit for each hint (HINT_*) that need not be shown again */
@@ -96,6 +95,8 @@ void edit_apply(void);
 /* ---- living blocks: sim.c ---- */
 
 void sim_clear(void);
+/* For a test that wants to see the world at rest: roots whose seed is gone draw back at once. */
+void sim_settle(void);
 /* After a world has been loaded: find what lives in it. */
 void sim_find(void);
 /* A block has changed from `before` to what it is now. */
@@ -224,7 +225,7 @@ struct Player {
   int helm;                          /* the one whose helm is within reach, or -1 */
   int steers;                        /* 1: they hold it: the keys move the ship */
   int lost;                          /* ticks since the lamp went out, or 0 */
-  int flying;                        /* 1: flying freely in free play */
+  int flying;                        /* 1: flying, in the sandbox */
 };
 #define DIG_DONE 4096
 #define LAMP_FULL 786432             /* 12 blocks */
@@ -532,11 +533,11 @@ extern int game_rate;                /* 1: show how many pictures a second there
 void game_visit(int only);           /* measure that everywhere, or in one world */
 void game_end(int which);            /* for tests: one of the two ends, at once */
 /* For tests: a creative world of this seed, at a place of it unless that is 0, 0. */
-void game_sand(int seed, int X, int Z, int foes);
+void game_sand(int seed, int X, int Z, int foes, int realm);
 /* For tests: s_wander.c with workers and pictures. How many windows were wrong, or -1. */
 int game_wander(int shifts, int seed);
 /* Run about there, and count how many pictures were late: stroll in s_wander.c. */
-void game_stroll(int seed, int X, int Z, int* out);
+void game_stroll(int seed, int X, int Z, int realm, int* out);
 void game_tick(struct Input* in);
 void game_draw(struct Frame* f);
 /* Where the player looks from, the lamp and the sky, for a frame that is empty so far. */
@@ -607,35 +608,5 @@ void save_edits_write(int world);
 void save_edits_read(int world);
 /* The bodies that save_edits_read has found, after body_from_marks. */
 void save_bodies_back(void);
-/* Free play has its own separate save files (/geode2/free.dat, free_world.dat). */
-int save_free_exists(void);
-int save_free_read(void);
-void save_free_new(int seed);
-
-/* ---- free play and procedural islands: land.c, free.c ---- */
-#define FREE_SEA 24                  /* the highest block of the sea around an island */
-void land_make(int seed);
-/* The rows [z0, z1) of it: first step `seed`, which makes the heights, then, when all of
- * those are there, step `seed` + LAND_BLOCKS. */
-#define LAND_BLOCKS 1000000          /* one more than the greatest seed */
-void land_rows(int step, int z0, int z1);
-int land_character(void);
-/* On an island that nobody has been to: put up a ship that is not quite finished. */
-void land_stocks(void);
-int realm_enter_free(int seed);
-int free_new(int seed);
-int free_load(void);
-void free_set_phase(int phase);
-/* The hours are flying by to the next quarter of the day. */
-int free_hurries(void);
-int free_palette_open(void);
-void free_palette_toggle(void);
-void free_palette_pick(int block_type);
-void free_palette_tick(struct Input* in);
-void free_bell(int pitch, int x, int y, int z);
-void free_root(int x, int y, int z);
-void free_own_bell(void);
-void free_tick(struct Input* in);
-void free_draw(struct Frame* f);
 
 #endif

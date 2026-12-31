@@ -36,7 +36,6 @@ int crew_detail(void);
 #define JOB_FACES 3                  /* light_day and light_faces, 2 rows a piece */
 #define JOB_SHADE 4                  /* tables_shade, 4 slots a piece */
 #define JOB_RELIGHT 5                /* light_work, one piece at a time */
-#define JOB_LAND 6                   /* land_rows, 8 rows a piece (step = seed) */
 #define JOB_TILE 7                   /* win_piece: tiles of the endless world */
 void crew_job(int job, int step, int pieces);
 /* The same, but only told to: they do it between pictures. crew_later_left says how

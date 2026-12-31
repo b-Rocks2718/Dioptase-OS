@@ -40,7 +40,13 @@ struct GuardKind {
 };
 static struct GuardKind kinds[8] = {
   {1300, 230, 460, ITEM_CHARM + CHARM_MOSS, 6, BLOCK_LAMP_GREEN},
-  {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}};
+  {2000, 240, 460, ITEM_CHARM + CHARM_TIDE, 6, BLOCK_LAMP_BLUE},
+  {1900, 240, 460, ITEM_CHARM + CHARM_FEATHER, 6, BLOCK_LAMP_WHITE},
+  {2000, 230, 480, ITEM_CHARM + CHARM_SWIFT, 6, BLOCK_LAMP_YELLOW},
+  {1680, 240, 430, ITEM_BELL_HAMMER, 8, BLOCK_LAMP_VIOLET},
+  {1620, 240, 430, ITEM_CINDER_BLADE, 8, BLOCK_LAMP_RED},
+  {1860, 240, 430, ITEM_CHARM + CHARM_GLOW, 8, BLOCK_LAMP_OPAL},
+  {2460, 240, 430, ITEM_CHARM + CHARM_MOON, 8, BLOCK_LAMP_BLACK}};
 /* 0x0BGR, as sparks have it. */
 static short guard_lights[8] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79};
 
@@ -126,6 +132,8 @@ static unsigned char* want;
 static int half;                     /* the column of the middle */
 static int low;                      /* the height of the lowest layer */
 static int made;                     /* columns that are ready */
+int guard_tide;
+static int water_top;                /* under this height what is empty is water */
 static int own;                      /* 1: it is the fight that changes a block just now */
 
 static int cell_of(int cx, int y, int cz){
@@ -158,10 +166,53 @@ void hall_put(int dx, int dy, int dz, int type){
   put(guard.X - win_x + dx, guard.y + dy, guard.Z - win_z + dz, type);
 }
 
+void hall_build(int dx, int dy, int dz, int type){
+  int at = cell_of(dx + half, guard.y + dy, dz + half);
+  if (at < 0 || want[at] == NOTHING) return;
+  if ((g_blocks[type].flags & BF_SOLID) && hall_taken(dx, dy, dz)) pl.y = (guard.y + dy + 1) << FIX_SHIFT;
+  want[at] = (unsigned char)type;
+  put(guard.X - win_x + dx, guard.y + dy, guard.Z - win_z + dz, type);
+}
+
+void hall_water(int dy){
+  water_top = dy ? guard.y + dy : 0;
+  guard_tide = 1;
+}
+
+int guard_waters(int x, int y, int z){
+  if (guard.stage == GS_NONE) return 0;
+  int at = cell_at(x, y, z);
+  return at >= 0 && want[at] != NOTHING;
+}
+
+int hall_solid(int x, int z){ return g_blocks[world_get(x >> FIX_SHIFT, guard.y + 1, z >> FIX_SHIFT)].flags & BF_SOLID; }
+
+int hall_reach(int x, int z, int yaw, int from, int most){
+  int c = fx_cos(yaw & ANGLE_MASK);
+  int s = fx_sin(yaw & ANGLE_MASK);
+  int far = from;
+  while (far < most && !hall_solid(x + fx_mul(c, far), z + fx_mul(s, far))) far += FIX_HALF;
+  return far;
+}
+
+int hall_shelters(int x, int z, int yaw){
+  int c = fx_cos(yaw & ANGLE_MASK);
+  int s = fx_sin(yaw & ANGLE_MASK);
+  for (int far = 40000; far <= 200000; far += 40000) if (hall_solid(x - fx_mul(c, far), z - fx_mul(s, far))) return 1;
+  return 0;
+}
+
 /* The guardian's floor in place of the land's. */
 static int floor_of(int dx, int dz, int type){
   switch (guard.heart){
   case HEART_GREEN: root_floor(dx, dz, &type); break;
+  case HEART_BLUE: wyrm_floor(dx, dz, &type); break;
+  case HEART_WHITE: gale_floor(dx, dz, &type); break;
+  case HEART_YELLOW: dynamo_floor(dx, dz, &type); break;
+  case HEART_VIOLET: bells_floor(dx, dz, &type); break;
+  case HEART_RED: kiln_floor(dx, dz, &type); break;
+  case HEART_OPAL: prism_floor(dx, dz, &type); break;
+  case HEART_BLACK: umbra_floor(dx, dz, &type); break;
   }
   return type;
 }
@@ -274,7 +325,7 @@ static void crumble(struct Loose* l){
   if (world_get(x, l->y, z) != type) return;
   dust(x, l->y, z, g_blocks[type].flags & BF_SHAPE ? BLOCK_LEAVES : type, 12);
   sound_at(SFX_BREAK_SOFT + hand_voice(type), (x << FIX_SHIFT) + FIX_HALF, l->y << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, 170);
-  put(x, l->y, z, BLOCK_AIR);
+  put(x, l->y, z, l->y < water_top ? BLOCK_WATER : BLOCK_AIR);
   fix_gone(x, l->y, z, type);
   if (sb.mode == SB_SURVIVAL && g_blocks[type].gives) loot((x << FIX_SHIFT) + FIX_HALF, (l->y << FIX_SHIFT) + FIX_HALF, (z << FIX_SHIFT) + FIX_HALF, g_blocks[type].gives, 1);
 }
@@ -298,6 +349,7 @@ void guard_changed(int x, int y, int z, int before, int now){
   int dx = x + win_x - guard.X;
   int dz = z + win_z - guard.Z;
   if (now == BLOCK_AIR || now == BLOCK_FALL){
+    if (now == BLOCK_AIR && y < water_top) put(x, y, z, BLOCK_WATER);
     for (int i = 0; i < LOOSE; ++i) if (loose[i].type && loose[i].type == before && loose[i].x == dx && loose[i].y == y && loose[i].z == dz) loose[i].type = 0;
     return;
   }
@@ -396,6 +448,7 @@ struct Zone* zone_new(int shape, int name, int x, int z, int sign, int lasts, in
   n->high = 163840;
   n->done = 0;
   n->shown = 1;
+  n->plane = 0;
   return n;
 }
 
@@ -419,6 +472,15 @@ int zone_holds(struct Zone* z, int x, int y, int zz, int more, int later){
     int rim = z->r0 + z->speed * t;
     int far = fx_hypot(dx, dz);
     return rim < z->r && fx_abs(far - rim) < z->half + more;
+  }
+  if (z->shape == ZONE_PIE){
+    int far = fx_hypot(dx, dz);
+    int wide = z->half + (more << 6) / fx_max(far >> 4, 1) * 41 / 256;
+    return far > z->r0 && far < most && fx_abs(guard_between(fx_atan2(dz >> 4, dx >> 4), z->yaw)) < wide;
+  }
+  if (z->shape == ZONE_WALL){
+    int along = fx_mul(dx, fx_cos(z->yaw)) + fx_mul(dz, fx_sin(z->yaw)) - z->r0 - z->speed * t;
+    return fx_abs(along) < z->half + more && !hall_shelters(x, zz, z->yaw);
   }
   int a = z->shape == ZONE_SWEEP ? (z->yaw + z->speed * t) & ANGLE_MASK : z->yaw;
   int c = fx_cos(a);
@@ -453,6 +515,10 @@ static void zones_tick(void){
     /* A blow pushes away from where it comes from: from the middle, or out of the way of a lane. */
     int from_x = z->x;
     int from_z = z->z;
+    if (z->shape == ZONE_WALL){
+      from_x = pl.x - fx_cos(z->yaw);
+      from_z = pl.z - fx_sin(z->yaw);
+    }
     if (guard_hits(z->name, z->harm, from_x, from_z, z->push)) z->done = 1;
   }
 }
@@ -529,6 +595,13 @@ int guard_struck(struct Mob* m, int harm, int yaw, int how){
   int lost = m->b == PART_SHUT ? -1 : harm;
   switch (guard.heart){
   case HEART_GREEN: lost = root_hit(which, harm, how); break;
+  case HEART_BLUE: lost = wyrm_hit(which, harm, how); break;
+  case HEART_WHITE: lost = gale_hit(which, harm, how); break;
+  case HEART_YELLOW: lost = dynamo_hit(which, harm, how); break;
+  case HEART_VIOLET: lost = bells_hit(which, harm, how); break;
+  case HEART_RED: lost = kiln_hit(which, harm, how); break;
+  case HEART_OPAL: lost = prism_hit(which, harm, how); break;
+  case HEART_BLACK: lost = umbra_hit(which, harm, how); break;
   }
   if (lost < 0){
     spark_burst(mx, my, mz, 0x8DF, 9, 5200, 6);
@@ -579,6 +652,8 @@ static void ends(int floor_too){
   if (guard.stage == GS_NONE) return;
   for (int i = 0; i < LOOSE; ++i) if (loose[i].type) crumble(&loose[i]);
   restore(floor_too);
+  guard_tide = 0;
+  water_top = 0;
   parts_clear();
   zones_clear();
   shots_clear();
@@ -599,6 +674,8 @@ void guard_clear(void){
     if (plays) audio_music(MUSIC_NONE);
   }
   plays = 0;
+  guard_tide = 0;
+  water_top = 0;
   air_share = 0;
   share_goal = 0;
   guard.stage = GS_NONE;
@@ -650,6 +727,7 @@ void guard_touch(int x, int y, int z){
   guard.wide = ((guard.r - 3) << FIX_SHIFT) + FIX_HALF;
   guard.top = (guard.r + guard.r / 2 - 2) << FIX_SHIFT;
   guard.floor = guard.y << FIX_SHIFT;
+  guard.plane = guard.floor;
   guard.x = (x << FIX_SHIFT) + FIX_HALF;
   guard.z = (z << FIX_SHIFT) + FIX_HALF;
   guard.most = kinds[heart].life;
@@ -685,6 +763,13 @@ void guard_touch(int x, int y, int z){
   hall_air(0x000000, 0);
   switch (heart){
   case HEART_GREEN: root_wakes(); break;
+  case HEART_BLUE: wyrm_wakes(); break;
+  case HEART_WHITE: gale_wakes(); break;
+  case HEART_YELLOW: dynamo_wakes(); break;
+  case HEART_VIOLET: bells_wakes(); break;
+  case HEART_RED: kiln_wakes(); break;
+  case HEART_OPAL: prism_wakes(); break;
+  case HEART_BLACK: umbra_wakes(); break;
   }
 }
 
@@ -777,6 +862,13 @@ static void falls(void){
   int left = kinds[guard.heart].falls - guard.time;
   switch (guard.heart){
   case HEART_GREEN: root_falls(); break;
+  case HEART_BLUE: wyrm_falls(); break;
+  case HEART_WHITE: gale_falls(); break;
+  case HEART_YELLOW: dynamo_falls(); break;
+  case HEART_VIOLET: bells_falls(); break;
+  case HEART_RED: kiln_falls(); break;
+  case HEART_OPAL: prism_falls(); break;
+  case HEART_BLACK: umbra_falls(); break;
   }
   if (left == HEART_COMES){
     int y = guard.floor + 3 * FIX_ONE;
@@ -786,7 +878,7 @@ static void falls(void){
   }
   if (left == HEART_COMES - 56){
     guard_award();
-    audio_moment(MOMENT_PICK, 0);
+    audio_moment(MOMENT_SAND_HEART, guard.heart);
     spark_burst(pl.x, pl.y + FIX_ONE, pl.z, guard_lights[guard.heart], 50, 5200, 7);
     hall_light(0xFFFFFF);
     hall_air(0, 0);
@@ -804,6 +896,14 @@ static int trying;
 static int trying_phase;
 void guard_try(int heart, int phase){
   int at[3];
+  /* The machine starts on the Surface. A negative request waits for the window to change
+   * before looking up the geode, since terra_nearest only knows the current realm. */
+  if (heart >= HEART_VIOLET && win_realm != SB_HOLLOW){
+    trying = -1 - heart;
+    trying_phase = phase;
+    sand_travel(SB_HOLLOW, 0, 0, 0);
+    return;
+  }
   trying = 0;
   if (!terra_nearest(PLACE_GEODE + heart, win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT), 3000, at)) return;
   trying = heart + 1;
@@ -813,6 +913,10 @@ void guard_try(int heart, int phase){
 
 static void try_tick(void){
   int at[5];
+  if (trying < 0){
+    if (win_realm == SB_HOLLOW) guard_try(-1 - trying, trying_phase);
+    return;
+  }
   sb.health = sb.most;
   sb.hints = -1;
   if (guard.stage == GS_NONE){
@@ -833,6 +937,19 @@ void guard_phase(int phase){
   guard.phase_time = 0;
 }
 
+static void its_tick(void){
+  switch (guard.heart){
+  case HEART_GREEN: root_tick(); break;
+  case HEART_BLUE: wyrm_tick(); break;
+  case HEART_WHITE: gale_tick(); break;
+  case HEART_YELLOW: dynamo_tick(); break;
+  case HEART_VIOLET: bells_tick(); break;
+  case HEART_RED: kiln_tick(); break;
+  case HEART_OPAL: prism_tick(); break;
+  case HEART_BLACK: umbra_tick(); break;
+  }
+}
+
 void guard_tick(void){
   light_tick();
   if (trying) try_tick();
@@ -846,7 +963,7 @@ void guard_tick(void){
   loose_tick();
   if (guard.stage == GS_WAKES){
     wakes();
-    if (guard.stage == GS_WAKES && guard.heart == HEART_GREEN) root_tick();
+    if (guard.stage == GS_WAKES) its_tick();
     return;
   }
   if (guard.stage == GS_FALLS){
@@ -862,9 +979,7 @@ void guard_tick(void){
   guard.phase_time += 1;
   guard.struck += 1;
   for (int i = 0; i < GUARD_PARTS; ++i) if (part_mob(i)) part_mob(i)->life = PART_LIFE;
-  switch (guard.heart){
-  case HEART_GREEN: root_tick(); break;
-  }
+  its_tick();
   zones_tick();
   sand_hud_guard(guard.heart, guard.life, guard.most);
   if (guard.life > 0 || pl.lost) return;
@@ -896,6 +1011,13 @@ void guard_shift(int dx, int dz){
   }
   switch (guard.heart){
   case HEART_GREEN: root_shift(dx, dz); break;
+  case HEART_BLUE: wyrm_shift(dx, dz); break;
+  case HEART_WHITE: gale_shift(dx, dz); break;
+  case HEART_YELLOW: dynamo_shift(dx, dz); break;
+  case HEART_VIOLET: bells_shift(dx, dz); break;
+  case HEART_RED: kiln_shift(dx, dz); break;
+  case HEART_OPAL: prism_shift(dx, dz); break;
+  case HEART_BLACK: umbra_shift(dx, dz); break;
   }
 }
 
@@ -911,11 +1033,19 @@ void guard_model(struct Frame* f, int model, int pose, int x, int y, int z, int 
 /* The sign of a blow on the floor (tools/models/sand_signs.py): where, and in four stages when. */
 #define LAST_TICKS 7                 /* of a sign, in which it is white */
 void sign_draw(struct Frame* f, int model, int pose, int x, int z, int yaw){
-  if (f->models < DRAWN_MODELS - 8) mob_model(f, model, pose, x, guard.floor + 1200, z, yaw & ANGLE_MASK, HUE_OWN, 255);
+  if (f->models < DRAWN_MODELS - 8) mob_model(f, model, pose, x, guard.plane + 1200, z, yaw & ANGLE_MASK, HUE_OWN, 255);
 }
 
 #define LANE_PIECE 196608            /* three blocks */
+static void zone_shows(struct Frame* f, struct Zone* z);
 static void zone_draw(struct Frame* f, struct Zone* z){
+  int plane = guard.plane;
+  if (z->plane) guard.plane = guard.floor + z->plane;
+  zone_shows(f, z);
+  guard.plane = plane;
+}
+
+static void zone_shows(struct Frame* f, struct Zone* z){
   int comes = z->sign - z->time;
   if (comes < 0 || !z->shown) return;
   int stage = comes < LAST_TICKS ? 3 : z->time * 3 / fx_max(z->sign - LAST_TICKS, 1);
@@ -926,7 +1056,7 @@ static void zone_draw(struct Frame* f, struct Zone* z){
     else sign_draw(f, MODEL_SIGN_FIELD, (r < 320000 ? POSE_SIGN_FIELD_FOUR : POSE_SIGN_FIELD_SIX) + stage, z->x, z->z, z->time * 5);
     return;
   }
-  if (z->shape == ZONE_SWEEP) return;
+  if (z->shape == ZONE_SWEEP || z->shape == ZONE_WALL || z->shape == ZONE_PIE) return;
   int c = fx_cos(z->yaw);
   int s = fx_sin(z->yaw);
   int pose = (z->half < 54000 ? POSE_SIGN_LANE_SLIM : z->half < 82000 ? POSE_SIGN_LANE_WIDE : POSE_SIGN_LANE_BROAD) + stage;
@@ -943,6 +1073,13 @@ void guard_draw(struct Frame* f){
   for (int i = 0; i < ZONES; ++i) if (zones[i].shape) zone_draw(f, &zones[i]);
   switch (guard.heart){
   case HEART_GREEN: root_draw(f); break;
+  case HEART_BLUE: wyrm_draw(f); break;
+  case HEART_WHITE: gale_draw(f); break;
+  case HEART_YELLOW: dynamo_draw(f); break;
+  case HEART_VIOLET: bells_draw(f); break;
+  case HEART_RED: kiln_draw(f); break;
+  case HEART_OPAL: prism_draw(f); break;
+  case HEART_BLACK: umbra_draw(f); break;
   }
 }
 
@@ -951,5 +1088,12 @@ void guard_advice(struct Advice* a){
   a->strike = 0;
   switch (guard.heart){
   case HEART_GREEN: root_advice(a); break;
+  case HEART_BLUE: wyrm_advice(a); break;
+  case HEART_WHITE: gale_advice(a); break;
+  case HEART_YELLOW: dynamo_advice(a); break;
+  case HEART_VIOLET: bells_advice(a); break;
+  case HEART_RED: kiln_advice(a); break;
+  case HEART_OPAL: prism_advice(a); break;
+  case HEART_BLACK: umbra_advice(a); break;
   }
 }

@@ -196,6 +196,16 @@ static void seed_turn(struct Live* l){
   } else if (!here) l->type = 0;
 }
 
+/* The roots of seeds that are gone draw back at once instead of block by block: for a test that
+ * wants to see the world at rest. */
+void sim_settle(void){
+  for (int i = 0; i < live_count; ++i){
+    struct Live* l = &live[i];
+    if (l->type != BLOCK_SEED || world_get(l->x, l->y, l->z) == BLOCK_SEED) continue;
+    while (l->type) seed_turn(l);
+  }
+}
+
 /* A loose block falls by one if there is nothing under it. */
 static void fall_turn(struct Live* l){
   int type = world_get(l->x, l->y, l->z);

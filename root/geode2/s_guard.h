@@ -25,6 +25,7 @@ struct Guard {
   int x;                             /* the middle of the hall */
   int z;
   int floor;                         /* what one stands on */
+  int plane;                         /* so high the signs of its blows lie: the floor, or the water */
   int wide;                          /* so far from the middle the floor is free of crystals */
   int top;                           /* so high the hall is over its middle */
   int from_x;                        /* where its heart comes from when it has fallen: the guardian says so */
@@ -74,6 +75,9 @@ int guard_random(int n);
 #define ZONE_DISC 1                  /* around (x, z), as wide as r */
 #define ZONE_LANE 2                  /* from (x, z) along `yaw`, from `r0` to `r`, as wide to both sides as `half` */
 #define ZONE_RING 3                  /* around (x, z): its rim is at r0 and runs outwards by `speed` to r */
+#define ZONE_PIE 6                   /* a piece of the round floor: from r0 to r round (x, z), `half` angles to both sides of `yaw` */
+#define ZONE_WALL 5                  /* across the whole hall, along `yaw`: its middle is at r0 from (x, z) and goes on by `speed` */
+                                     /* to r; behind a stone nothing hurts one */
 #define ZONE_SWEEP 4                 /* an arm of `half` to both sides out of (x, z), from r0 to r, that turns by `speed` */
 struct Zone {
   short shape;                       /* ZONE_*, 0: a free place */
@@ -94,6 +98,7 @@ struct Zone {
   short done;                        /* 1: it has hit, or somebody has slipped out from under it */
   short name;                        /* for tests: which blow of the guardian that is */
   short shown;                       /* 0: the guardian draws its sign itself */
+  int plane;                         /* so high over the floor its sign lies, 0: where all of them do */
 };
 #define ZONES 24
 extern struct Zone zones[ZONES];
@@ -137,6 +142,18 @@ void guard_flesh(int block, int sound);
 void hall_put(int dx, int dy, int dz, int type);
 int hall_get(int dx, int dy, int dz);
 int hall_was(int dx, int dy, int dz);
+/* The same for good, as part of what the hall is made of in this fight: no pick cuts it, and
+ * whoever stands there is lifted. */
+void hall_build(int dx, int dy, int dz, int type);
+/* From now on what is empty in the hall under this height (dy) is water, 0: none; the guardian puts
+ * the blocks itself, a layer at a time. Water runs by itself again when the fight is over. */
+void hall_water(int dy);
+/* Is there something solid at a place (16.16), one block over the floor? How far a jet comes from
+ * a place along an angle, at most `most`. And does something stand close behind somebody at a
+ * place, on the side from which a wave with this heading comes? */
+int hall_solid(int x, int z);
+int hall_reach(int x, int z, int yaw, int from, int most);
+int hall_shelters(int x, int z, int yaw);
 /* Is there somebody's body in the way of a block at this place? */
 int hall_taken(int dx, int dy, int dz);
 /* The light of the hall's crystals goes to a colour, 0xRRGGBB, with 0xFFFFFF as it always is, and
@@ -178,6 +195,69 @@ struct Advice {
 void guard_advice(struct Advice* a);
 
 /* ---- the guardians ---- */
+
+void bells_wakes(void);
+void bells_tick(void);
+void bells_draw(struct Frame* f);
+int bells_hit(int which, int harm, int how);
+void bells_falls(void);
+void bells_shift(int dx, int dz);
+void bells_floor(int dx, int dz, int* type);
+void bells_advice(struct Advice* a);
+
+void kiln_wakes(void);
+void kiln_tick(void);
+void kiln_draw(struct Frame* f);
+int kiln_hit(int which, int harm, int how);
+void kiln_falls(void);
+void kiln_shift(int dx, int dz);
+void kiln_floor(int dx, int dz, int* type);
+void kiln_advice(struct Advice* a);
+
+void prism_wakes(void);
+void prism_tick(void);
+void prism_draw(struct Frame* f);
+int prism_hit(int which, int harm, int how);
+void prism_falls(void);
+void prism_shift(int dx, int dz);
+void prism_floor(int dx, int dz, int* type);
+void prism_advice(struct Advice* a);
+
+void umbra_wakes(void);
+void umbra_tick(void);
+void umbra_draw(struct Frame* f);
+int umbra_hit(int which, int harm, int how);
+void umbra_falls(void);
+void umbra_shift(int dx, int dz);
+void umbra_floor(int dx, int dz, int* type);
+void umbra_advice(struct Advice* a);
+
+void wyrm_wakes(void);
+void wyrm_tick(void);
+void wyrm_draw(struct Frame* f);
+int wyrm_hit(int which, int harm, int how);
+void wyrm_falls(void);
+void wyrm_shift(int dx, int dz);
+void wyrm_floor(int dx, int dz, int* type);
+void wyrm_advice(struct Advice* a);
+
+void gale_wakes(void);
+void gale_tick(void);
+void gale_draw(struct Frame* f);
+int gale_hit(int which, int harm, int how);
+void gale_falls(void);
+void gale_shift(int dx, int dz);
+void gale_floor(int dx, int dz, int* type);
+void gale_advice(struct Advice* a);
+
+void dynamo_wakes(void);
+void dynamo_tick(void);
+void dynamo_draw(struct Frame* f);
+int dynamo_hit(int which, int harm, int how);
+void dynamo_falls(void);
+void dynamo_shift(int dx, int dz);
+void dynamo_floor(int dx, int dz, int* type);
+void dynamo_advice(struct Advice* a);
 
 void root_wakes(void);
 void root_tick(void);

@@ -238,6 +238,26 @@ int beast_ride(struct Input* in){
   steeds_tick(in);
   if (ridden < 0) return 0;
   struct Mob* m = &mobs[ridden];
+  if (m->kind == MOB_HOOKSAIL){
+    /* Hanging from a hook; E or a jump lets go. */
+    if ((in->pressed & (IN_USE | IN_JUMP)) || !sail_carries(m)){
+      in->pressed &= ~IN_USE;
+      sail_let_go(m);
+      ridden = -1;
+      pl.vx = m->vx;
+      pl.vy = 1500;
+      pl.vz = m->vz;
+      return 1;
+    }
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.vz = 0;
+    pl.ground = 1;                                                     /* so that it is no fall */
+    pl.air = 0;
+    pl.stride = 0;
+    pl.eye = EYE_HEIGHT;
+    return 1;
+  }
   if (m->kind != MOB_STRIDER || m->state != BS_RIDDEN || pl.lost || (in->pressed & IN_USE)){
     in->pressed &= ~IN_USE;
     dismount();
@@ -394,6 +414,12 @@ static struct Mob* before_one(void){
 }
 
 int beast_use(void){
+  int sail = ridden < 0 ? sail_near() : -1;
+  if (sail >= 0){
+    ridden = sail;
+    sail_taken(&mobs[sail]);
+    return 1;
+  }
   struct Mob* m = before_one();
   if (!m) return 0;
   int y = m->y + mob_kinds[m->kind].height;

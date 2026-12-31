@@ -1335,7 +1335,6 @@ void hush_own_bell(void){
     sound_at(SFX_DIMLING_CHIRP, t->x, t->y, t->z, 190);
   }
 
-  if (st.free) free_own_bell();
   if (st.world == WORLD_HUSH){
     ring_here(24);
     for (int i = 0; i < still_count; ++i){

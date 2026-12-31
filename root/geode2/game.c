@@ -338,10 +338,6 @@ void game_tick(struct Input* in){
     }
   }
   if (choosing) choose(in);
-  if (st.free && (in->pressed & IN_PALETTE) && !free_palette_open()){
-    free_palette_toggle();
-    in->pressed &= ~IN_PALETTE;
-  }
   body_tick();
   if (book_open()){
     book_tick(in);
@@ -363,16 +359,6 @@ void game_tick(struct Input* in){
     calm.slot = 0;
     calm.scroll = 0;
     player_tick(&calm);
-  } else if (free_palette_open()){
-    free_palette_tick(in);
-    struct Input calm;
-    calm.held = 0;
-    calm.pressed = 0;
-    calm.turn = 0;
-    calm.look = 0;
-    calm.slot = 0;
-    calm.scroll = 0;
-    player_tick(&calm);
   } else {
     player_tick(in);
   }
@@ -382,12 +368,11 @@ void game_tick(struct Input* in){
   sim_tick();
   things_tick();
   realm_tick();
-  if (st.free) free_tick(in);
   rings_tick();
   scene_tick(in);
   sparks_tick();
   hud_tick(in);
-  if (!st.free) hints();
+  hints();
   if (g_quake > 0) g_quake -= 1;
   if (title_text && ++title_time > 330) title_text = NULL;
   if (gift_icon){
@@ -471,7 +456,6 @@ void game_draw(struct Frame* f){
     player_draw(f);
     hud_draw(f);
   }
-  if (st.free) free_draw(f);
   if (title_text && !book_open() && !home_spy_open()) draw_title(f);
   if (gift_icon && gift_time > gift_wait){
     int t = gift_time - gift_wait;

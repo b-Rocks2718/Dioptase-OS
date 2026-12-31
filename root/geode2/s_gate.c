@@ -108,14 +108,14 @@ int gate_use(int x, int y, int z){
   struct Where to;
   to.realm = win_realm == SB_SURFACE ? SB_HOLLOW : SB_EDGE;
   to.X = to.realm == SB_EDGE ? 0 : (win_x + at[0]) / SCALE;
-  to.y = 0;
+  to.y = to.realm == SB_HOLLOW ? -1 : 0;                               /* on a ledge with a view */
   to.Z = to.realm == SB_EDGE ? 0 : (win_z + at[2]) / SCALE;
   note_way(at, &to);
   set_veil(at, BLOCK_VEIL);
   g_quake = 60;
   spark_burst((at[0] << FIX_SHIFT) + FIX_HALF, at[1] + 3 << FIX_SHIFT, (at[2] << FIX_SHIFT) + FIX_HALF, 0xEBF, 110, 9000, 8);
   audio_effect(SFX_GATE_OPEN, 255);
-  audio_effect(SFX_CALL_LAND, 230);
+  audio_moment(MOMENT_SAND_GATE, 0);
   return 1;
 }
 
@@ -130,6 +130,15 @@ static void go_through(int* at){
   audio_effect(SFX_TRAVEL, 220);
   sand_travel((int)words[0] - 1, (int)words[1], (int)words[2], (int)words[3]);
   leave_first = 1;
+}
+
+/* For tests: as if one had gone through a gate right here that leads there. */
+void gate_try(int realm, int X, int Z){
+  coming.realm = win_realm;
+  coming.X = win_x + (pl.x >> FIX_SHIFT);
+  coming.y = pl.y >> FIX_SHIFT;
+  coming.Z = win_z + (pl.z >> FIX_SHIFT);
+  sand_travel(realm, X, realm == SB_HOLLOW ? -1 : 0, Z);
 }
 
 /* Room for a gate and somebody who comes out of it, on ground: 1 if there is some. */
@@ -149,6 +158,20 @@ static void step_out(int* at){
   player_place((at[0] << FIX_SHIFT) + FIX_HALF + (at[3] ? ahead : 0), at[1] + 1 << FIX_SHIFT, (at[2] << FIX_SHIFT) + FIX_HALF + (at[3] ? 0 : ahead), at[3] ? 0 : 16384);
   coming.realm = -1;
   sparks_clear();
+}
+
+/* Before the gate at which one comes into the Hollow the ground may fall away: a floor with a
+ * rail and two lights, wherever there is none. */
+static void balcony(int* at){
+  for (int k = 2; k < 9; ++k) for (int u = -3; u <= 3; ++u){
+    int x = at[0] + u;
+    int z = at[2] + k;
+    if (world_get(x, at[1], z) == BLOCK_AIR) set_block(x, at[1], z, BLOCK_HOLLOWBRICK);
+    for (int v = 1; v < 5; ++v) if (g_blocks[world_get(x, at[1] + v, z)].flags & BF_SOLID) set_block(x, at[1] + v, z, BLOCK_AIR);
+    if (k < 8 || world_get(x, at[1] - 1, z) != BLOCK_AIR) continue;
+    set_block(x, at[1] + 1, z, fx_abs(u) == 3 ? BLOCK_OLD_PILLAR : BLOCK_HOLLOWBRICK);
+    if (fx_abs(u) == 3) set_block(x, at[1] + 2, z, BLOCK_LANTERN);
+  }
 }
 
 void gate_arrive(void){
@@ -194,6 +217,7 @@ void gate_arrive(void){
       for (int v = 1; v < 6; ++v) set_block(at[0] + u, at[1] + v, at[2] + k, k ? BLOCK_AIR : part_of_gate(u, v));
     }
   }
+  if (win_realm == SB_HOLLOW) balcony(at);
   edit_end();
   set_sockets(at, 4);
   set_veil(at, BLOCK_VEIL);

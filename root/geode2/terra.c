@@ -1,6 +1,6 @@
 /* The land of the sandbox (terra.h): the way in, and the dice and noise that all of it is made
  * from. The Surface is in terra_map.c (heights and lands), terra_rock.c,
- * terra_tree.c and terra_grow.c; the Hollow in terra_hollow.c and terra_deep.c. */
+ * terra_tree.c and terra_grow.c; the Hollow in terra_hollow.c, terra_deep.c and terra_city.c; the Edge in terra_edge.c. */
 #include "game.h"
 #include "sand.h"
 #include "terra_in.h"
@@ -82,7 +82,7 @@ int floor_div(int a, int b){ return (a >= 0 ? a : a - b + 1) / b; }
 
 void terra_begin(int r, unsigned s){
   terra_realm = r;
-  sea_top = r == SB_HOLLOW ? 23 : TERRA_SEA;
+  sea_top = r == SB_HOLLOW ? 23 : r == SB_EDGE ? 0 : TERRA_SEA;
   terra_seed = (s ^ 0x6A09E667u) * 2654435761u;
   unsigned rng = terra_seed ^ 0x3C6EF372u;
   for (int i = 0; i <= 256; ++i) ease[i] = (short)((i * i * (768 - 2 * i) + 32768) >> 16);
@@ -102,10 +102,13 @@ void terra_begin(int r, unsigned s){
   site_begin();
   hollow_begin();
   deep_begin();
+  city_begin();
+  edge_begin();
 }
 
 void terra_part(int tx, int tz, int part){
   if (terra_realm == SB_HOLLOW) hollow_part(tx, tz, part);
+  else if (terra_realm == SB_EDGE) edge_part(tx, tz, part);
   else rock_part(tx, tz, part);
 }
 void terra_rows(int tx, int tz, int row){
@@ -114,6 +117,7 @@ void terra_rows(int tx, int tz, int row){
 }
 void terra_grow_piece(int tx, int tz, int piece){
   if (terra_realm == SB_HOLLOW) deep_grow(tx, tz, piece);
+  else if (terra_realm == SB_EDGE) edge_grow(tx, tz, piece);
   else tree_grow(tx, tz, piece);
 }
 void terra_grow(int tx, int tz){ for (int i = 0; i < TERRA_GROWS; ++i) terra_grow_piece(tx, tz, i); }
@@ -127,10 +131,14 @@ int terra_biome(int X, int Z){
 }
 
 int terra_nearest(int kind, int X, int Z, int most, int* out){
+  if (terra_realm == SB_EDGE) return 0;
   return kind < PLACE_GATE ? geode_nearest(kind - PLACE_GEODE, X, Z, most, out) : site_nearest(kind, X, Z, most, out);
 }
 
 int terra_place_of(int X, int y, int Z){
+  if (terra_realm == SB_EDGE) return PLACE_HALL;
   int colour = geode_around(X, y, Z);
-  return colour >= 0 ? PLACE_GEODE + colour : site_place(X, y, Z);
+  if (colour >= 0) return PLACE_GEODE + colour;
+  int place = site_place(X, y, Z);
+  return place < 0 && city_place(X, Z) ? PLACE_HALL : place;
 }

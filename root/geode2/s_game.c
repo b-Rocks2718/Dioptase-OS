@@ -24,6 +24,8 @@ static int fading;                   /* 1 going dark, -1 coming back */
 static struct Where going;           /* where to when it is dark; realm -1: to where one wakes; */
 #define SLEEPS -2                    /* or nowhere, and it is morning */
 
+static int sight = SAND_SEES;
+
 int power(int heart){ return sb.mode == SB_CREATIVE || (sb.hearts >> heart & 1); }
 int sand_flies(void){ return sb.mode == SB_CREATIVE || (sb.beaten >> 8 & 1); }
 
@@ -44,11 +46,32 @@ int where_at(struct Where* w, int* x, int* y, int* z){
 /* ---- coming and going ---- */
 
 /* The highest place one can stand on in a column of the window; where there is a roof over the
- * whole world, the one under that. */
+ * whole world, the lowest. */
 static int floor_at(int x, int z){
-  int y = win_realm == SB_SURFACE ? WORLD_H - 3 : fx_clamp(terra_height(win_x + x, win_z + z) + 3, 4, WORLD_H - 3);
+  int y = WORLD_H - 3;
+  if (win_realm == SB_HOLLOW){
+    /* From the floor of the land up to where there is room. */
+    int least = fx_clamp(terra_height(win_x + x, win_z + z), 4, WORLD_H - 16);
+    for (y = least; y < least + 12 && (g_blocks[world_get(x, y, z)].flags | g_blocks[world_get(x, y + 1, z)].flags) & BF_SOLID; ) y += 1;
+  }
   while (y > 1 && !(g_blocks[world_get(x, y - 1, z)].flags & (BF_SOLID | BF_LIQUID))) y -= 1;
   return y;
+}
+
+/* The same for the nearest column to a place where one's feet are on a real block and nothing but
+ * air is around one: not on a street lamp, nor in a bush. */
+static int clear_near(int* to_x, int* to_z){
+  for (int r = 0; r < 12; ++r) for (int i = 0; i < 8; ++i){
+    int x = *to_x + (fx_cos(i * 512) * r >> FIX_SHIFT);
+    int z = *to_z + (fx_sin(i * 512) * r >> FIX_SHIFT);
+    int y = floor_at(x, z);
+    int under = g_blocks[world_get(x, y - 1, z)].flags;
+    if (y < 2 || !(under & (BF_SOLID | BF_LIQUID)) || under & BF_SHAPE || world_get(x, y - 1, z) == BLOCK_LAVA || world_get(x, y, z) != BLOCK_AIR || world_get(x, y + 1, z) != BLOCK_AIR) continue;
+    *to_x = x;
+    *to_z = z;
+    return y;
+  }
+  return floor_at(*to_x, *to_z);
 }
 
 /* Which way somebody looks who comes to a place for the first time: where the land lies most
@@ -76,7 +99,8 @@ static int best_view(int x, int y, int z){
   return best * (ANGLE_COUNT / HEADINGS);
 }
 
-/* Bring up a realm around a place and put the player there; y 0: on the ground. */
+/* Bring up a realm around a place and put the player there; y 0: on the ground, and in the Hollow
+ * -1: where a gate would stand well. */
 static void enter(int realm, int X, int y, int Z){
   audio_music(MUSIC_NONE);
   crew_settle();
@@ -88,10 +112,16 @@ static void enter(int realm, int X, int y, int Z){
   guard_clear();
   power_clear();
   build_clear();
+  if (realm == SB_HOLLOW && y <= 0){
+    int high = y < 0;
+    y = 0;
+    terra_begin(realm, sb.seed);     /* win_open does it again: what is begun is not what it was told */
+    terra_arrive(&X, &y, &Z, high);
+  }
   win_open(realm, sb.seed, X, Z);
   int x = X - win_x;
   int z = Z - win_z;
-  if (y <= 0) y = floor_at(x, z);
+  if (y <= 0) y = clear_near(&x, &z);
   player_place((x << FIX_SHIFT) + FIX_HALF, y << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, sb.yaw);
   sb.realm = realm;
   health_put();
@@ -111,7 +141,7 @@ static void begin(int slot){
   st.gifts = GIFT_WARMTH;
   g_lighting->awake[0] = 256;
   blocks_use(SET_SAND);
-  air_far(1);
+  air_far(sight);
   air_world(WORLD_ISLAND);
   air_sea(0, 0);
   pl.lamp = LAMP_FULL;
@@ -121,6 +151,7 @@ static void begin(int slot){
   fading = -1;
   fade = FADE;
   pack_hide();
+  secret_clear();
   hint_clear();
   lore_clear();
   dawn_mark();
@@ -220,6 +251,15 @@ int sand_may_leave(void){
 
 int sand_slot(void){ return sand_on ? saved_as : -1; }
 
+void sand_sight(int blocks){
+  if (sight == blocks) return;
+  sight = blocks;
+  if (!sand_on) return;
+  air_far(sight);
+  air_water(g_lighting->under);
+  far_again();
+}
+
 void sand_leave(void){
   if (!sand_on) return;
   sand_save();
@@ -247,6 +287,7 @@ void sand_dream(void){
   if (fading > 0) return;
   fading = 1;
   going.realm = SLEEPS;
+  audio_moment(MOMENT_SAND_SLEEP, 0);
 }
 
 /* Whoever dies leaves what they carry where it happened; what waited there from the time
@@ -275,6 +316,7 @@ static void arrive(void){
     sb.day += sb.time > DAY_TICKS / 2;
     sky_hour(600);
     sb.health = sb.most;
+    audio_moment(MOMENT_SAND_WAKE, 0);
     dawn_begin();
     return;
   }
@@ -284,13 +326,21 @@ static void arrive(void){
     if (!guard_again(&going)){
       leave_things();
       going = sb.home;
+      if (win_realm == SB_EDGE){
+        /* There one begins again before the gate one has come by. */
+        going.realm = SB_EDGE;
+        going.X = 0;
+        going.y = 0;
+        going.Z = 4;
+      }
     }
     pl.lost = 0;
     sb.health = sb.most;
   }
-  if (where_at(&going, &x, &y, &z) && x > 60 && z > 60 && x < WORLD_W - 60 && z < WORLD_W - 60)
-    player_place((x << FIX_SHIFT) + FIX_HALF, (y > 0 ? y : floor_at(x, z)) << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, pl.yaw);
-  else enter(going.realm, going.X, going.y, going.Z);
+  if (where_at(&going, &x, &y, &z) && x > 60 && z > 60 && x < WORLD_W - 60 && z < WORLD_W - 60){
+    if (y <= 0) y = clear_near(&x, &z);
+    player_place((x << FIX_SHIFT) + FIX_HALF, y << FIX_SHIFT, (z << FIX_SHIFT) + FIX_HALF, pl.yaw);
+  } else enter(going.realm, going.X, going.y, going.Z);
   gate_arrive();
   health_put();
 }
@@ -342,6 +392,7 @@ void sand_tick(struct Input* in){
   guard_tick();
   win_tick();
   sky_tick();
+  secret_tick();
   sound_tick();
   rings_tick();
   sparks_tick();
@@ -359,6 +410,7 @@ void sand_draw(struct Frame* f){
   if (pl.lost) f->dark = fx_max(f->dark, fx_min(pl.lost / 6, 15));
   f->box = 0;
   sky_draw(f);
+  secret_draw(f);
   body_draw(f);
   mob_draw(f);
   guard_draw(f);

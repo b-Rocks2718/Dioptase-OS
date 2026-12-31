@@ -156,7 +156,7 @@ static struct Mob* mob_at(int x, int y, int z, int more){
   return NULL;
 }
 
-static short shot_colours[9] = {0xFFF, 0xBDF, 0x5AF, 0xFD9, 0xAFF, 0x9C6, 0xFEA, 0xFFF, 0xFFF};
+static short shot_colours[11] = {0xFFF, 0xBDF, 0x5AF, 0xFD9, 0xAFF, 0x9C6, 0xFEA, 0xFFF, 0xFFF, 0xFAD, 0x5CF};
 
 /* It has come to a wall or to somebody. */
 static void lands(struct Shot* s, struct Mob* m){
@@ -173,6 +173,19 @@ static void lands(struct Shot* s, struct Mob* m){
     dust(bx, by, bz, s->what, 18);
     sound_at(SFX_BREAK_SOFT + hand_voice(s->what), s->x, s->y, s->z, 230);
     if (m) mob_hurt(m, s->harm, yaw, 7000, HOW_BLAST);
+    s->kind = 0;
+    return;
+  }
+  if (s->kind == SHOT_SLAG){
+    slag_lands(s->x, s->y, s->z);
+    if (m) mob_hurt(m, s->harm, yaw, 5000, HOW_FIRE);
+    s->kind = 0;
+    return;
+  }
+  if (s->kind == SHOT_SHARD){
+    if (fx_near_hypot(s->x - pl.x, s->z - pl.z) > 90000) spark_burst(s->x, s->y, s->z, 0xF9D, 7, 3600, 5);
+    sound_at(SFX_DIG_CRYSTAL, s->x, s->y, s->z, 110);
+    if (m) mob_hurt(m, s->harm, yaw, 5000, HOW_BLAST);
     s->kind = 0;
     return;
   }
@@ -227,12 +240,12 @@ static void shot_tick(struct Shot* s){
     }
     return;
   }
-  if (s->time > 400){
+  if (s->time > (s->kind == SHOT_SHARD ? 52 : 400)){
     s->kind = 0;
     return;
   }
-  if (s->kind == SHOT_BLOCK || s->kind == SHOT_WEB) s->vy -= BLOCK_GRAVITY;
-  else if (s->kind != SHOT_BOLT) s->vy -= ARROW_GRAVITY;
+  if (s->kind == SHOT_BLOCK || s->kind == SHOT_WEB || s->kind == SHOT_SLAG) s->vy -= BLOCK_GRAVITY;
+  else if (s->kind != SHOT_BOLT && s->kind != SHOT_SHARD) s->vy -= ARROW_GRAVITY;
   /* In steps of a third of a block, so that nothing is jumped over. */
   int pace = fx_near_hypot(fx_near_hypot(s->vx, s->vz), s->vy);
   int steps = pace / 22000 + 1;
@@ -240,7 +253,7 @@ static void shot_tick(struct Shot* s){
     s->x += s->vx / steps;
     s->y += s->vy / steps;
     s->z += s->vz / steps;
-    int more = s->kind == SHOT_BLOCK ? 26000 : s->kind == SHOT_BOLT ? 14000 : 7000;
+    int more = s->kind == SHOT_BLOCK ? 26000 : s->kind == SHOT_BOLT || s->kind == SHOT_SLAG ? 14000 : 7000;
     if (s->mine){
       struct Mob* m = mob_at(s->x, s->y, s->z, more);
       if (m){
@@ -271,6 +284,7 @@ static void shot_tick(struct Shot* s){
       return;
     }
   }
+  if (s->kind == SHOT_SLAG) spark(s->x, s->y, s->z, 0, 0, 0, g_ticks & 1 ? 0x37F : 0x5BF, 18, 4);
   if (s->kind == SHOT_BOLT && g_ticks % 5 == 0) spark(s->x, s->y, s->z, 0, 0, 0, 0xB74, 20, 3);
   if (s->kind <= SHOT_LUMEN && s->mine) spark(s->x, s->y, s->z, 0, 0, 0, shot_colours[s->kind], 9, 2);
   if (s->kind == SHOT_EMBER && (g_ticks & 1)) spark(s->x, s->y, s->z, 0, 400, 0, 0x4AF, 16, 6);
@@ -371,7 +385,11 @@ void shots_draw(struct Frame* f){
     else if (s->kind == SHOT_BOLT){
       mob_spot(f, s->x, s->y, s->z, 8, 0x631, 4);
       mob_spot(f, s->x, s->y, s->z, 4, colour, 8);
-    } else if (s->kind == SHOT_SPORE) mob_spot(f, s->x, s->y, s->z, 4, colour, 0);
+    } else if (s->kind == SHOT_SLAG){
+      mob_spot(f, s->x, s->y, s->z, 9, 0x26D, 5);
+      mob_spot(f, s->x, s->y, s->z, 6, 0x6DF, 0);
+    } else if (s->kind == SHOT_SHARD) for (int j = 0; j < 4; ++j) mob_spot(f, s->x - s->vx * j * 3 / 4, s->y, s->z - s->vz * j * 3 / 4, j ? 3 : 4, j ? 0xE6B : 0xFFF, j ? 5 - j : 0);
+    else if (s->kind == SHOT_SPORE) mob_spot(f, s->x, s->y, s->z, 4, colour, 0);
     else if (s->kind == SHOT_WEB) for (int j = 0; j < 7; ++j){
       int a = (j * 585 + s->time * 90) & ANGLE_MASK;
       int wide = j == 6 ? 0 : 9000 + s->time * 500;

@@ -75,6 +75,7 @@ static void put(unsigned place, int strength){
 /* Enqueue an in-bounds block coordinate for strength recalculation on a later water tick, dropping if the ring buffer is full. */
 static void turn_for(int x, int y, int z){
   if (x < 0 || y < 0 || z < 0 || x >= WORLD_W || y >= WORLD_H || z >= WORLD_W) return;
+  if (guard_tide && guard_waters(x, y, z)) return;
   if (sand_on){
     int at = (CELL(x, z) << COLUMN_SHIFT) + y;
     if (in_turn[at >> 5] >> (at & 31) & 1) return;

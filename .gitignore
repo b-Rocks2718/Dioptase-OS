@@ -93,6 +93,7 @@ root/geode2/shot[0-9].dat
 root/geode2/land*.dat
 root/geode2/free.dat
 tests/geode2_guest.dir/geode2/
+tests/geode2_sand.dir/geode2/
 
 # DELVE 2: two files of the saved game in turn, settings, the game for whoever has seen the
 # end, and what its measuring commands write; what its guest test takes from root/delve2

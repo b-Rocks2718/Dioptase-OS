@@ -36,6 +36,7 @@ struct Point {
   int river;                         /* 16ths of a block to the middle of a river, signed */
   int far;                           /* height for what is seen from afar, 0: not known yet */
   int rough;                         /* the height of the ground, known when `far` is */
+  int roof;                          /* the Hollow: that of its roof, too */
   short land_x[POINT_LANDS];         /* the lands that have a share in the place, the greatest */
   short land_z[POINT_LANDS];         /* first, and their shares, together 256 */
   short share[POINT_LANDS];
@@ -266,6 +267,7 @@ struct Pillar {
   int colour;                        /* HEART_* of the geode in it, or -1 */
   unsigned dice;
 };
+#define PILLAR_NET 88                /* one at most in a square so wide */
 #define LEDGE_RISE 16                /* blocks for each turn */
 struct Pillar* pillar_at(int cx, int cz);
 /* Those that reach, with `reach` blocks around their waist, into a rectangle: copies. */
@@ -276,6 +278,8 @@ void hollow_begin(void);
 int hollow_biome(int gx, int gz);
 /* The height of the floor at a point, without pillars. */
 int hollow_rough(struct Point* p);
+/* About what is there: the floor, the roof << 8, the land (0: BIOME_GLOW_FOREST ..) << 16. */
+int hollow_far(int X, int Z);
 void hollow_quad(struct Quad* q);
 void hollow_part(int tx, int tz, int part);
 /* Does a pillar stand within `room` blocks? */
@@ -285,5 +289,26 @@ int hollow_pillar(int X, int Z, int room);
 
 void deep_begin(void);
 void deep_grow(int tx, int tz, int piece);
+int giant_at(int cx, int cz, int* X, int* Z);
+
+/* Two of its things that stand elsewhere, too: a tree of the glow forest, size 0 .. 2, and a bell
+ * that hangs down from y and is `r` wide to each side. */
+void tree_glow(int X, int y, int Z, int size, int leaf);
+void bell_body(int X, int y, int Z, int r);
+
+/* ---- terra_edge.c: the Edge ---- */
+
+void edge_begin(void);
+void edge_quad(struct Quad* q);
+void edge_part(int tx, int tz, int part);
+void edge_grow(int tx, int tz, int piece);
+int edge_kind(int i);
+
+/* ---- terra_city.c: the old city ---- */
+
+void city_begin(void);
+void city_grow(int X0, int Z0);
+/* Does one stand in a house of it? */
+int city_place(int X, int Z);
 
 #endif

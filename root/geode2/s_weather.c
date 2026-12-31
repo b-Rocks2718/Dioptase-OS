@@ -126,7 +126,7 @@ void weather_tick(void){
   int px = pl.x >> FIX_SHIFT;
   int pz = pl.z >> FIX_SHIFT;
   if (flash > 0) flash -= 1;
-  if (thunder > 0 && --thunder == 0) audio_effect(SFX_BLAST, 90);
+  if (thunder > 0 && --thunder == 0) audio_effect(SFX_THUNDER, 210);
   if (g_ticks % 8 == 0){
     int biome = terra_biome(win_x + px, win_z + pz);
     struct Climate* c = &climates[biome];
@@ -170,7 +170,7 @@ void weather_tick(void){
     /* It is windy high up. */
     wind = fx_max(wind, out ? fx_clamp(((pl.y >> FIX_SHIFT) - 84) * 6, 0, 130) : 0);
     audio_hum(HUM_WIND, out ? wind : wind / 3);
-    audio_hum(HUM_FALL, falls_now == AIR_RAIN ? falls * (out ? 70 : 26) >> 8 : 0);
+    audio_hum(HUM_RAIN, falls_now == AIR_RAIN ? falls * (out ? 130 : 48) >> 8 : 0);
   }
 }
 

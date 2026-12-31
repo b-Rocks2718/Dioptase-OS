@@ -189,6 +189,7 @@ static void bell_call(void){
   audio_effect(SFX_BELL_4, 230);
   hands_ring();
   noise(pl.x, pl.y, pl.z, 255);
+  secret_call();
   /* From near to far, so that the nearest are there if there are too many. */
   for (int ring = 1; ring <= BELL_REACH && answer_count < ANSWERS; ++ring){
     for (int z = fx_max(pz - ring, 0); z <= fx_min(pz + ring, WORLD_W - 1); ++z){

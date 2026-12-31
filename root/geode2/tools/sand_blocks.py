@@ -108,8 +108,8 @@ N("embercrust", "stone", "embercrust", light=(6, "red"), glow="own", say="ember 
 N("bellstone", "stone", "bellstone", grade=3, ink=0x9C8CC8)
 N("star_ore", "stone", "star_ore", light=(7, "ice"), glow="own", grade=4, tough=22, ink=0xC0D8F0)
 N("glow_log", "wood", "=glow_log_top", "glow_log", "=glow_log_top", glow="own", say="glow wood", ink=0x1E4A54)
-N("glow_leaves", "soft", "glow_leaves", light=(9, "teal"), glow="own", flags="climb thin", tough=2, ink=0x40D8D0)
-N("rose_leaves", "soft", "rose_leaves", light=(9, "rose"), glow="own", flags="climb thin", tough=2, ink=0xF070B0)
+N("glow_leaves", "soft", "glow_leaves", light=(7, "teal"), glow="own", flags="climb thin", tough=2, ink=0x40D8D0)
+N("rose_leaves", "soft", "rose_leaves", light=(7, "rose"), glow="own", flags="climb thin", tough=2, ink=0xF070B0)
 N("planks_glow", "wood", "planks_glow", say="glow planks", ink=0x2C6870)
 
 # ---- the Edge ----

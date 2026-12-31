@@ -5,6 +5,8 @@
 #include "frame.h"
 #include "crew.h"
 #include "bench.h"
+#include "sand.h"
+#include "win.h"
 #include "air.h"
 #include "game.h"
 #include "plat.h"
@@ -214,6 +216,15 @@ static int difference(int n, char* what, unsigned short* ref, unsigned short* go
     return 1;
   }
   return 0;
+}
+
+int bench_land(int seed){
+  sand_on = 1;
+  blocks_use(SET_SAND);
+  air_world(WORLD_ISLAND);
+  for (int k = 0; k < 4; ++k) g_lighting->awake[k] = 256;
+  while (air_day(256));
+  return win_open(SB_SURFACE, (unsigned)seed, 175 + seed * 1000, -91 - seed * 700);
 }
 
 /* Run alone after loading and lighting the world. Both passes own the complete

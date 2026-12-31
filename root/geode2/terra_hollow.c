@@ -39,7 +39,6 @@ int hollow_biome(int gx, int gz){
 
 /* ---- pillars ---- */
 
-#define PILLAR_NET 88
 #define PILLAR_SLOTS 64
 static struct Pillar pillars[PILLAR_SLOTS];
 #define FLARE 30                     /* blocks from its waist to where it is no more felt */
@@ -219,11 +218,11 @@ static void shape_frost(int X, int Z){
   if (rim > 14) on = ON_GLACIER;
 }
 
-/* A plateau with sunken squares. */
+/* Even squares eight blocks apart in height, and slopes from one to the next. */
 static void shape_city(int X, int Z){
-  int n = NOISE_A(X, Z, WAVE(110), 240) * 3 + NOISE_B(X, Z, WAVE(48), 241);
-  int step = n > 210 ? 4 : n > -60 ? 0 : n > -260 ? -4 : -8;
-  floor_now = (36 + step) * 256;
+  int raw = 35 * 256 + NOISE_A(X, Z, WAVE(120), 240) * 16 + NOISE_B(X, Z, WAVE(50), 241) * 2;
+  int part = raw & 2047;
+  floor_now = raw - part + (part < 1500 ? 0 : (part - 1500) * 2048 / 548);
   roof_now = 108 * 256 + NOISE_B(X, Z, WAVE(60), 242) * 9;
 }
 
@@ -240,13 +239,22 @@ static void shape(struct Land* l, int X, int Z){
 
 int hollow_rough(struct Point* p){
   int all = 0;
+  int roof = 0;
   for (int i = 0; i < POINT_LANDS; ++i){
     if (!p->share[i]) continue;
     struct Land* l = land_at(p->land_x[i], p->land_z[i]);
     shape(l, p->gx * 8, p->gz * 8);
     all += (floor_now >> 4) * p->share[i];
+    roof += (roof_now >> 4) * p->share[i];
   }
+  p->roof = fx_clamp((roof + 2048) >> 12, 20, HIGHEST);
   return fx_clamp((all + 2048) >> 12, 8, 100);
+}
+
+int hollow_far(int X, int Z){
+  int floor = map_rough(X, Z);
+  struct Point* p = point_at((X + 4) >> 3, (Z + 4) >> 3);
+  return fx_max(floor, sea_top) | p->roof << 8 | (land_at(p->land_x[0], p->land_z[0])->biome - BIOME_GLOW_FOREST) << 16;
 }
 
 /* Of 256 cells of nine blocks so many have a cone hanging from the roof, how long they are at
@@ -416,8 +424,8 @@ static void ledges(struct Pillar* p, unsigned char* col, int X, int Z, int high,
     if (over >= SPREADS + 16 || y + 4 > HIGHEST) break;
     int in = t - (over < SPREADS ? spread[over] : 0);
     if (in < -5 || in > 13) continue;
-    if (y < high - 8 && in < 0) continue;                                /* under the open floor beside it */
-    if (over > 24 && y + 5 > roof && roof > high && in > 4) break;       /* it has come up to the roof */
+    if (roof > high && y < high - 8) continue;                           /* under the open floor beside it */
+    if (over > 24 && y + 4 > roof && roof > high && in > 7) break;       /* it goes on as a passage in the rock */
     int thin = in > 9;
     for (int u = y - (thin ? 1 : 2); u < y; ++u) if (u >= high) col[u] = s->rock;
     for (int u = y; u < y + 5 && u < HIGHEST; ++u) col[u] = u < sea_top ? BLOCK_LAVA : BLOCK_AIR;
@@ -465,7 +473,7 @@ static void column(unsigned char* col, int X, int Z, struct Pillar* near, int co
     fill(col, air, roof, BLOCK_AIR);
   } else roof = h;
   fill(col, roof, WORLD_H, s->roof);
-  if (patch > 50) fill(col, roof, fx_min(roof + 2, WORLD_H), s->roof_too);
+  if (patch > (kind == 1 ? 90 : 50)) fill(col, roof, fx_min(roof + 2, WORLD_H), s->roof_too);
   if (what == ON_WALL && h > 40 && q->roof[at] > h - 1){
     /* A way through the wall. */
     int n = fx_abs(NOISE_B(X, Z, WAVE(47), 247));
@@ -490,4 +498,55 @@ void hollow_part(int tx, int tz, int part){
   int count = pillars_near(X0, Z0, X0 + TERRA_PART_WIDE - 1, Z0 + TERRA_ROWS - 1, 23, near, NEAR_PILLARS);
   for (int z = 0; z < TERRA_ROWS; ++z) for (int x = 0; x < TERRA_PART_WIDE; ++x)
     column(win_column(tx, tz, from + x, row + z), X0 + x, Z0 + z, near, count);
+}
+
+/* ---- where one arrives ---- */
+
+/* How far one sees southwards from a height in front of a pillar, 0 .. 12, and is it another land
+ * that one sees? */
+static int prospect(int X, int y, int Z){
+  int own = land_of(X, Z)->biome;
+  int score = 0;
+  for (int far = 8; far <= 96; far += 8){
+    int what = hollow_far(X, Z + far);
+    if (hollow_pillar(X, Z + far, 2) || (what & 255) > y - 4 || (what >> 8 & 255) < y + 9) break;
+    score += 1;
+  }
+  return score + (land_of(X, Z + 130)->biome != own) * 3;
+}
+
+void terra_arrive(int* X, int* y, int* Z, int high){
+  if (high){
+    int cx = floor_div(*X, PILLAR_NET);
+    int cz = floor_div(*Z, PILLAR_NET);
+    int best = 5;
+    int to_X = *X;
+    int to_Z = *Z;
+    for (int i = 0; i < 25; ++i){
+      struct Pillar p = *pillar_at(cx + i % 5 - 2, cz + i / 5 - 2);
+      if (!p.there || !p.turn) continue;
+      int out = p.Z + p.r + 1;
+      int h = pillar_ledge(&p, p.X, out, 0);
+      if (h < p.y + 10) h += LEDGE_RISE;
+      int score = prospect(p.X, h, out) - fx_near_hypot(p.X - *X, p.Z - *Z) / 50;
+      if (score <= best) continue;
+      best = score;
+      to_X = p.X;
+      to_Z = out + spread[h - p.y] / 4;
+      *y = h;
+    }
+    *X = to_X;
+    *Z = to_Z;
+    if (*y > 0) return;
+  }
+  for (int r = 0; r < 90; r += 2) for (int i = 0; i < 16; ++i){
+    int x = *X + (fx_cos(i * 256) * r >> FIX_SHIFT);
+    int z = *Z + (fx_sin(i * 256) * r >> FIX_SHIFT);
+    struct Quad* q = quad_at(x >> 3, z >> 3);
+    int at = (x & 7) + (z & 7) * 8;
+    if (q->high[at] <= sea_top || q->roof[at] < q->high[at] + 8 || q->what[at] == ON_BARE || q->what[at] == ON_WALL) continue;
+    *X = x;
+    *Z = z;
+    return;
+  }
 }

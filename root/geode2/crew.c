@@ -83,8 +83,6 @@ static int workers;                  /* forked ones */
 static int child[CREW_MAX];
 static int current;                  /* the frame being filled in */
 
-void land_rows(int seed, int z0, int z1);
-
 /* Do one piece of a long job. */
 static void job_piece(int job, int step, int piece){
   blocks_follow();
@@ -98,7 +96,6 @@ static void job_piece(int job, int step, int piece){
     win_faces_end();
   } else if (job == JOB_SHADE) tables_shade(piece * 4, piece * 4 + 4, step);
   else if (job == JOB_RELIGHT) light_work();
-  else if (job == JOB_LAND) land_rows(step, piece * 8, piece * 8 + 8);
   else if (job == JOB_TILE) win_piece(step, piece);
 }
 

@@ -857,7 +857,7 @@ static void changes(void){
   rest = 20;
   breaches = 0;
   begin(guard.phase == 3 ? DOES_HUNT : DOES_REST);
-  guard_music(MUSIC_GREAT_UNDERWOOD, 3);
+  guard_music(MUSIC_SAND_GUARD_SURFACE, (1 << guard.phase) - 1);
 }
 
 /* ---- the third phase: she hunts ---- */
@@ -1044,7 +1044,7 @@ static void comes(void){
   if (t == 186){
     bud_open_to = 256;
     sound_at(SFX_MOTH_CALL, bud_x, guard.floor + bud_y, bud_z, 255);
-    guard_music(MUSIC_GREAT_UNDERWOOD, 1);
+    guard_music(MUSIC_SAND_GUARD_SURFACE, 1);
     guard_shake(56);
     bulb_shake = 40;
   }

@@ -31,7 +31,7 @@ struct Being {
   short leaves[3];                   /* items, 0: no more; the last one stands for whatever is not among them */
   short weak[2];                     /* 1 + HOW_*, 0: nothing special */
 };
-#define BEINGS 14
+#define BEINGS 26
 static struct Being beings[BEINGS] = {
   {MOB_GLOOMLING, 0, "GLOOMLING", {ITEM_GLOOM, ITEM_LUMEN, 0}, {0, 0}},
   {MOB_SKITTER, 0, "SKITTER", {ITEM_PLATE, 0, 0}, {0, 0}},
@@ -46,7 +46,22 @@ static struct Being beings[BEINGS] = {
   {MOB_MOSSBACK, 0, "MOSSBACK", {ITEM_BERRY, BLOCK_TOADSTOOL, BLOCK_FLOWERS}, {0, 0}},
   {MOB_DEER, 0, "DEER", {ITEM_MEAT, ITEM_HIDE, 0}, {0, 0}},
   {MOB_BIRD, 0, "BIRD", {ITEM_FEATHER, 0, 0}, {0, 0}},
-  {MOB_FISH, 0, "FISH", {ITEM_FISH, 0, 0}, {0, 0}}};
+  {MOB_FISH, 0, "FISH", {ITEM_FISH, 0, 0}, {0, 0}},
+  {MOB_STILL, 3, "STILL ONE", {BLOCK_OLD_CARVED, ITEM_GEAR, ITEM_CHARM + CHARM_STONE}, {1 + HOW_HAMMER, 0}},
+  {MOB_LANTERNJAW, POSE_LANTERNJAW_GAPE, "LANTERNJAW", {ITEM_FISH, ITEM_LUMEN, ITEM_CHARM + CHARM_GLOW}, {0, 0}},
+  {MOB_FURROW, POSE_FURROW_ARCH, "FURROW", {ITEM_HIDE, ITEM_DEW, 0}, {0, 0}},
+  {MOB_SHARDBACK, 0, "SHARDBACK", {ITEM_SHARD + HEART_VIOLET, 0, 0}, {1 + HOW_HAMMER, 1 + HOW_BLAST}},
+  {MOB_ICEHORN, 0, "ICEHORN", {ITEM_SHARD + HEART_WHITE, ITEM_HIDE, ITEM_ICE_ANTLER}, {1 + HOW_FIRE, 1 + HOW_BLAST}},
+  {MOB_BOGMAW, POSE_BOGMAW_FULL, "BOGMAW", {ITEM_PEPPER, ITEM_FIBRE, 0}, {1 + HOW_FIRE, 0}},
+  {MOB_CINDERHOUND, POSE_CINDERHOUND_STAND, "CINDERHOUND", {ITEM_COAL, ITEM_HIDE, ITEM_CHARM + CHARM_EMBER}, {0, 0}},
+  {MOB_SLAGGER, POSE_SLAGGER_OPEN, "SLAGGER", {ITEM_IRON, ITEM_STAR, ITEM_CINDER_BLADE}, {1 + HOW_HAMMER, 0}},
+  {MOB_WISP_MOTHER, POSE_WISP_MOTHER_SING, "WISP MOTHER", {ITEM_LUMEN, ITEM_SHARD + HEART_OPAL, ITEM_DEW}, {0, 0}},
+  {MOB_CHOIR, POSE_CHOIR_SINGS, "CHOIR", {ITEM_SHARD + HEART_VIOLET, BLOCK_BELL0, ITEM_BELL_HAMMER}, {0, 0}},
+  {MOB_HOOKSAIL, POSE_HOOKSAIL_GLIDES, "HOOKSAIL", {ITEM_SILK, BLOCK_SAILCLOTH, 0}, {0, 0}},
+  {MOB_ECHO, POSE_ECHO_LIFT, "ECHO", {ITEM_GLOOM, ITEM_SHARD + HEART_BLACK, ITEM_CHARM + CHARM_MOON}, {0, 0}}};
+/* What is known of the i-th: the first 24 and the others lie in two places of a saved world. */
+#define KNOWN_FIRST 24
+static unsigned char* known(int i){ return i < KNOWN_FIRST ? &sb.beings[i] : &sb.beings_more[i - KNOWN_FIRST]; }
 
 /* The lands in the order in which they stand on their page: the Surface, the Hollow, the Edge. */
 #define LANDS 21
@@ -85,10 +100,9 @@ static void tell(char* name){
 /* Something is known of a creature that was not. */
 static void learn(struct Being* b, int what){
   int i = place_of(b);
-  int before = sb.beings[i];
-  sb.beings[i] = (unsigned char)(before | what);
-  if (!(before & KNOW_SEEN)) sb.beings[i] |= KNOW_SEEN;
-  if ((sb.beings[i] & KNOW_BEATEN) && !(before & KNOW_BEATEN)) tell(b->name);
+  int before = *known(i);
+  *known(i) = (unsigned char)(before | what | KNOW_SEEN);
+  if ((*known(i) & KNOW_BEATEN) && !(before & KNOW_BEATEN)) tell(b->name);
 }
 
 void lore_left(int kind, int item){
@@ -111,7 +125,7 @@ static void look_at_one(void){
   struct Being* b = m->kind ? being_of(m->kind) : NULL;
   if (!b || pl.lost) return;
   if (m->state == MS_DIES) learn(b, KNOW_BEATEN);
-  if (sb.beings[place_of(b)] & KNOW_BEATEN) return;
+  if (*known(place_of(b)) & KNOW_BEATEN) return;
   int far = mob_far3(m);
   int off = ((mob_angle(m, pl.x, pl.z) + 2048 - (pl.yaw >> 4) + 2048) & ANGLE_MASK) - 2048;
   if (far > 24 << FIX_SHIFT || fx_abs(off) > 450 || mob_hidden(m)) return;
@@ -221,11 +235,12 @@ void lore_clear(void){
 #define PAGE_HEARTS 2
 #define PAGE_RARE 3
 #define AT_TAB 100
-/* Creatures lie in the canvas behind the views: picture number 21 of their size is the first
- * that begins after 24 views. */
+/* Creatures and views take turns in the canvas: whichever page opens draws its own anew. */
 #define FIGURE_WIDE 46
 #define FIGURE_HIGH 38
-#define FIGURE_FIRST 21
+#define FIGURE_FIRST 0
+#define BEINGS_IN_ROW 7
+#define BEING_X 43                   /* figures are 46 wide, but nothing touches their edges */
 #define FIGURE_PIXELS 1748
 #define ROWS_A_TICK 13
 
@@ -299,7 +314,7 @@ void figure_draw(struct Frame* f, int i, int x, int y){ draw_canvas(f, FIGURE_FI
 /* Go on drawing the page: a third of a figure, or a view from its file. */
 static void make_page(void){
   if (page == PAGE_BEINGS && made < BEINGS * 3){
-    if (sb.beings[made / 3] & KNOW_SEEN) figure_make(made);
+    if (*known(made / 3) & KNOW_SEEN) figure_make(made);
     else made += 2;
     made += 1;
   } else if (page == PAGE_LANDS && made < LANDS){
@@ -351,10 +366,17 @@ static void cell_at(int i, int* x, int* y, int* w, int* h){
     *y = GRID_Y + 1 + i / 4 * 82;
     return;
   }
+  if (page == PAGE_BEINGS){
+    *w = 42;
+    *h = 38;
+    *x = GRID_X - 1 + i % BEINGS_IN_ROW * BEING_X;
+    *y = GRID_Y + i / BEINGS_IN_ROW * 42;
+    return;
+  }
   *w = 46;
-  *h = page == PAGE_LANDS ? 32 : 38;
+  *h = 32;
   *x = GRID_X + i % COLUMNS * CELL_X;
-  *y = GRID_Y + i / COLUMNS * (page == PAGE_LANDS ? 41 : 42);
+  *y = GRID_Y + i / COLUMNS * 41;
 }
 
 void lore_tick(struct Input* in){
@@ -398,11 +420,11 @@ static void draw_beings(struct Frame* f){
     int y;
     int w;
     int h;
-    int know = sb.beings[i];
+    int know = *known(i);
     cell_at(i, &x, &y, &w, &h);
     hud_box(f, x, y, w, h, know & KNOW_SEEN ? CELL_LIT : CELL_DARK, 0);
     if (!(know & KNOW_SEEN) || made <= i * 3) continue;
-    draw_canvas(f, FIGURE_FIRST + i, x, y, FIGURE_WIDE, FIGURE_HIGH, know & KNOW_BEATEN ? 0 : SHAPE);
+    draw_canvas(f, FIGURE_FIRST + i, x - 2, y, FIGURE_WIDE, FIGURE_HIGH, know & KNOW_BEATEN ? 0 : SHAPE);
   }
 }
 
@@ -465,7 +487,7 @@ static void draw_weak(struct Frame* f, int how, int x, int y){
 
 static void line_of_being(struct Frame* f, int i, int y, int right){
   struct Being* b = &beings[i];
-  int know = sb.beings[i];
+  int know = *known(i);
   if (!(know & KNOW_SEEN)) return;
   hud_text(f, PANE_X + 8, y, b->name, 0);
   /* What it leaves; and before that, behind a sword, what it cannot stand. */

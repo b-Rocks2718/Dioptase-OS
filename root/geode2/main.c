@@ -53,16 +53,6 @@ static int light_sampler(int* times){
   return 0;
 }
 
-/* A piece of the endless world instead: there the tiles lie in a ring, and rays go round. */
-static int light_sand(int seed){
-  sand_on = 1;
-  blocks_use(SET_SAND);
-  air_world(WORLD_ISLAND);
-  for (int k = 0; k < 4; ++k) g_lighting->awake[k] = 256;
-  while (air_day(256));
-  return win_open(SB_SURFACE, (unsigned)seed, 175 + seed * 1000, -91 - seed * 700);
-}
-
 /* A number of the command line. */
 static int number_of(char* s){
   int n = 0;
@@ -74,9 +64,9 @@ static int number_of(char* s){
 
 /* geode2            play
  * geode2 rate       the same, with the number of pictures a second in a corner
- * geode2 sand SEED [X Z [FOES]]  a creative world of that seed at once, with the pictures a
+ * geode2 sand SEED [X Z [FOES [REALM]]]  a creative world of that seed at once, with the pictures a
  *                   second and the numbers of its window (win_news); with FOES a night in
- *                   survival among so many creatures
+ *                   survival among so many creatures; REALM 1 is the Hollow, 2 the Edge
  * geode2 sandsum SEED    sums over some places of that land, to compare machines
  * geode2 replay FILE...  whether recordings of play come out the same here (replay.h)
  * geode2 end N      one of the two ends, for tests
@@ -84,7 +74,7 @@ static int number_of(char* s){
  * geode2 wintest N SEED
  *                   somebody runs about in the endless world until its window has moved N times,
  *                   and it is compared with new ones (s_wander.c)
- * geode2 stroll SEED X Z  runs from there for ten seconds, then as long in circles, and counts
+ * geode2 stroll SEED X Z [REALM]  runs from there for ten seconds, then as long in circles, and counts
  *                   how many pictures took one refresh, two, or more, and the same while
  *                   tiles were missing; the numbers go to stroll.dat
  * geode2 keeptest N how long it takes to save a world with N changed tiles, and to read it
@@ -135,7 +125,7 @@ int main(int argc, char** argv){
     menu_settings_load();
     input_open();
     if (end) game_end(end);
-    else if (land) game_sand(argc > 2 ? number_of(argv[2]) : 7, argc > 4 ? number_of(argv[3]) : 0, argc > 4 ? number_of(argv[4]) : 0, argc > 5 ? number_of(argv[5]) : 0);
+    else if (land) game_sand(argc > 2 ? number_of(argv[2]) : 7, argc > 4 ? number_of(argv[3]) : 0, argc > 4 ? number_of(argv[4]) : 0, argc > 5 ? number_of(argv[5]) : 0, argc > 6 ? number_of(argv[6]) : 0);
     else game_run();
     input_close();
   } else if (what == REPLAY){
@@ -154,7 +144,7 @@ int main(int argc, char** argv){
   } else if (what == STROLL){
     static int late[32];
     game_rate = 2;
-    if (argc > 4) game_stroll(number_of(argv[2]), number_of(argv[3]), number_of(argv[4]), late);
+    if (argc > 4) game_stroll(number_of(argv[2]), number_of(argv[3]), number_of(argv[4]), argc > 5 ? number_of(argv[5]) : 0, late);
     /* And what the tiles have cost that came up meanwhile: tenths of a jiffy for each step. */
     late[24] = win_tiles();
     for (int i = 0; i < TILE_STEPS; ++i) late[12 + i] = win_spent(i) * 10 / fx_max(late[24], 1);
@@ -170,7 +160,7 @@ int main(int argc, char** argv){
     for (int i = 0; i < n; i += 3) plat_log("geode2 sandsum: %x %x %x\n", (int*)sums + i);
   } else if (what == VISIT) game_visit(argc > 2 ? number_of(argv[2]) : -1);
   else {
-    if (what == SELFTEST && argc > 3 ? light_sand(number_of(argv[3])) : light_sampler(times)) return 1;
+    if (what == SELFTEST && argc > 3 ? bench_land(number_of(argv[3])) : light_sampler(times)) return 1;
     if (what == BENCH) bench(times, 5);
     else status = bench_selftest(argc > 2 ? argv[2] : NULL);
   }

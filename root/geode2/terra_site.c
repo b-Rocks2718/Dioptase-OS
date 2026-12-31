@@ -16,7 +16,7 @@
 #define NET_SMALL 0
 #define NET_LARGE 1
 #define NET_GATE 2
-static short net_size[NETS] = {120, 350, 500};
+static short net_size[NETS] = {120, 350, 500};   /* in the Hollow gates are closer together: site_begin */
 static short net_reach[NETS] = {9, 28, 7};
 /* Kinds that are no PLACE_* of their own. */
 #define SITE_BRIDGE 20
@@ -43,7 +43,10 @@ struct Site {
 #define SITES_ALL 192
 static struct Site sites[SITES_ALL];
 
-void site_begin(void){ for (int i = 0; i < SITES_ALL; ++i) sites[i].full = 0; }
+void site_begin(void){
+  net_size[NET_GATE] = terra_realm == SB_HOLLOW ? 320 : 500;
+  for (int i = 0; i < SITES_ALL; ++i) sites[i].full = 0;
+}
 
 /* ---- where they are ---- */
 
@@ -100,7 +103,13 @@ static int kind_for(struct Site* s, unsigned d){
   struct Point* p = &here_at;        /* a copy: what follows looks at many others */
   int biome = land_kind(p);
   int h = map_rough(s->X, s->Z);
-  int dry = p->coast > 520 && fx_abs(p->river) > (s->net == NET_LARGE ? 560 : 300) && h > TERRA_SEA + 1 && !cave_mouth(s->X, s->Z);
+  int dry = p->coast > 520 && fx_abs(p->river) > (s->net == NET_LARGE ? 560 : 300) && h > sea_top + 1 && !cave_mouth(s->X, s->Z);
+  if (terra_realm == SB_HOLLOW){
+    /* Its houses are in the city; elsewhere there are gates, and camps of those who came before. */
+    if (!dry || hollow_pillar(s->X, s->Z, 9) || uneven(s->X, s->Z, 8) > 4 || quad_at(s->X >> 3, s->Z >> 3)->roof[(s->X & 7) + (s->Z & 7) * 8] < h + 14) return -1;
+    if (biome == BIOME_OLD_CITY && s->net != NET_GATE) return -1;
+    return s->net == NET_GATE ? PLACE_GATE : s->net == NET_LARGE ? PLACE_TOWER : (int)(d >> 4 & 15) < 9 ? PLACE_CAMP : (d >> 4 & 1) ? SITE_CIRCLE : SITE_LAMP;
+  }
   if (s->net == NET_GATE) return dry && biome != BIOME_MIRE && uneven(s->X, s->Z, 8) <= 3 ? PLACE_GATE : -1;
   if (s->net == NET_SMALL){
     if (p->coast > 40 && p->coast < 200 && h >= TERRA_SEA && h < TERRA_SEA + 3) return SITE_BOAT;
@@ -134,7 +143,7 @@ static struct Site* site_at(int net, int cx, int cz){
   n.Z = 0;
   n.turn = 0;
   /* One in three of the large ones would be a bridge, if there is a river. */
-  int river = net == NET_LARGE && (n.dice >> 12 & 3) < 2 ? 5 : 0;
+  int river = terra_realm == SB_SURFACE && net == NET_LARGE && (n.dice >> 12 & 3) < 2 ? 5 : 0;
   int tries = net == NET_SMALL ? 3 : river + 5;
   for (int i = 0; i < tries && n.kind < 0 && (n.dice & 7) != 7; ++i){
     unsigned d = place_dice(cx * 8 + i, cz, 170 + net);
@@ -260,6 +269,7 @@ static void ground_floor(int u0, int v0, int u1, int v1, int y, int clear, int t
 /* What grows on the land here, to take over a floor again. */
 static int soil_here(void){
   int b = land_of(here->X, here->Z)->biome;
+  if (terra_realm == SB_HOLLOW) return b == BIOME_GLOW_FOREST ? BLOCK_HOLLOWMOSS : b == BIOME_EMBER_COAST ? BLOCK_SOOT : b == BIOME_BELL_CANYON ? BLOCK_VIOLETROCK : b == BIOME_BONE_PLAIN ? BLOCK_ASH : b == BIOME_FROST_GROTTO ? BLOCK_SNOW : BLOCK_HOLLOWBRICK;
   return b == BIOME_DUNES ? BLOCK_DUNE : b == BIOME_REDSTEPS ? BLOCK_AMBERGRASS : b == BIOME_WHITE_CROWN ? BLOCK_SNOW : b == BIOME_ASHLANDS ? BLOCK_SOOT :
          b == BIOME_PINEFELL ? BLOCK_NEEDLES : b == BIOME_CAPWOOD || b == BIOME_MIRE || b == BIOME_BROADWOOD ? BLOCK_MOSS : b == BIOME_BLOSSOM ? BLOCK_PETALGRASS : b == BIOME_SHARDLANDS ? BLOCK_VIOLETROCK : BLOCK_GRASS;
 }

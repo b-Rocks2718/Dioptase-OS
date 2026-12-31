@@ -65,7 +65,7 @@ static void play(void){
     input_poll();
     for (int i = 0; i < n; ++i){
       input_tick(&in);
-      if ((in.pressed & IN_MENU) && !free_palette_open() && !book_open() && !home_spy_open() && !pack_open() && !map_open() && !lore_open()){
+      if ((in.pressed & IN_MENU) && !book_open() && !home_spy_open() && !pack_open() && !map_open() && !lore_open()){
         if (menu_pause() && sand_may_leave()) return;
         input_calm();
         last_refresh = get_vga_frame_counter();
@@ -185,13 +185,13 @@ void game_end(int which){
   play();
 }
 
-void game_sand(int seed, int X, int Z, int foes){
+void game_sand(int seed, int X, int Z, int foes, int realm){
   if (sand_new(SAND_SLOTS, "TEST", (unsigned)seed, foes ? SB_SURVIVAL : SB_CREATIVE, SB_NORMAL)) return;
   if (foes >= 100){
     game_rate = 1;
     guard_try((foes - 100) / 10, foes % 10);
-  } else if (foes) mob_many(foes);
-  if (X || Z) sand_travel(SB_SURFACE, X, 0, Z);
+  } else if (foes) mob_many(foes, X || Z || realm ? 100 : 0);
+  if (X || Z || realm) sand_travel(realm, X, 0, Z);
   play();
   crew_wait();
   sand_leave();
@@ -216,9 +216,9 @@ int game_wander(int shifts, int seed){
   return bad;
 }
 
-void game_stroll(int seed, int X, int Z, int* out){
+void game_stroll(int seed, int X, int Z, int realm, int* out){
   if (sand_new(SAND_SLOTS, "TEST", (unsigned)seed, SB_CREATIVE, SB_NORMAL)) return;
-  sand_travel(SB_SURFACE, X, 0, Z);
+  sand_travel(realm, X, 0, Z);
   wander_picture = wander_draw;
   static struct Input none;
   for (int i = 0; i < 60; ++i) game_tick(&none);
@@ -239,10 +239,7 @@ void game_run(void){
       sand_leave();
       continue;
     }
-    if (what == MENU_FREE_NEW) free_new(menu_free_seed);
-    else if (what == MENU_FREE_GO_ON){
-      if (free_load()) free_new(menu_free_seed);
-    } else if (what == MENU_NEW) game_new(0);
+    if (what == MENU_NEW) game_new(0);
     else if (what == MENU_FIRST) game_new(1);
     else if (save_read() == 0){
       int x = st.x;

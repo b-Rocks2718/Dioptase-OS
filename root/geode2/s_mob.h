@@ -24,6 +24,21 @@
 #define MOB_NIGHTWING 6
 #define MOB_SPINDLE 7
 #define MOB_GNAWER 8
+/* Those of one land each (s_mob_land.c). */
+#define MOB_STILL 9
+#define MOB_LANTERNJAW 10
+#define MOB_FURROW 11
+#define MOB_SHARDBACK 12
+#define MOB_ICEHORN 13
+#define MOB_BOGMAW 14
+/* Those of the Hollow (s_mob_deep.c). */
+#define MOB_CINDERHOUND 15
+#define MOB_SLAGGER 16
+#define MOB_WISP_MOTHER 17
+#define MOB_WISP 18
+#define MOB_CHOIR 19
+#define MOB_HOOKSAIL 20
+#define MOB_ECHO 21
 /* The peaceful ones (s_mob_beast.c). */
 #define MOB_GRAZER 32
 #define MOB_STRIDER 33
@@ -33,7 +48,7 @@
 #define MOB_FISH 37
 /* What of a guardian can be hit (s_guard.h): eight kinds, the same in every fight. */
 #define MOB_PART 24
-#define MOB_KINDS 40                 /* 9 to 31: room for those that come later */
+#define MOB_KINDS 40                 /* 22, 23: room for those that come later */
 
 #define MF_FLIES 1                   /* nothing pulls it down */
 #define MF_LIGHT 2                   /* a blow sends it flying */
@@ -160,6 +175,9 @@ void mob_leaves(struct Mob* m, int item, int least, int most, int chance);
 void mob_puff(struct Mob* m, int colour, int count);
 void mob_free(struct Mob* m);
 int mob_random(int n);
+/* A place at random around another one, at most so far to every side: out[0..2]. (Three throws in
+ * one call would fall otherwise with each compiler.) */
+void mob_about(int x, int y, int z, int wide, int high, int* out);
 /* A place the player is seen at from another one? */
 int mob_clear_line(int x, int y, int z, int to_x, int to_y, int to_z);
 
@@ -175,8 +193,10 @@ int way_next(int x, int y, int z, int* to_x, int* to_z);
 /* ---- s_mob_come.c: who comes ---- */
 
 void mob_come(void);
+/* Those of one land each, by day as well as by night. */
+void lands_come(void);
 /* For tests of how fast it is: it is night, and so many of all kinds stand round the player. */
-void mob_many(int n);
+void mob_many(int n, int wait);
 /* Has it lost its way so far off that it may go? */
 int mob_goes(struct Mob* m);
 
@@ -196,6 +216,8 @@ void nest_breaks(int x, int y, int z);
 #define SHOT_SPORE 5
 #define SHOT_BOLT 6                  /* a spindle's light */
 #define SHOT_WEB 8
+#define SHOT_SHARD 9                 /* a spine of crystal, straight ahead */
+#define SHOT_SLAG 10                 /* it goes on burning where it falls */
 #define SHOT_BLOCK 7                 /* a clodder's head: `what` is the block */
 void shot_new(int kind, int x, int y, int z, int vx, int vy, int vz, int harm, int mine, int what);
 /* Speed (in v[0..2]) with which something thrown falls on a place after so many ticks. */
@@ -245,6 +267,64 @@ void clodder_turn(struct Mob* m);
 int clodder_hit(struct Mob* m, int harm, int yaw, int how);
 void clodder_falls(struct Mob* m);
 void clodder_draw(struct Frame* f, struct Mob* m, int x, int z);
+void still_turn(struct Mob* m);
+int still_hit(struct Mob* m, int harm, int how);
+void lanternjaw_turn(struct Mob* m);
+int lanternjaw_hit(struct Mob* m, int harm);
+void furrow_turn(struct Mob* m);
+void furrow_draw(struct Frame* f, struct Mob* m);
+void shardback_turn(struct Mob* m);
+int shardback_hit(struct Mob* m, int harm, int how);
+void shardback_draw(struct Frame* f, struct Mob* m);
+void icehorn_turn(struct Mob* m);
+int icehorn_hit(struct Mob* m, int harm, int yaw, int how);
+void icehorn_draw(struct Frame* f, struct Mob* m);
+void bogmaw_turn(struct Mob* m);
+int bogmaw_hit(struct Mob* m, int harm, int how);
+void bogmaw_draw(struct Frame* f, struct Mob* m);
+/* The ice an icehorn leaves behind it. */
+void lands_tick(void);
+void lands_draw(struct Frame* f);
+void lands_clear(void);
+void lands_shift(int dx, int dz);
+
+void hound_turn(struct Mob* m);
+int hound_hit(struct Mob* m, int harm, int how);
+void slagger_turn(struct Mob* m);
+int slagger_hit(struct Mob* m, int harm, int how);
+void slagger_draw(struct Frame* f, struct Mob* m);
+void mother_turn(struct Mob* m);
+int mother_hit(struct Mob* m, int harm);
+void mother_draw(struct Frame* f, struct Mob* m);
+void wisp_draw(struct Frame* f, struct Mob* m);
+void wisp_turn(struct Mob* m);
+void choir_turn(struct Mob* m);
+int choir_hit(struct Mob* m, int harm);
+void choir_draw(struct Frame* f, struct Mob* m);
+/* How far the ring of this verse has come, 0: there is none; and whether it runs at one's head. */
+int choir_ring(int* high);
+void hooksail_turn(struct Mob* m);
+int hooksail_hit(struct Mob* m, int harm);
+/* One can hold on to a hooksail: the one that is near enough, or -1; take hold; be carried, 0 when
+ * that is over; let go. */
+void sail_hangs(struct Mob* m);
+int sail_near(void);
+void sail_taken(struct Mob* m);
+int sail_carries(struct Mob* m);
+void sail_let_go(struct Mob* m);
+void echo_turn(struct Mob* m);
+int echo_hit(struct Mob* m, int harm);
+void echo_draw(struct Frame* f, struct Mob* m);
+/* The player has struck: an echo will remember it (s_fight.c). */
+void echo_struck(void);
+void echo_shift(int dx, int dz);
+/* A slagger's ladle has come down there. */
+void slag_lands(int x, int y, int z);
+void deep_tick(void);
+void deep_draw(struct Frame* f);
+void deep_clear(void);
+void deep_shift(int dx, int dz);
+
 /* ---- s_mob_beast.c ---- */
 
 void beast_kinds(void);              /* write their rows of mob_kinds */

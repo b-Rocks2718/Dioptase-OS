@@ -16,25 +16,31 @@ static int was_cross;                /* arrow keys that were down in the last ti
 
 /* ---- settings ---- */
 
-/* Settings and their file: seven numbers and a sum. Older files have six. */
+/* Settings and their file: eight numbers and a sum. Older files have six or seven. */
 #define SETTINGS_NAME "/geode2/settings.dat"
-#define SETTINGS 7
+#define SETTINGS 8
+#define SETTINGS_BYTES 36
+#define SIGHT_LEAST 36               /* blocks one sees in the sandbox, and more for each step */
+#define SIGHT_STEP 16
+#define SIGHT_STEPS 4
+static int sight_level = SIGHT_STEPS;
 static int music_level = 6;
 static int effect_level = 6;
 static int light_level;              /* how much the dark is lifted: 0 as it is meant */
-int menu_free_seed = 104729;
 
 static void use_settings(void){
   audio_levels(music_level, effect_level);
   air_lift(light_level);
+  sand_sight(SIGHT_LEAST + SIGHT_STEP * sight_level);
 }
 
 void menu_settings_load(void){
-  int v[8];
-  int n = plat_read_file(SETTINGS_NAME, v, 32);
+  int v[9];
+  int n = plat_read_file(SETTINGS_NAME, v, SETTINGS_BYTES);
   int sum = v[0] + v[1] * 3 + v[2] * 5 + v[3] * 7 + v[4] * 11 + v[5] * 13 + 77;
-  if ((n == 28 && v[6] == sum) || (n == 32 && v[7] == sum + v[6] * 17)){
+  if ((n == 28 && v[6] == sum) || (n == 32 && v[7] == sum + v[6] * 17) || (n == SETTINGS_BYTES && v[8] == sum + v[6] * 17 + v[7] * 19)){
     hints_wanted = n == 28 || v[6];
+    sight_level = n == SETTINGS_BYTES ? fx_clamp(v[7], 1, SIGHT_STEPS) : SIGHT_STEPS;
     input_speed = fx_clamp(v[0], 1, 9);
     input_invert = v[1] & 1;
     input_edge = v[2] & 1;
@@ -47,7 +53,7 @@ void menu_settings_load(void){
 
 /* Write the settings with their sum. */
 static void settings_save(void){
-  int v[8];
+  int v[9];
   v[0] = input_speed;
   v[1] = input_invert;
   v[2] = input_edge;
@@ -55,8 +61,9 @@ static void settings_save(void){
   v[4] = effect_level;
   v[5] = light_level;
   v[6] = hints_wanted;
-  v[7] = v[0] + v[1] * 3 + v[2] * 5 + v[3] * 7 + v[4] * 11 + v[5] * 13 + 77 + v[6] * 17;
-  plat_write_file(SETTINGS_NAME, v, 32);
+  v[7] = sight_level;
+  v[8] = v[0] + v[1] * 3 + v[2] * 5 + v[3] * 7 + v[4] * 11 + v[5] * 13 + 77 + v[6] * 17 + v[7] * 19;
+  plat_write_file(SETTINGS_NAME, v, SETTINGS_BYTES);
 }
 
 #define SET_X 14
@@ -65,18 +72,18 @@ static void settings_save(void){
 #define SET_STEP 20
 #define HOW_X 222                    /* where a setting is shown */
 #define AT_BACK 90
-static char* setting_names[SETTINGS] = {"MOUSE", "MOUSE UPSIDE DOWN", "TURN AT THE EDGE", "LIGHT IN THE DARK", "MUSIC", "SOUND", "SHOW THE KEYS"};
+static char* setting_names[SETTINGS] = {"MOUSE", "MOUSE UPSIDE DOWN", "TURN AT THE EDGE", "LIGHT IN THE DARK", "MUSIC", "SOUND", "SHOW THE KEYS", "HOW FAR ONE SEES"};
 
 /* A setting's value; its most, or 1 for on and off. */
 static int setting(int i, int* most){
-  *most = i == 0 ? 9 : i == 1 || i == 2 || i == 6 ? 1 : 8;
-  return i == 0 ? input_speed : i == 1 ? input_invert : i == 2 ? input_edge : i == 3 ? light_level : i == 4 ? music_level : i == 5 ? effect_level : hints_wanted;
+  *most = i == 0 ? 9 : i == 1 || i == 2 || i == 6 ? 1 : i == 7 ? SIGHT_STEPS : 8;
+  return i == 0 ? input_speed : i == 1 ? input_invert : i == 2 ? input_edge : i == 3 ? light_level : i == 4 ? music_level : i == 5 ? effect_level : i == 6 ? hints_wanted : sight_level;
 }
 
 static void set(int i, int value){
   int most;
   setting(i, &most);
-  value = fx_clamp(value, i == 0, most);
+  value = fx_clamp(value, i == 0 || i == 7, most);
   if (i == 0) input_speed = value;
   if (i == 1) input_invert = value;
   if (i == 2) input_edge = value;
@@ -84,6 +91,7 @@ static void set(int i, int value){
   if (i == 4) music_level = value;
   if (i == 5) effect_level = value;
   if (i == 6) hints_wanted = value;
+  if (i == 7) sight_level = value;
   use_settings();
 }
 

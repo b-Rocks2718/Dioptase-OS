@@ -1,6 +1,7 @@
 /* Creative play at will (s_pack.h): one page with the hour of the day as a band in the colours
  * of the sky, the weather, how fast one flies, whether creatures come by themselves; the lands
- * and the places that one can go to at once; and all creatures, to be called with a click. */
+ * and the places of this world that one can go to at once, and the other two worlds; and all
+ * creatures, to be called with a click. */
 #include "s_ui.h"
 #include "s_pack.h"
 #include "s_lore.h"
@@ -24,17 +25,23 @@
 #define FIGURE_STEP 43
 #define LAND_COUNT 14
 #define PLACES 12
+#define LANDS_DEEP 6                 /* the same in the Hollow */
+#define PLACES_DEEP 6
+#define REALM_X 222                  /* the three worlds, in the line at the bottom */
 #define AT_HOUR 0
 #define AT_STILL 60
 #define AT_WEATHER 70
 #define AT_WING 80
 #define AT_WILD 85
 #define AT_BACK 90
+#define AT_REALM 95
 #define AT_LAND 100
 #define AT_PLACE 120
 #define AT_FIGURE 140
 
 static int made;                     /* steps of the figures that are drawn */
+#define FIGURES_SEEN 14
+static int first_figure;             /* the wheel leafs through them by rows of seven */
 /* A search goes on for some ticks: for which land, and how far round it has come. */
 static int seeking = -1;
 static int ring;
@@ -43,11 +50,11 @@ static int along;
 #define RINGS 80
 #define LOOKS 40                     /* a tick */
 
-/* A land and what it is known by. */
+/* A land, a place or a world, and what it is known by. */
 struct Goal {
-  short what;                        /* BIOME_*, or PLACE_* */
-  short sign;                        /* an item; or minus one of s_icons.h */
-  char* name;                        /* of a place */
+  short what;                        /* BIOME_*, PLACE_* or SB_* */
+  short sign;                        /* an item */
+  char* name;                        /* of all but the lands */
 };
 static struct Goal goals[LAND_COUNT] = {
   {BIOME_MEADOW, BLOCK_MEADOW, 0}, {BIOME_BROADWOOD, BLOCK_LEAVES, 0}, {BIOME_PINEFELL, BLOCK_SAPLING_PINE, 0}, {BIOME_WHITE_CROWN, BLOCK_SNOW, 0},
@@ -59,10 +66,28 @@ static struct Goal places[PLACES] = {
   {PLACE_GEODE + HEART_WHITE, BLOCK_CRYSTAL_WHITE, "WHITE GEODE"}, {PLACE_GEODE + HEART_YELLOW, BLOCK_CRYSTAL_YELLOW, "YELLOW GEODE"},
   {PLACE_GATE, BLOCK_SOCKET, "GATE"}, {PLACE_TOWER, BLOCK_OLD_PILLAR, "TOWER"}, {PLACE_TEMPLE, BLOCK_OLD_CARVED, "TEMPLE"}, {PLACE_HALL, BLOCK_CHEST, "HALL"},
   {PLACE_WORKSHOP, BLOCK_GEARWALL, "WORKSHOP"}, {PLACE_WRECK, BLOCK_SAILCLOTH, "WRECK"}, {PLACE_CAMP, BLOCK_TORCH, "CAMP"}, {PLACE_SMALL, BLOCK_OLD_BRICK, "RUIN"}};
+static struct Goal goals_deep[LANDS_DEEP] = {
+  {BIOME_GLOW_FOREST, BLOCK_GLOW_LEAVES, 0}, {BIOME_EMBER_COAST, BLOCK_EMBERCRUST, 0}, {BIOME_BELL_CANYON, BLOCK_BELLSTONE, 0},
+  {BIOME_BONE_PLAIN, BLOCK_BONE, 0}, {BIOME_FROST_GROTTO, BLOCK_BLUE_ICE, 0}, {BIOME_OLD_CITY, BLOCK_HOLLOWBRICK, 0}};
+static struct Goal places_deep[PLACES_DEEP] = {
+  {PLACE_GEODE + HEART_VIOLET, BLOCK_CRYSTAL_VIOLET, "VIOLET GEODE"}, {PLACE_GEODE + HEART_RED, BLOCK_CRYSTAL_RED, "RED GEODE"},
+  {PLACE_GEODE + HEART_OPAL, BLOCK_CRYSTAL_OPAL, "OPAL GEODE"}, {PLACE_GEODE + HEART_BLACK, BLOCK_CRYSTAL_BLACK, "BLACK GEODE"},
+  {PLACE_GATE, BLOCK_SOCKET, "GATE"}, {PLACE_CAMP, BLOCK_TORCH, "CAMP"}};
+static struct Goal worlds[REALMS] = {
+  {SB_SURFACE, BLOCK_GRASS, "THE SURFACE"}, {SB_HOLLOW, BLOCK_HOLLOWMOSS, "THE HOLLOW"}, {SB_EDGE, BLOCK_VOIDSTONE, "THE EDGE"}};
+/* Those of the world one is in; at the Edge there are none. */
+static struct Goal* lands;
+static int land_count;
+static struct Goal* spots;
+static int spot_count;
 
 void will_show(void){
   made = 0;
   seeking = -1;
+  lands = win_realm == SB_HOLLOW ? goals_deep : goals;
+  spots = win_realm == SB_HOLLOW ? places_deep : places;
+  land_count = win_realm == SB_SURFACE ? LAND_COUNT : win_realm == SB_HOLLOW ? LANDS_DEEP : 0;
+  spot_count = win_realm == SB_SURFACE ? PLACES : win_realm == SB_HOLLOW ? PLACES_DEEP : 0;
 }
 
 /* The colour of the sky at a piece of the band. */
@@ -113,7 +138,7 @@ static void before(int* place){
     int z = place[2] + (fx_sin(a) * far >> FIX_SHIFT);
     int h = terra_height(x, z);
     int bad = fx_abs(h - place[1]) * 2 + (h < TERRA_SEA ? 30 : 0) + i / 16 * 2;
-    for (int k = 0; k < 4; ++k) bad += fx_max(terra_far(x + (place[0] - x) * k / 6, z + (place[2] - z) * k / 6) - h - 1, 0) * 3;
+    if (win_realm == SB_SURFACE) for (int k = 0; k < 4; ++k) bad += fx_max(terra_far(x + (place[0] - x) * k / 6, z + (place[2] - z) * k / 6) - h - 1, 0) * 3;
     if (bad >= best) continue;
     best = bad;
     X = x;
@@ -125,6 +150,31 @@ static void before(int* place){
   sand_travel(win_realm, X, 0, Z);
 }
 
+#define DEEP_SCALE 4                 /* steps on the Surface for one in the Hollow */
+/* Over into another world, as if through a gate: to the place that belongs to this one; from the
+ * Edge, which belongs to none, to where one is at home. */
+static void cross(int realm){
+  int X = win_x + (pl.x >> FIX_SHIFT);
+  int Z = win_z + (pl.z >> FIX_SHIFT);
+  int from = win_realm;
+  if (from == SB_EDGE){
+    X = sb.home.X;
+    Z = sb.home.Z;
+    from = sb.home.realm;
+  }
+  if (realm == SB_EDGE){
+    X = 0;
+    Z = DEEP_SCALE;                  /* a step before its gate */
+  } else if (realm > from){
+    X /= DEEP_SCALE;
+    Z /= DEEP_SCALE;
+  } else if (realm < from){
+    X *= DEEP_SCALE;
+    Z *= DEEP_SCALE;
+  }
+  sand_travel(realm, X, realm == SB_HOLLOW ? -1 : 0, Z);
+}
+
 /* A click on something. 1: the page closes. */
 static int choose(int id){
   char* name;
@@ -133,17 +183,21 @@ static int choose(int id){
   else if (id >= AT_WEATHER && id < AT_WEATHER + 4) sb.weather = id - AT_WEATHER;
   else if (id >= AT_WING && id < AT_WING + 4) sb.wing = (id - AT_WING) ^ (id - AT_WING < 2);
   else if (id == AT_WILD) sb.wild ^= 1;
-  else if (id >= AT_LAND && id < AT_LAND + LAND_COUNT){
-    seeking = goals[id - AT_LAND].what;
+  else if (id >= AT_REALM && id < AT_REALM + REALMS){
+    if (id - AT_REALM == win_realm) return 0;
+    cross(id - AT_REALM);
+    return 1;
+  } else if (id >= AT_LAND && id < AT_LAND + land_count){
+    seeking = lands[id - AT_LAND].what;
     ring = 1;
     along = 0;
-  } else if (id >= AT_PLACE && id < AT_PLACE + PLACES){
+  } else if (id >= AT_PLACE && id < AT_PLACE + spot_count){
     int out[3];
-    if (!terra_nearest(places[id - AT_PLACE].what, win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT), 3000, out)){
+    if (!terra_nearest(spots[id - AT_PLACE].what, win_x + (pl.x >> FIX_SHIFT), win_z + (pl.z >> FIX_SHIFT), 3000, out)){
       audio_effect(SFX_MENU_BACK, 120);
       return 0;
     }
-    if (id - AT_PLACE < 4) sand_travel(win_realm, out[0] - 6, out[1], out[2]);        /* into the hall of the geode */
+    if (spots[id - AT_PLACE].what < PLACE_GATE) sand_travel(win_realm, out[0] - 6, out[1], out[2]);        /* into the hall of the geode */
     else before(out);
     return 1;
   } else if (id >= AT_FIGURE && figure_kind(id - AT_FIGURE, &name)){
@@ -173,12 +227,15 @@ int will_tick(struct Input* in){
   for (int i = 0; i < 4; ++i) ui_target(BAND_X + 34 + i * 24, SKY_Y - 2, 24, 20, AT_WEATHER + i);
   for (int i = 0; i < 4; ++i) ui_target(BAND_X + 166 + i * 13, SKY_Y - 2, 13, 20, AT_WING + i);
   ui_target(BAND_X + 246, SKY_Y - 2, 42, 20, AT_WILD);
-  for (int i = 0; i < LAND_COUNT; ++i) ui_target(LAND_X + i * 21, LAND_Y - 1, 21, 20, AT_LAND + i);
-  for (int i = 0; i < PLACES; ++i) ui_target(LAND_X + 21 + i * 21, PLACE_Y - 1, 21, 20, AT_PLACE + i);
+  for (int i = 0; i < land_count; ++i) ui_target(LAND_X + i * 21, LAND_Y - 1, 21, 20, AT_LAND + i);
+  for (int i = 0; i < spot_count; ++i) ui_target(LAND_X + 21 + i * 21, PLACE_Y - 1, 21, 20, AT_PLACE + i);
+  for (int i = 0; i < REALMS; ++i) ui_target(REALM_X + i * 21, LINE_Y + 1, 21, 20, AT_REALM + i);
   char* name;
-  for (int i = 0; figure_kind(i, &name); ++i) ui_target(FIGURES_X + i % 7 * FIGURE_STEP, FIGURES_Y + i / 7 * 43, 42, 41, AT_FIGURE + i);
+  for (int i = 0; i < FIGURES_SEEN && figure_kind(first_figure + i, &name); ++i) ui_target(FIGURES_X + i % 7 * FIGURE_STEP, FIGURES_Y + i / 7 * 43, 42, 41, AT_FIGURE + first_figure + i);
   ui_target(PANE_X + 4, LINE_Y, 26, 21, AT_BACK);
   ui_look(in, 0);
+  if (ui.scroll > 0 && figure_kind(first_figure + FIGURES_SEEN, &name)) first_figure += 7;
+  if (ui.scroll < 0) first_figure = fx_max(first_figure - 7, 0);
   if (in->pressed & (IN_PALETTE | IN_MENU | IN_MAP | IN_BOOK)){
     audio_effect(SFX_MENU_BACK, 90);
     return 1;
@@ -215,26 +272,41 @@ void will_draw(struct Frame* f){
   for (int i = 0; i < 4; ++i) hud_box(f, BAND_X + 167 + i * 13, SKY_Y + 11 - i * 3, 10, 4 + i * 3, i <= (sb.wing ^ (sb.wing < 2)) ? 0x7CF : id == AT_WING + i ? 0x998 : 0x544, 0);
   ui_thing(f, ITEM_GLOOM, 0, BAND_X + 248, SKY_Y, sb.wild ? 0 : 4);
   ui_sign(f, sb.wild ? SICON_TICK : SICON_CROSS, BAND_X + 270, SKY_Y + 4, id == AT_WILD ? 0 : 1);
-  for (int i = 0; i < LAND_COUNT; ++i) ui_thing(f, goals[i].sign, 0, LAND_X + 2 + i * 21, LAND_Y, 0);
-  for (int i = 0; i < PLACES; ++i) ui_thing(f, places[i].sign, 0, LAND_X + 23 + i * 21, PLACE_Y, 0);
+  for (int i = 0; i < land_count; ++i) ui_thing(f, lands[i].sign, 0, LAND_X + 2 + i * 21, LAND_Y, 0);
+  for (int i = 0; i < spot_count; ++i) ui_thing(f, spots[i].sign, 0, LAND_X + 23 + i * 21, PLACE_Y, 0);
   char* name = 0;
   char* here = 0;
-  for (int i = 0; figure_kind(i, &name); ++i){
+  for (int i = first_figure; i < first_figure + FIGURES_SEEN && figure_kind(i, &name); ++i){
     x = FIGURES_X + i % 7 * FIGURE_STEP;
-    int y = FIGURES_Y + i / 7 * 43;
+    int y = FIGURES_Y + (i - first_figure) / 7 * 43;
     hud_box(f, x, y, 42, 41, 0x544, 0);
     if (made > i * 3 + 2) figure_draw(f, i, x - 2, y + 2);
     if (id != AT_FIGURE + i) continue;
     ui_frame(f, x, y, 42, 41, UI_PALE);
     here = name;
   }
-  if (id >= AT_LAND && id < AT_LAND + LAND_COUNT){
-    ui_frame(f, LAND_X + 1 + (id - AT_LAND) * 21, LAND_Y - 1, 18, 18, UI_PALE);
-    here = land_name(goals[id - AT_LAND].what);
+  /* There are more of them above or below. */
+  char* more;
+  int all = 0;
+  while (figure_kind(all, &more)) all += 1;
+  int rows = (all + 6) / 7;
+  if (rows > FIGURES_SEEN / 7){
+    int high = 84;
+    hud_box(f, PANE_X + PANE_W - 4, FIGURES_Y, 2, high, 0x433, 0);
+    hud_box(f, PANE_X + PANE_W - 4, FIGURES_Y + high * (first_figure / 7) / rows, 2, high * 2 / rows, 0x998, 0);
   }
-  if (id >= AT_PLACE && id < AT_PLACE + PLACES){
+  if (id >= AT_LAND && id < AT_LAND + land_count){
+    ui_frame(f, LAND_X + 1 + (id - AT_LAND) * 21, LAND_Y - 1, 18, 18, UI_PALE);
+    here = land_name(lands[id - AT_LAND].what);
+  }
+  if (id >= AT_PLACE && id < AT_PLACE + spot_count){
     ui_frame(f, LAND_X + 22 + (id - AT_PLACE) * 21, PLACE_Y - 1, 18, 18, UI_PALE);
-    here = places[id - AT_PLACE].name;
+    here = spots[id - AT_PLACE].name;
+  }
+  for (int i = 0; i < REALMS; ++i){
+    ui_thing(f, worlds[i].sign, 0, REALM_X + 2 + i * 21, LINE_Y + 3, 0);
+    if (i == win_realm || id == AT_REALM + i) ui_frame(f, REALM_X + 1 + i * 21, LINE_Y + 2, 18, 18, i == win_realm ? UI_GOLD : UI_PALE);
+    if (id == AT_REALM + i) here = worlds[i].name;
   }
   ui_sign(f, SICON_BACK, PANE_X + 9, LINE_Y + 7, id == AT_BACK ? 0 : 4);
   if (seeking >= 0){

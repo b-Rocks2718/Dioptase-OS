@@ -93,10 +93,13 @@ int air_day(int day){
 
 static int sees_far = AIR_VIEW_DIST;
 
-void air_far(int sand){
-  sees_far = sand ? SAND_VIEW_DIST : AIR_VIEW_DIST;
-  tables_fog_full(sand ? SAND_FOG_FULL : STORY_FOG_FULL);
+void air_far(int blocks){
+  sees_far = blocks ? blocks << FIX_SHIFT : AIR_VIEW_DIST;
+  tables_fog_full(blocks ? blocks - SAND_FOG_LESS : STORY_FOG_FULL, air_sees());
+  fog_next = 0;
 }
+
+int air_sees(void){ return sees_far >> FIX_SHIFT; }
 
 void air_water(int under){
   struct Lighting* l = g_lighting;
