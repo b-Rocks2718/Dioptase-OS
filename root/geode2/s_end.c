@@ -54,7 +54,10 @@ int end_star(void){
   return guard.stage == GS_FALLS && part == E_MORNING ? 2 : 1;
 }
 
-int end_white(void){ return guard.stage == GS_NONE ? 0 : white; }
+int end_white(void){
+  if (guard.stage == GS_FIGHTS && guard.heart == ECLIPSE) return eclipse_flash();
+  return guard.stage == GS_NONE ? 0 : white;
+}
 
 static void goes(int next){
   part = next;

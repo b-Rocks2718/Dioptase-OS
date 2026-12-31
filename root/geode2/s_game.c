@@ -220,6 +220,9 @@ int sand_load(int slot){
   pl.z = (pl.z & ~FIX_MASK) + part_z;
   if (body_fits(pl.x, y, pl.z, BODY_HALF, BODY_HEIGHT)) pl.y = y;
   pl.pitch = sb.pitch;
+  /* In a low tunnel there was no room a block higher, and one was put over the ground: coming down
+   * from there is no fall. */
+  health_put();
   return 0;
 }
 
@@ -323,11 +326,12 @@ static void arrive(void){
     return;
   }
   if (going.realm < 0){
-    /* Awake again where one sleeps, or before the shell of a geode if its guardian was too
+    /* Awake again where one sleeps, or, with no bed in this world, before the gate one has come
+     * by: one's things lie in this world. Before the shell of a geode if its guardian was too
      * strong. */
     if (!guard_again(&going)){
       leave_things();
-      going = sb.home;
+      if (!gate_wakes(&going)) going = sb.home;
       if (win_realm == SB_EDGE){
         /* There one begins again before the gate one has come by. */
         going.realm = SB_EDGE;

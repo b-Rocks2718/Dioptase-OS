@@ -543,7 +543,10 @@ static void zones_tick(void){
       from_x = pl.x - fx_cos(z->yaw);
       from_z = pl.z - fx_sin(z->yaw);
     }
-    if (guard_hits(z->name, z->harm, from_x, from_z, z->push)) z->done = 1;
+    if (!guard_hits(z->name, z->harm, from_x, from_z, z->push)) continue;
+    z->done = 1;
+    /* Two arms of the same sweep are one blow. */
+    if (z->shape == ZONE_SWEEP) for (int k = 0; k < ZONES; ++k) if (zones[k].shape == ZONE_SWEEP && zones[k].name == z->name && zones[k].time == z->time) zones[k].done = 1;
   }
 }
 

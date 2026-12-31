@@ -611,14 +611,15 @@ for _i, _name in enumerate(("me_e", "me_se", "me_s", "me_sw", "me_w", "me_nw", "
         .gwggg..
         gggg....
         gg......""" if _i % 2 == 0 else """
-        g.......
-        .gg.....
-        .gwgg...
-        ..gwwgg.
-        ..gwwwgg
-        ...gwg..
-        ...ggg..
-        ....g...""", (5, 5))
+        ....gg...
+        ....ggg..
+        ....gwg..
+        ....gwgg.
+        gggggwwg.
+        ggwwwwwgg
+        .gggwwwwg
+        ...gggwwg
+        .....gggg""", (5, 5))
     # Turned by quarters from the one to the east, or to the south east.
 
 

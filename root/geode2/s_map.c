@@ -229,6 +229,20 @@ static void look_places(void){
   head_changed = 1;
 }
 
+void chart_gate(int X, int Z){
+  if (here_slot < 0 || head->founds == PLACES_MOST) return;
+  for (int i = 0; i < head->founds; ++i){
+    struct Found* n = &head->found[i];
+    if (n->kind == PLACE_GATE && n->realm == win_realm && fx_abs(n->X - X) + fx_abs(n->Z - Z) < 12) return;
+  }
+  struct Found* n = &head->found[head->founds++];
+  n->kind = PLACE_GATE;
+  n->realm = (short)win_realm;
+  n->X = X;
+  n->Z = Z;
+  head_changed = 1;
+}
+
 /* How far one has gone, in blocks: what a gate or a lamp post takes one along is no way. */
 static void count_way(void){
   static int was_X;                  /* 16.16, with the high bits of far places lost, which do no harm here */
@@ -246,27 +260,33 @@ static void count_way(void){
   part &= FIX_MASK;
 }
 
-void chart_look(void){
-  if (here_slot < 0) return;
-  count_way();
-  if (g_ticks % LOOK_PACE == 0){
-    int px = pl.x >> FIX_SHIFT;
-    int pz = pl.z >> FIX_SHIFT;
-    int over = 0;
-    /* Whoever is deep in a cave sees nothing of the land above them. */
-    if (win_realm == SB_SURFACE && px >= 0 && pz >= 0 && px < WORLD_W && pz < WORLD_W){
-      int type;
-      int water;
-      over = top_of(px, pz, &type, &water) - (pl.y >> FIX_SHIFT) > 18;
-    }
-    int sight = over ? SIGHT_BELOW : SIGHT;
+/* So many of the tiles around the player, going on where it stopped the last time. */
+static void look_on(int tiles){
+  int px = pl.x >> FIX_SHIFT;
+  int pz = pl.z >> FIX_SHIFT;
+  int over = 0;
+  /* Whoever is deep in a cave sees nothing of the land above them. */
+  if (win_realm == SB_SURFACE && px >= 0 && pz >= 0 && px < WORLD_W && pz < WORLD_W){
+    int type;
+    int water;
+    over = top_of(px, pz, &type, &water) - (pl.y >> FIX_SHIFT) > 18;
+  }
+  int sight = over ? SIGHT_BELOW : SIGHT;
+  for (; tiles > 0; --tiles){
     int x0 = (down(px, TILE_CELLS) + look_at % AROUND - AROUND / 2) * TILE_CELLS;
     int z0 = (down(pz, TILE_CELLS) + look_at / AROUND - AROUND / 2) * TILE_CELLS;
     look_at = (look_at + 1) % (AROUND * AROUND);
     int dx = fx_max(fx_max(x0 - px, px - x0 - TILE_CELLS), 0);
     int dz = fx_max(fx_max(z0 - pz, pz - z0 - TILE_CELLS), 0);
     if (dx * dx + dz * dz < sight * sight && x0 >= 0 && z0 >= 0 && x0 < WORLD_W && z0 < WORLD_W && win_ready(x0, z0)) look_tile(x0, z0, sight);
-  } else if (g_ticks % LOOK_PACE == 2 && g_ticks % 10 < 5) look_places();
+  }
+}
+
+void chart_look(void){
+  if (here_slot < 0) return;
+  count_way();
+  if (g_ticks % LOOK_PACE == 0) look_on(1);
+  else if (g_ticks % LOOK_PACE == 2 && g_ticks % 10 < 5) look_places();
   else if (g_ticks % WRITE_PACE == 3){
     /* A changed sheet goes to the file, if those before it are there. */
     int first = -1;
@@ -308,6 +328,8 @@ void map_toggle(void){
   shown ^= 1;
   ways = 0;
   if (!shown) return;
+  /* Nothing around the player is missing when they look. */
+  if (here_slot >= 0) look_on(AROUND * AROUND);
   centre();
   grab_x = -1;
   ui_open(0);

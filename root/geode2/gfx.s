@@ -56,6 +56,8 @@
   .define LAMP 644
   .define DITHER 900
   .define LEFT 916
+  .define SEA_CUT 980
+  .define SEA_LEVEL 48        # TERRA_SEA
   .define RAY_BASE 992
   .define P_MARCH 996
   .define P_SHADE 1000
@@ -138,6 +140,8 @@ gfx_layout:
   .fill LAMP
   .fill DITHER
   .fill LEFT
+  .fill SEA_CUT
+  .fill SEA_LEVEL
   .fill RAY_BASE
   .fill P_MARCH
   .fill P_SHADE
@@ -351,8 +355,13 @@ gfx_march.check:
   bz   gfx_march.complex
   lsr  r8, r21, 17
   and  r8, r8, 127
+  cmp  r7, r0
+  bz   gfx_march.new_water
   cmp  r8, r7
   bnz  gfx_march.complex
+  lwa  r9, [r20, SEA_CUT]
+  cmp  r25, r9
+  bge  gfx_march.complex
   lwa  r8, [r20, WET_COUNT]
   cmp  r8, WET_CELLS
   ble  gfx_march.complex
@@ -363,6 +372,29 @@ gfx_march.check:
   add  r8, r8, 1
   swa  r8, [r20, WET_COUNT]
   jmp  gfx_march.floor
+gfx_march.new_water:
+  # Once the distant surface hides the bed, a ray that is still
+  # wholly above the water has no near strip to begin. The normal
+  # ceiling remains visible. The eye must be above sea level here.
+  lwa  r9, [r20, SEA_CUT]
+  cmp  r25, r9
+  bl   gfx_march.complex
+  cmp  r8, SEA_LEVEL
+  bnz  gfx_march.complex
+  lsr  r9, r21, 24
+  cmp  r9, 127
+  bnz  gfx_march.complex
+  lwa  r9, [r20, HIGHEST]
+  cmp  r9, r0
+  bnz  gfx_march.complex
+  cmp  r22, r24
+  ble  gfx_march.ceiling
+  lsl  r8, r8, 10
+  add  r8, r22, r8
+  lwa  r8, [r8, -4]
+  cmp  r8, r26
+  bb   gfx_march.complex
+  jmp  gfx_march.ceiling
 gfx_march.dry:
   lwa  r7, [r20, HIGHEST]
   cmp  r7, r0
@@ -632,6 +664,7 @@ gfx_march.guard_z:
 gfx_march.bounds:
   lsr  r7, r21, 3
   and  r7, r7, 127
+  mov  r9, r7
   lsl  r7, r7, 10
   add  r7, r22, r7
   lwa  r7, [r7, -4]
@@ -644,6 +677,14 @@ gfx_march.high_up:
   cmp  r7, r25
   bbe  gfx_march.passed
 gfx_march.low:
+  # A distant ray that never reaches sea level takes the ordinary
+  # miss above. Only offer the sea shortcut where a row reaches it.
+  cmp  r9, SEA_LEVEL
+  bnz  gfx_march.low_test
+  lwa  r8, [r20, SEA_CUT]
+  cmp  r25, r8
+  bge  gfx_march.complex
+gfx_march.low_test:
   lsr  r7, r21, 17
   and  r7, r7, 127
   lsl  r7, r7, 10

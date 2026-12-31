@@ -400,6 +400,8 @@ void spark_burst(int x, int y, int z, int colour, int count, int speed, int glow
 void spark_trace(int x, int y, int z, int colour, int life);
 /* A light that flies from one place to another in so many ticks. */
 void spark_fly(int x, int y, int z, int to_x, int to_y, int to_z, int colour, int ticks);
+/* The same in a straight line, for one that shows where something is. */
+void spark_way(int x, int y, int z, int to_x, int to_y, int to_z, int colour, int ticks);
 /* The same, large, with a long tail: from one sun to another. */
 void spark_call(int x, int y, int z, int to_x, int to_y, int to_z, int colour);
 /* A repeat of the same call, visible but with no landing chord. */

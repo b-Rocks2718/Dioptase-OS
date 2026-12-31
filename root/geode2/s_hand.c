@@ -151,6 +151,11 @@ static void take_square(int x, int y, int z){
   take(x, y, z);
 }
 
+/* A button that stays down goes from one block to the next, but not on into a chest, a bed or a door
+ * that stood behind them: for those one presses it anew. */
+static int is_furniture(int type){ return type >= BLOCK_LAMP_POST && type <= BLOCK_URN; }
+static int meant;                    /* 1: it went down before a piece of furniture */
+
 /* The pick goes on, or stops. */
 static void dig(struct Input* in){
   if (rest > 0) rest -= 1;
@@ -174,6 +179,11 @@ static void dig(struct Input* in){
     wz >>= FIX_SHIFT;
   }
   int time = ship || pl.aim_y > 1 ? hand_time(type) : 0;
+  if (in->pressed & IN_DIG) meant = is_furniture(type);
+  if (is_furniture(type) && !meant){
+    pl.dig = 0;
+    return;
+  }
   int heart_y = wy;
   if (!ship && sb.mode == SB_SURVIVAL && !guard_awake() && heart_holds(wx, &heart_y, wz)){
     if (pl.swing == STRIKES) guard_touch(wx, heart_y, wz);
@@ -396,6 +406,7 @@ static int use_jar(struct Stack* s){
  * faces it, the louder. Rung with the right button it sends lights that way. */
 #define FORK_FAR 900                 /* blocks */
 #define FORK_AGAIN 90                /* ticks after which it looks for the nearest anew */
+#define FORK_LEVEL 48                /* blocks: further away it does not matter how high a geode lies */
 static short heart_lights[8] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79};
 static int fork_which = -1;          /* its colour, or -1 */
 static int fork_to[3];
@@ -435,17 +446,24 @@ static int fork_note(int far){
   return note;
 }
 
-/* So many lights from the fork towards the geode, as far as `reach` blocks. */
+/* So many lights from the fork towards the geode, as far as `reach` blocks: level as long as it is
+ * far, so that nobody climbs for it; only near by they go down to it, or up. */
 static void fork_lights(int count, int reach){
   int dx;
   int dy;
   int dz;
   int far = fork_way(&dx, &dy, &dz);
+  int level = fx_near_hypot(dx << 8, dz << 8) >> 8;
+  if (level > FORK_LEVEL){
+    dy = 0;
+    far = level;
+  }
   if (reach > far) reach = far;
-  int x = pl.x + look_x - (look_z >> 2);
+  /* They begin some steps ahead: right before the eye they would fill the picture. */
+  int x = pl.x + look_x * 2 - (look_z >> 1);
   int y = pl.y + pl.eye - 20000;
-  int z = pl.z + look_z + (look_x >> 2);
-  for (int i = 0; i < count; ++i) spark_fly(x, y, z, pl.x + (dx * reach << FIX_SHIFT) / far, y + (dy * reach << FIX_SHIFT) / far, pl.z + (dz * reach << FIX_SHIFT) / far, heart_lights[fork_which], 40 + i * 7);
+  int z = pl.z + look_z * 2 + (look_x >> 1);
+  for (int i = 0; i < count; ++i) spark_way(x, y, z, pl.x + (dx * reach << FIX_SHIFT) / far, y + (dy * reach << FIX_SHIFT) / far, pl.z + (dz * reach << FIX_SHIFT) / far, heart_lights[fork_which], 40 + i * 7);
 }
 
 static void ring_fork(void){

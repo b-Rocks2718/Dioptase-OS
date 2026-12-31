@@ -103,7 +103,8 @@ struct Sand {
   struct Where steeds[2];            /* tame striders; y 0: none */
   unsigned char beings_more[8];      /* what is known of the creatures from the 25th on */
   int lights;                        /* of the Eclipse, bit HEART_*: they burn; bit 8: it lies on its disc */
-  int spare[8];
+  struct Where gate;                 /* before the gate one has come out of last; y 0: none yet */
+  int spare[4];
 };
 #define COUNT_DUG 0
 #define COUNT_PUT 1
@@ -250,6 +251,9 @@ int gate_use(int x, int y, int z);
 void gate_tick(void);
 /* After one has come up somewhere: the gate one has come through has another side. */
 void gate_arrive(void);
+/* Whoever dies in a world and sleeps in another one comes to before the gate they came by: 1 and
+ * the place, or 0 if they have come by none. */
+int gate_wakes(struct Where* w);
 void gate_clear(void);
 void gate_try(int realm, int X, int Z);
 int gate_white(void);
@@ -389,10 +393,12 @@ int weather_falls(void);
 void sand_hud_draw(struct Frame* f);
 void sand_hud_tick(void);
 /* A picture and a number at the side for a moment: that has come into the pack. */
-void sand_hud_got(int item, int count);
+void sand_hud_got(int item, int count);    /* below 0: so many are gone */
 /* Every tick of a fight with a guardian: whose heart it is, and what is left of so many points
  * (HEART_* and life). The bar goes by itself. */
 void sand_hud_guard(int heart, int life, int most);
+/* A blow has come from there, 16.16 in the window: the picture says from which side. */
+void sand_hud_struck(int from_x, int from_z);
 int map_open(void);
 void map_toggle(void);
 /* The map at a lamp post, for whoever has the opal heart: a click on another one goes there. */
@@ -402,6 +408,8 @@ void map_way(void);
 void chart_begin(int slot, int fresh);
 void chart_keep(void);
 void chart_look(void);
+/* A gate stands here, at a world place, whoever has built it. */
+void chart_gate(int X, int Z);
 void map_tick(struct Input* in);
 void map_draw(struct Frame* f);
 /* The place for saved worlds that this one lies in, or -1. */

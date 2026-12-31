@@ -10,6 +10,7 @@
 #include "body.h"
 #include "icons.h"
 #include "assets.h"
+#include "s_mob.h"
 
 #define BELT_X 75                    /* of its first place: (VIEW_W - 9 * UI_PITCH + 1) / 2 */
 #define BELT_Y 212
@@ -21,10 +22,10 @@
 #define LOW 4                        /* points at which one's heart is heard */
 #define BEAT 50                      /* ticks */
 
-/* What has come into the pack a moment ago. */
+/* What has come into the pack a moment ago, or has been taken out of it. */
 struct Got {
   int item;
-  int count;
+  int count;                         /* below 0: it is gone */
   int time;                          /* ticks it is still to be seen */
 };
 static struct Got gots[GOTS];
@@ -35,6 +36,8 @@ static int named;                    /* the item whose name is shown */
 static int name_time;
 static int was_slot;
 static int beat;
+static int struck_yaw;               /* where the last blow has come from, in the world: 4096 to the turn */
+static int struck_time;
 static int boss_heart;               /* a guardian is fought: which, and what is left of it */
 static int boss_life;
 static int boss_most;
@@ -49,7 +52,7 @@ void sand_hud_got(int item, int count){
   int at = -1;
   /* Whoever has the pack open sees it come. */
   if (pack_open()) return;
-  for (int i = 0; i < GOTS; ++i) if (gots[i].time && gots[i].item == item) at = i;
+  for (int i = 0; i < GOTS; ++i) if (gots[i].time && gots[i].item == item && gots[i].count < 0 == count < 0) at = i;
   if (at < 0){
     /* The oldest one makes room: they stand in the order in which they came. */
     for (int i = GOTS - 1; i > 0; --i) gots[i] = gots[i - 1];
@@ -81,6 +84,7 @@ void sand_hud_tick(void){
   }
   was_health = sb.health;
   if (shake > 0) shake -= 1;
+  if (struck_time > 0) struck_time -= 1;
   int item = pack_hand()->count ? pack_hand()->item : 0;
   if (item != named || sb.slot != was_slot) name_time = item ? NAME_TIME : 0;
   named = item;
@@ -89,8 +93,6 @@ void sand_hud_tick(void){
   chart_look();
   lore_look();
   beat = sb.mode == SB_SURVIVAL && sb.health <= LOW && !pl.lost ? (beat + 1) % BEAT : 0;
-  if (beat == 1) audio_effect(SFX_PLATE_DOWN, 60);
-  if (beat == 11) audio_effect(SFX_PLATE_UP, 40);
   if (boss_time > 0 && --boss_time == 0) boss_shown = boss_white = 0;
   if (boss_time){
     int to = fx_max(boss_life, 0) * BAR_W / boss_most;
@@ -124,6 +126,63 @@ static void draw_aim(struct Frame* f){
     int a = i * 341 - 1024;
     hud_box(f, x + (fx_cos(a) * 9 >> 16), y + (fx_sin(a) * 9 >> 16), 2, 2, 0xDEF, 0);
   }
+}
+
+/* ---- from where it comes ---- */
+
+/* Around the cross as on a dial, ahead is up: red where a blow has just come from; and like iron
+ * in a fire, the nearer the blow the brighter, where somebody lifts an arm whom one cannot see. */
+#define DIAL 47                      /* pixels from the cross */
+#define DIAL_STEP 60                 /* angles from one dot to the next */
+#define STRUCK_TIME 54               /* ticks a blow is shown */
+#define WARNED 20                    /* blocks: nobody further away is told of */
+void sand_hud_struck(int from_x, int from_z){
+  int dx = from_x - pl.x;
+  int dz = from_z - pl.z;
+  /* What comes from nowhere, a fall, hunger for air, has no side. */
+  if (fx_near_hypot(dx, dz) < 6000) return;
+  struck_yaw = fx_atan2(dz >> 4, dx >> 4);
+  struck_time = STRUCK_TIME;
+}
+
+/* An arc of the dial around a direction of the world, so many dots to both sides. */
+static void dial(struct Frame* f, int yaw, int dots, int colour, int fade){
+  int a = (yaw - (pl.yaw >> 4)) & ANGLE_MASK;
+  if (fade > 7) return;
+  for (int i = -dots; i <= dots; ++i){
+    int b = (a + i * DIAL_STEP) & ANGLE_MASK;
+    int thick = i == -dots || i == dots ? 2 : 4;
+    hud_box(f, VIEW_W / 2 + (fx_sin(b) * DIAL >> FIX_SHIFT) - thick / 2, VIEW_H / 2 - (fx_cos(b) * DIAL >> FIX_SHIFT) - thick / 2, thick, thick, colour, fade);
+  }
+}
+
+/* Is the middle of a creature in the picture? */
+static int in_picture(struct Frame* f, struct Mob* m){
+  int dx = m->x - pl.x >> 4;
+  int dy = m->y + mob_kinds[m->kind].height / 2 - pl.y - pl.eye >> 4;
+  int dz = m->z - pl.z >> 4;
+  int a = pl.yaw >> 4;
+  int p = f->cam.pitch & ANGLE_MASK;
+  int level = fx_mul(dx, fx_cos(a)) + fx_mul(dz, fx_sin(a));
+  int side = fx_mul(dz, fx_cos(a)) - fx_mul(dx, fx_sin(a));
+  int ahead = fx_mul(level, fx_cos(p)) + fx_mul(dy, fx_sin(p));
+  int high = fx_mul(dy, fx_cos(p)) - fx_mul(level, fx_sin(p));
+  return ahead > 0 && (fx_abs(side) >> 4) * FOCAL < (ahead >> 4) * (VIEW_W / 2) && (fx_abs(high) >> 4) * FOCAL < (ahead >> 4) * (VIEW_H / 2 + 20);
+}
+
+static void draw_dial(struct Frame* f){
+  for (int i = 0; i < MOBS; ++i){
+    struct Mob* m = &mobs[i];
+    if (!m->kind || m->state != MS_SIGN || mob_far(m) > WARNED << FIX_SHIFT || in_picture(f, m)) continue;
+    int part = fx_min(m->time * 8 / fx_max(m->sign, 1), 7);
+    /* What comes up right under one's feet is on every side. */
+    if (mob_far(m) < FIX_ONE * 3 / 4){
+      dial(f, 0, ANGLE_COUNT / DIAL_STEP / 2, part > 5 ? 0x9EF : 0x3AF, 4 - part * 4 / 7);
+      continue;
+    }
+    dial(f, mob_angle(m, pl.x, pl.z) + ANGLE_COUNT / 2, 3 + part / 3, part > 5 ? 0x9EF : 0x3AF, 4 - part * 4 / 7);
+  }
+  if (struck_time) dial(f, struck_yaw, 6, 0x23F, struck_time > 40 ? 0 : 7 - struck_time / 6);
 }
 
 /* ---- below ---- */
@@ -199,7 +258,10 @@ static void draw_gots(struct Frame* f){
     int in = fx_max(g->time - GOT_TIME + 8, 0) * 3;                      /* it slides in from the side */
     if (fade < 8){
       ui_thing(f, g->item, 0, VIEW_W - 22 + in, y, fade);
-      if (fade < 4) ui_number(f, fx_min(g->count, 999), VIEW_W - 25 - ui_number_width(fx_min(g->count, 999)) + in, y + 5, 0);
+      int n = fx_min(fx_abs(g->count), 999);
+      int x = VIEW_W - 25 - ui_number_width(n) + in;
+      if (fade < 4) ui_number(f, n, x, y + 5, g->count < 0);
+      if (fade < 4 && g->count < 0) hud_box(f, x - 5, y + 7, 3, 1, 0x68F, 0);
     }
     y -= 19;
   }
@@ -263,6 +325,7 @@ static void draw_moves(struct Frame* f){
 void sand_hud_draw(struct Frame* f){
   if (pl.lost || pack_open() || map_open() || lore_open() || dawn_shown() || end_shown()) return;
   draw_aim(f);
+  draw_dial(f);
   kit_draw(f);
   draw_belt(f);
   draw_moves(f);

@@ -7,21 +7,25 @@
 
 #define CLUMP 8                      /* one clump at most in a cube so wide */
 
-/* What the clump in a cube is of, 0: there is none. */
+/* What the clump in a cube is of, 0: there is none. Coal and copper lie close below the grass, for
+ * whoever digs for the first time needs them first: of a hundred stairs of thirty steps forty come
+ * past copper (`prospect` in tools/host/play.c). Iron comes further down, and lumen only deep. */
+#define SHALLOW 34                   /* blocks high: above it, much coal and copper */
 static int ore_of(int y, int biome, unsigned d){
   int n = (int)(d & 255);
-  if (biome == BIOME_REDSTEPS && y > 30 && n >= 140 && n < 200) return BLOCK_COPPER_ORE;
-  if (biome == BIOME_SHARDLANDS && y < 70 && n >= 200 && n < 220) return BLOCK_LUMEN_ORE;
-  if (n < 40) return y >= 10 ? BLOCK_COAL_ORE : 0;
-  if (n < 74) return y >= 34 ? BLOCK_COPPER_ORE : y > 8 && n < 58 ? BLOCK_IRON_ORE : 0;
-  if (n < 114) return y < 46 ? BLOCK_IRON_ORE : 0;
-  if (n < 134) return y < 26 ? BLOCK_LUMEN_ORE : 0;
-  return 0;
+  if (biome == BIOME_REDSTEPS && y > 30 && n >= 200 && n < 240) return BLOCK_COPPER_ORE;
+  if (biome == BIOME_SHARDLANDS && y < 70 && n >= 236) return BLOCK_LUMEN_ORE;
+  if (y >= SHALLOW) return n < 80 ? BLOCK_COAL_ORE : n < 166 ? BLOCK_COPPER_ORE : n < 200 && y < 46 ? BLOCK_IRON_ORE : 0;
+  if (n < 48) return y >= 10 ? BLOCK_COAL_ORE : 0;
+  if (n < 84) return y >= 14 ? BLOCK_COPPER_ORE : 0;
+  if (n < 140) return BLOCK_IRON_ORE;
+  return n < 162 && y < 26 ? BLOCK_LUMEN_ORE : 0;
 }
 
+#define SEAM_FAR 7                   /* blocks that a clump leads away from where it begins at the most */
 static void ores(int X0, int Z0){
   if (terra_realm == SB_HOLLOW) return;
-  for (int gz = (Z0 - 3) >> 3; gz <= (Z0 + TILE_CELLS + 2) >> 3; ++gz) for (int gx = (X0 - 3) >> 3; gx <= (X0 + TILE_CELLS + 2) >> 3; ++gx){
+  for (int gz = (Z0 - SEAM_FAR) >> 3; gz <= (Z0 + TILE_CELLS + SEAM_FAR - 1) >> 3; ++gz) for (int gx = (X0 - SEAM_FAR) >> 3; gx <= (X0 + TILE_CELLS + SEAM_FAR - 1) >> 3; ++gx){
     int biome = terra_biome(gx * CLUMP + 4, gz * CLUMP + 4);
     int most = map_height(gx * CLUMP + 4, gz * CLUMP + 4);
     for (int gy = 0; gy * CLUMP < fx_min(most, 92); ++gy){
@@ -32,15 +36,20 @@ static void ores(int X0, int Z0){
       int y = gy * CLUMP + (int)(d >> 11 & 7);
       int Z = gz * CLUMP + (int)(d >> 14 & 7);
       if (y < 4) y = 4;
-      /* A walk of some steps, each block beside one before. */
-      int count = type == BLOCK_LUMEN_ORE ? 4 + (int)(d >> 17 & 1) : 6 + (int)(d >> 17 & 3);
+      /* A walk of some steps, each block beside one before. Coal and copper lie in seams: they keep
+       * their way for a while and are longer, so that one comes upon them. */
+      int seam = type == BLOCK_COAL_ORE || type == BLOCK_COPPER_ORE;
+      int count = type == BLOCK_LUMEN_ORE ? 4 + (int)(d >> 17 & 1) : seam ? 12 + (int)(d >> 17 & 7) : 6 + (int)(d >> 17 & 3);
+      int from_X = X;
+      int from_Z = Z;
       roll_from(d * 69069u + 1u);
+      int step = roll(6);
       for (int i = 0; i < count; ++i){
         draw_ore(X, y, Z, type);
         if (i & 1) draw_ore(X, y + 1, Z, type);
-        int step = roll(6);
-        if (step < 2) X += step * 2 - 1;
-        else if (step < 4) Z += step * 2 - 5;
+        if (!seam || roll(5) < 2) step = roll(6);
+        if (step < 2) X = fx_clamp(X + step * 2 - 1, from_X - SEAM_FAR, from_X + SEAM_FAR);
+        else if (step < 4) Z = fx_clamp(Z + step * 2 - 5, from_Z - SEAM_FAR, from_Z + SEAM_FAR);
         else y += step * 2 - 9;
       }
     }

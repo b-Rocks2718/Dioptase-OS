@@ -162,6 +162,18 @@ static int foe_ahead(int reach){
   return 0;
 }
 
+/* Is anybody near who is after the player? Only then does a fight go on after a blow: whoever has
+ * beaten the last one, or struck into the air, wants the button for digging again. */
+#define ABOUT (9 << FIX_SHIFT)
+static int foe_about(void){
+  if (guard_awake()) return 1;
+  for (int i = 0; i < MOBS; ++i){
+    struct Mob* m = &mobs[i];
+    if (m->kind && m->hunts && m->state != MS_DIES && !(mob_kinds[m->kind].flags & MF_PEACE) && mob_far(m) < ABOUT) return 1;
+  }
+  return 0;
+}
+
 /* ---- blows ---- */
 
 static void begin(int heavy){
@@ -458,7 +470,7 @@ int fight_tick(struct Input* in){
   struct Stack* s = pack_hand();
   struct ItemInfo* it = item_info(s->count ? s->item : 0);
   dodge_tick(in);
-  if (fights > 0) fights -= 1;
+  if (fights > 0 && --fights > 12 && !foe_about()) fights = 12;
   if (loosed > 0) loosed -= 1;
   if (throw_rest > 0) throw_rest -= 1;
   lean -= lean >> 3;

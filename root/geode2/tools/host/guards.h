@@ -3,13 +3,15 @@
  *   geode HEART [ITEM COAT HEALTH MEALS]   before the heart of the nearest geode of a colour (0 green
  *                           ..), with that weapon, coat, points of health and pieces of roast meat
  *   gwake                   touch the heart; the fight begins by itself after some seconds
- *   gphase N                go on with phase N (what is lost until then is lost)
+ *   gphase N                go on with phase N (what is lost until then is lost); of the Eclipse, asleep
+ *                           or awake: with its Nth light, those before it are won; 9: the last minute
  *   gfight SECONDS          the test player (player REACT HEED ERR) fights the guardian
  *   gfgo SECONDS            the same, and it goes on where it was
  *   gknows 0|1              it knows the trick of every phase, or does only what everybody would
  *   gtell                   the course of the fight in a line
  *   gtry ROUNDS             it fights that often from the start: how often it wins, how long that
  *                           takes, what hits it how often, in which phase it falls
+ *   gslow N                 it lets N ticks more go by between two blows, as people do
  *   gsay 0|1                tell every blow that hits it
  *   gkill                   the guardian has one point left
  *                           8: beside the stone of the Edge, with all hearts; gwake, gfight, gtry go
@@ -43,6 +45,7 @@ static int gheeds[ZONES];
 static int goff[ZONES];
 static int gknown[ZONES];            /* the tick at which the zone in this place has begun */
 static int gknows = 1;
+static int gslow;
 static int gsay;
 static int gblames[16];
 static int gspent[5];                /* ticks in each phase, over all the fights that were won */
@@ -312,7 +315,7 @@ static void gbot(void){
   if (look >= 0 && s->bare[look] == PART_BARE && s->y[look] > pl.y + 4 * 65536) near = 0;
   if (near && !gwait && soon > 16 && !geat){
     keys |= IN_DIG;
-    gwait = 9 + bot_random(4 + bot_error * 3);
+    gwait = 9 + gslow + bot_random(4 + bot_error * 3);
   }
   /* A bite when there is time for it. */
   if (geat > 0) geat -= 1;
@@ -782,6 +785,17 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
     gwakes();
     return 1;
   }
+  if (!strcmp(word, "gphase") && gheart == ECLIPSE){
+    struct Where w;
+    if (guard.stage != GS_NONE) guard_again(&w);
+    pl.lost = 0;
+    sb.lights = 0;
+    gwakes();
+    eclipse_wins((int)v[0] - 1);
+    for (int i = 0; i < 1200 && !(guard.stage == GS_FIGHTS && eclipse_about() != 8); ++i) sb.health = sb.most, tick(0, 0, 0);
+    printf("the Eclipse with %d lights, it is about %d\n", eclipse_count(), eclipse_about());
+    return 1;
+  }
   if (!strcmp(word, "gphase")){
     for (int i = 0; i < 2400 && guard.phase < (int)v[0]; ++i){
       sb.health = sb.most;
@@ -848,6 +862,10 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
   }
   if (!strcmp(word, "gknows")){
     gknows = (int)v[0];
+    return 1;
+  }
+  if (!strcmp(word, "gslow")){
+    gslow = (int)v[0];
     return 1;
   }
   if (!strcmp(word, "gsay")){

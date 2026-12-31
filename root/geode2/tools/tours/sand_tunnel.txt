@@ -1,0 +1,18 @@
+# Whoever leaves in a low tunnel under the ground is there again when they go on, and unharmed:
+# loading must not put them over the ground and count the way back down as a fall.
+sand 31 survival
+sandset tools 5
+alone 1
+hour 3
+hold - 1
+face 0 -40
+hold wl 9
+face 0 -40
+hold wl 9
+hold - .5
+expect near 138.4 24 119.5 2
+sandsave
+sandload
+hold - 1
+expect near 108.4 24 119.5 2
+expect alive

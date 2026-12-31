@@ -25,6 +25,7 @@ struct Spark {
 #define FLIES_STAR 3                 /* a star that falls out of the sky */
 #define FLIES_TRACE 4                /* what it leaves behind it hangs there and fades */
 #define FLIES_REMINDER 5             /* the arc of a call, without its sound */
+#define FLIES_WAY 6                  /* straight on, for it shows where something is */
 static struct Spark sparks[SPARKS_MAX];
 static int next_place;
 /* Which sparks there are and when one arrives is only for the eye: it may differ between two
@@ -42,6 +43,10 @@ void sparks_shift(int dx, int dz){
     sparks[i].z -= dz << FIX_SHIFT;
     sparks[i].to_x -= dx << FIX_SHIFT;
     sparks[i].to_z -= dz << FIX_SHIFT;
+    /* A light on its way keeps where it has begun in its velocity. */
+    if (!sparks[i].flies || sparks[i].flies == FLIES_TRACE) continue;
+    sparks[i].vx -= dx << FIX_SHIFT;
+    sparks[i].vz -= dz << FIX_SHIFT;
   }
 }
 
@@ -100,6 +105,11 @@ void spark_fly(int x, int y, int z, int to_x, int to_y, int to_z, int colour, in
   s->whole = (short)ticks;
   s->glow = 8;
   s->flies = FLIES_LIGHT;
+}
+
+void spark_way(int x, int y, int z, int to_x, int to_y, int to_z, int colour, int ticks){
+  spark_fly(x, y, z, to_x, to_y, to_z, colour, ticks);
+  sparks[next_place].flies = FLIES_WAY;
 }
 
 void spark_call(int x, int y, int z, int to_x, int to_y, int to_z, int colour){
@@ -185,10 +195,11 @@ void sparks_tick(void){
       int dx = s->to_x - s->vx;
       int dy = s->to_y - s->vy;
       int dz = s->to_z - s->vz;
-      int high = fx_min(fx_near_hypot(dx, dz) >> 2, 12 << FIX_SHIFT);
-      int sway = fx_sin(s->life * 40 + i * 700) >> 1;
-      s->x = s->vx + (dx >> 8) * smooth + sway;
-      s->z = s->vz + (dz >> 8) * smooth + (fx_cos(s->life * 31 + i * 500) >> 1);
+      int straight = s->flies == FLIES_WAY;
+      int high = straight ? 0 : fx_min(fx_near_hypot(dx, dz) >> 2, 12 << FIX_SHIFT);
+      int sway = straight ? 3 : 1;
+      s->x = s->vx + (dx >> 8) * smooth + (fx_sin(s->life * 40 + i * 700) >> sway);
+      s->z = s->vz + (dz >> 8) * smooth + (fx_cos(s->life * 31 + i * 500) >> sway);
       s->y = s->vy + (dy >> 8) * smooth + (high >> 8) * (t * (256 - t) >> 6);
       if (is_call(s)){
         /* Something great stands in the middle of every world: round it, on the nearer side. */
@@ -237,8 +248,8 @@ void sparks_draw(struct Frame* f){
       p->size = (short)(6 + s->life * 60 / 70);
       p->glow = 6;
     } else if (s->flies){
-      p->size = (short)(s->flies == FLIES_STAR ? 190 : is_call(s) ? 56 : 10);
-      if (s->flies != FLIES_LIGHT) p->colour = 0xFFF;
+      p->size = (short)(s->flies == FLIES_STAR ? 190 : is_call(s) ? 56 : s->flies == FLIES_WAY ? 6 : 10);
+      if (s->flies != FLIES_LIGHT && s->flies != FLIES_WAY) p->colour = 0xFFF;
       p->glow = 8;
     } else if (s->glow){
       p->size = (short)(2 + s->life * 5 / s->whole);

@@ -33,5 +33,6 @@ void eclipse_pillars(int lit);
 int eclipse_tone(int heart);
 int eclipse_height(void);
 void eclipse_turns(int by);
+int eclipse_flash(void);
 
 #endif

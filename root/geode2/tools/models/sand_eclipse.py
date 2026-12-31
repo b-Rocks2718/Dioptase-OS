@@ -75,7 +75,7 @@ def _ring(lit):
     return c
 
 
-def _light(hue, burns, large):
+def _light(hue, burns, large, crack=0):
     """A crystal of eight sides with a point at both ends, and splinters about its foot if it is large."""
     c = vox.Canvas(26, 26, 40)
     col = HUES[hue]
@@ -92,6 +92,16 @@ def _light(hue, burns, large):
     side = np.broadcast_to(np.mod(np.floor(ang / (math.tau / 6)), 2.0) < 1.0, m.shape)
     c.paint_mask(m & side, vox.lerp_rgb(col, (1, 1, 1), 0.55) if burns else vox.scale_rgb(col, 0.7), glow=vox.GLOW_OWN if burns else vox.GLOW_NONE)
     c.paint_mask(m & np.broadcast_to(np.abs(c.gy - mid) < 0.7, m.shape), WHITE if burns else col, glow=vox.GLOW_OWN)
+    if crack:
+        # What has been struck shows it: cracks full of white light, then more and wider ones.
+        rng = np.random.RandomState(3)
+        d = np.full(m.shape, 9.0, dtype=np.float32)
+        for i in range(3 if crack == 1 else 7):
+            n = rng.normal(size=3)
+            n /= np.linalg.norm(n)
+            d = np.minimum(d, np.abs(np.broadcast_to(n[0] * c.gx + n[1] * (c.gy - mid) + n[2] * c.gz + rng.uniform(-3, 3) + 0.8 * np.sin(c.gy * 0.7 + i), m.shape)))
+        c.paint_mask(m & (d < 1.5), vox.scale_rgb(col, 0.25), glow=vox.GLOW_NONE)
+        c.paint_mask(m & (d < (0.7 if crack == 1 else 1.0)), WHITE, glow=vox.GLOW_OWN)
     if large:
         for i in range(5):
             a = i * math.tau / 5 + 0.3
@@ -104,5 +114,5 @@ def build():
         vox.ModelDef("eclipse_ball", 4, [("night", [_ball(0), _ball(1)]), ("stone", [_ball(2)]), ("wakes", [_ball(3), _ball(4), _ball(5)]), ("sun", [_ball(6)])]),
         vox.ModelDef("eclipse_ring", 4, [("quarter", [_ring(0), _ring(1), _ring(2)])]),
         vox.ModelDef("eclipse_light", 8, [("dark", [_light(h, 0, 0) for h in vox.CRYSTAL_HUES]), ("burns", [_light(h, 1, 0) for h in vox.CRYSTAL_HUES])]),
-        vox.ModelDef("eclipse_key", 8, [("burns", [_light(h, 1, 1) for h in vox.CRYSTAL_HUES])]),
+        vox.ModelDef("eclipse_key", 8, [("burns", [_light(h, 1, 1) for h in vox.CRYSTAL_HUES]), ("cracks", [_light(h, 1, 1, 1) for h in vox.CRYSTAL_HUES]), ("breaks", [_light(h, 1, 1, 2) for h in vox.CRYSTAL_HUES])]),
     ]

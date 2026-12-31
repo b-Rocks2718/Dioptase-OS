@@ -324,6 +324,7 @@ static void steals(struct Mob* m){
     m->b = n;
     s->count -= n;
     if (!s->count) s->item = 0;
+    sand_hud_got(m->a, -n);
     audio_effect(SFX_GNAW_LAUGH, 220);
     return;
   }

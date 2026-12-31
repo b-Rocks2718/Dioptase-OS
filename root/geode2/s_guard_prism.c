@@ -36,6 +36,7 @@ static int returned;
 static int crossings;                /* of the light that are still to come before the eye rises */
 static int real;
 static int singer;
+static int songs;                    /* since the last split: three others have theirs before the true one */
 static int turn;
 static int yaw;
 static int ray;
@@ -172,6 +173,7 @@ static void split(void){
   /* Three others at least have their turn first. */
   real = (singer + 4 + guard_random(2)) % COLOURS;
   turn = guard_random(680);
+  songs = 0;
   begin(WATCH);
   audio_effect(SFX_SHARD_CURLS, 184);
 }
@@ -179,8 +181,11 @@ static void split(void){
 /* The real kite keeps its shadow through the attack and opens after it. */
 static void colours(void){
   if (act == WATCH && age >= 52){
+    int others = 0;
+    for (int i = 0; i < COLOURS; ++i) others += i != real && !broken[i];
     singer = (singer + 1) % COLOURS;
-    while (broken[singer]) singer = (singer + 1) % COLOURS;
+    while (broken[singer] || (singer == real && songs < 3 && others)) singer = (singer + 1) % COLOURS;
+    songs += 1;
     begin(SHINE);
     light(singer);
   } else if (act == SHINE && age >= windup + 24) begin(WAIT);
@@ -232,7 +237,7 @@ static void reflection(void){
       crossings -= 1;
       begin(WATCH);
     } else {
-      crossings = 4;
+      crossings = 5;
       begin(WAIT);
     }
   }

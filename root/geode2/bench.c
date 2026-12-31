@@ -230,7 +230,8 @@ int bench_land(int seed){
 
 /* Draw two overlapping figures on an empty fan so a nearby wall cannot
  * mask a missed voxel. Angles include axis-aligned rays and both signs of
- * pitch. The second view also tests the flash palette and a different pose. */
+ * pitch. The second view also tests the flash palette and a different pose.
+ * The fourth adds submerged terrain to exercise paired model columns. */
 static int test_figures(int n, unsigned short* fan, unsigned short* deep, unsigned short* ref, unsigned short* pic){
   static struct Frame f;
   f.cam.x = WORLD_W / 2 * FIX_ONE;
@@ -250,6 +251,7 @@ static int test_figures(int n, unsigned short* fan, unsigned short* deep, unsign
     m->hue = n == 1 && i ? HUE_FLASH : HUE_OWN;
     m->bright = 170;
   }
+  if (n == 3) air_water(1);
   g_view = tables_view(f.cam.y, f.cam.pitch);
   f.view = g_view;
   tables_sky(g_view);
@@ -259,7 +261,10 @@ static int test_figures(int n, unsigned short* fan, unsigned short* deep, unsign
     fill_words((unsigned*)g_depth, DEPTH_FAR * 0x00010001u, FAN_BYTES / 4);
     render_begin(&f.cam);
     models_begin(&f);
-    for (int i = 0; i < g_view->item_count; ++i) models_item(i);
+    for (int i = 0; i < g_view->item_count; ++i){
+      if (n == 3) render_item(i);
+      models_item(i);
+    }
     render_present(plain ? ref : pic, 0, VIEW_H);
     if (plain){
       copy_words((unsigned*)fan, (unsigned*)g_fan, FAN_BYTES / 4);
@@ -346,7 +351,7 @@ int bench_selftest(char* count){
   }
   int args[6] = {0};
   g_render_step = 0;
-  for (int n = 0; n < 3; ++n) if (test_figures(n, fan, deep, ref, pic)) return 1;
+  for (int n = 0; n < 4; ++n) if (test_figures(n, fan, deep, ref, pic)) return 1;
   args[0] = views;
   plat_log("geode2 selftest passed %d views\n", args);
   return 0;

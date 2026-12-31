@@ -16,6 +16,7 @@
 #include "frame.h"
 #include "body.h"
 #include "assets.h"
+#include "gfx_defs.h"
 
 #define MODEL_MAGIC 0x324C444D
 /* What models.dat says of a model: eight words. */
@@ -761,6 +762,7 @@ static void see_bodies(struct Frame* f){
     s->flash = d->flash;
     seen_body_count += 1;
   }
+  defer_twins = !g_render_plain && (seen_count || seen_body_count);
 }
 
 /* Shade rows and fog level shared across pixels of the current body face. */
@@ -924,7 +926,11 @@ static void find_columns(int forward, int right, int radius, int half, int* col,
   *end = fx_min(*end, half + (fx_mul(fx_div(to, to > 0 ? near : forward + radius), wide) >> 8) + 2);
 }
 
+/* A wet terrain group can still show two distinct figure rays. Copy
+ * each pair after all overlaps have settled, keeping the nearer depth.
+ * The item owns whole pairs of rows, so both word copies are aligned. */
 void models_item(int index){
+  int twins = render_twins;
   struct Item* item = &g_view->item[index];
   struct Band* band = &g_view->band[item->band];
   int half = band->cols / 2;
@@ -943,6 +949,7 @@ void models_item(int index){
     if (sb) find_columns(sb->forward, sb->right, sb->radius, half, &col, &end);
     else find_columns(s->forward, s->right, s->radius, half, &col, &end);
     for (; col < end; ++col){
+      if (twins & (1 << (col & 7))) continue;
       int off = col - half;
       int rx = fx_mul(cam_forward_x, band->forward) + step_x * off + step_x / 2;
       int rz = fx_mul(cam_forward_z, band->forward) + step_z * off + step_z / 2;
@@ -950,6 +957,17 @@ void models_item(int index){
       deep = g_depth + FAN_AT(col, 0);
       if (sb) body_column(sb, rx, rz);
       else column(s, rx, rz);
+    }
+  }
+  if (twins && seen_body_count + seen_count){
+    int words = (item->row1 - item->row0) / 2;
+    for (int i = 1; i < 8; i += 2){
+      if (!(twins & (1 << i))) continue;
+      int col = item->chunk * 8 + i;
+      int to = FAN_AT(col, item->row0);
+      int from = FAN_AT(col - 1, item->row0);
+      copy_words((unsigned*)(g_fan + to), (unsigned*)(g_fan + from), words);
+      copy_words((unsigned*)(g_depth + to), (unsigned*)(g_depth + from), words);
     }
   }
 }

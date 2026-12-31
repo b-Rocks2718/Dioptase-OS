@@ -27,11 +27,14 @@
 #include "geo.h"
 #include "plat.h"
 #include "assets.h"
+#include "terra.h"
 
 unsigned short* g_fan;
 unsigned short* g_depth;
 int g_render_plain;
 int g_render_step;
+int render_twins;
+int defer_twins;
 
 /* Move the boundary for borrowing the neighbour's colour and depth.
  * Keep mip, texture, fog and horizon distances independent of motion.
@@ -39,6 +42,14 @@ int g_render_step;
 static int air_share[DETAIL_STEPS] = {AIR_TEX_DIST, 16 * FIX_ONE, 8 * FIX_ONE, 3 * FIX_ONE};
 static int water_share[DETAIL_STEPS] = {WATER_TEX_DIST, 8 * FIX_ONE, 4 * FIX_ONE, 3 * FIX_ONE};
 static int share_from;
+/* Fade the bed out over a band eight blocks wide. From higher up,
+ * bring that band four blocks closer per block climbed, stopping
+ * where textures give way to their mean colour. */
+#define SEA_FADE_SHIFT 19
+#define SEA_APPROACH 4
+static int sea_distance;
+static int sea_rows;
+static unsigned short sea_palette[SHADE_LEVELS];
 
 /* Separate stretches of free rows that a column of the fan can have. */
 #define IV_MAX 14
@@ -120,7 +131,8 @@ struct Hot {
   struct Lighting light;
   /* The threshold of a pixel by the last bits of its column and row. */
   int dither[4];
-  unsigned scratch[17];             /* assembly strip temporaries, private to this worker */
+  unsigned scratch[16];             /* assembly strip temporaries, private to this worker */
+  int sea_cut;                      /* first distant sea cell, or beyond the horizon */
   unsigned char* mean_base;
   unsigned char* shine_base;
   unsigned* ray_base;               /* plane zero of this worker's view */
@@ -221,6 +233,8 @@ static int check_layout(void){
   if (gfx_layout[i++] != (int)&hot->light.lamp - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->dither - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->scratch - (int)hot) return -1;
+  if (gfx_layout[i++] != (int)&hot->sea_cut - (int)hot) return -1;
+  if (gfx_layout[i++] != TERRA_SEA) return -1;
   if (gfx_layout[i++] != (int)&hot->ray_base - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->march - (int)hot) return -1;
   if (gfx_layout[i++] != (int)&hot->shade - (int)hot) return -1;
@@ -1290,6 +1304,51 @@ static int things_matter(struct Col* c, unsigned word){
   return !below(c, (int)MARCH_LOW(word), high_row, high_row >= c->split ? c->d_entry : c->d_exit);
 }
 
+/* Looking down on the distant sea from high above, let the surface
+ * hide the bed. Only stop on open water at sea level. A roof, a higher
+ * obstacle or a split interval keeps the full march. The colour uses
+ * one water texel for the whole sheet, in daylight and fog like the
+ * surrounding land. A change of sampling at the blending boundary can
+ * close rows already under the surface, at the cell's entry distance. */
+static int distant_sea(struct Col* c, unsigned word){
+  if (c->highest != c->lowest || MARCH_CEIL(word) != MARCH_SKY) return 0;
+  if (word & MARCH_SPECIAL){
+    if (MARCH_HIGH(word) != TERRA_SEA ||
+        WORK(c)->vox[(c->cell << COLUMN_SHIFT) + TERRA_SEA - 1] != BLOCK_WATER) return 0;
+  } else if (!(word & MARCH_WATER) || MARCH_LOW(word) != TERRA_SEA) return 0;
+  int last = c->iv_bot[c->lowest] - 1;
+  if (!c->wet && (last < c->split || REACH_AT(c, last, TERRA_SEA) >= (unsigned)c->d_exit)){
+    meet_ceiling(c, MARCH_SKY);
+    return 1;
+  }
+  /* Keep the transition tied to the map. The same grain breaks up
+   * the contours between adjacent levels of air fog. */
+  int distance = FXMUL(c->d_entry, c->length);
+  int noise = grain(c->cell, TERRA_SEA);
+  if (distance - sea_distance < (noise << (SEA_FADE_SHIFT - 8))) return 0;
+  if (c->wet) wet_end(c, c->d_entry, c->wet_cell);
+  int bot = c->iv_bot[c->lowest];
+  int start = bot;
+  int top = GREATER(c->iv_top[c->lowest], c->split);
+  while (bot > top && REACH_AT(c, bot - 1, TERRA_SEA) < (unsigned)c->d_exit) bot -= 1;
+  if (bot < start){
+    int sun = hot->light.sun[SUN_MAX] * g_day[c->cell] >> 8;
+    int level = lit((unsigned)sun | 0xff0000, 0) >> 3;
+    int colour = sea_palette[level];
+    int fog = (distance - hot->light.tex_dist + ((255 - noise) << (AIR_FOG_SHIFT - 8))) >> AIR_FOG_SHIFT;
+    if (fog > 0) colour = g_fog[(LESSER(fog, FOG_LEVELS - 1) << 12) + colour];
+    fill(c, start - 1, start - bot, colour, c->d_entry);
+    sea_rows += start - bot;
+    c->iv_bot[c->lowest] = bot;
+    if (bot == c->iv_top[c->lowest]){
+      c->highest = -1;
+      return 1;
+    }
+  }
+  meet_ceiling(c, MARCH_SKY);
+  return 1;
+}
+
 /* ---- the march ---- */
 #ifndef GEO_HOST
 /* A special cell may have a surface or kelp inside an otherwise simple
@@ -1303,6 +1362,7 @@ unsigned char* render_layers(struct Col* c, unsigned char* pairs){
 /* Assembly calls here for water, interfering runs, and intervals split by
  * them. Keep a lone surviving interval in slot zero for the register march. */
 void render_complex(struct Col* c, unsigned word){
+  if (c->d_entry >= hot->sea_cut && distant_sea(c, word)) return;
   int open = (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER && open_sea(c, word);
   if (!open && (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER) meet_water(c, (int)MARCH_LOW(word));
   else if (!open && c->wet) wet_end(c, c->d_entry, c->wet_cell);
@@ -1403,14 +1463,16 @@ static void march(struct Col* c){
         continue;
       }
     }
-    int open = (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER && open_sea(c, word);
-    if (!open && (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER) meet_water(c, (int)MARCH_LOW(word));
-    else if (!open && c->wet) wet_end(c, c->d_entry, c->wet_cell);
-    if (open) meet_ceiling(c, (int)MARCH_CEIL(word));
-    else if ((word & MARCH_SPECIAL) && things_matter(c, word)) general(c, word);
-    else {
-      meet_floor(c, (int)MARCH_FLOOR(word));
-      meet_ceiling(c, (int)MARCH_CEIL(word));
+    if (c->d_entry < hot->sea_cut || !distant_sea(c, word)){
+      int open = (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER && open_sea(c, word);
+      if (!open && (word & (MARCH_SPECIAL | MARCH_WATER)) == MARCH_WATER) meet_water(c, (int)MARCH_LOW(word));
+      else if (!open && c->wet) wet_end(c, c->d_entry, c->wet_cell);
+      if (open) meet_ceiling(c, (int)MARCH_CEIL(word));
+      else if ((word & MARCH_SPECIAL) && things_matter(c, word)) general(c, word);
+      else {
+        meet_floor(c, (int)MARCH_FLOOR(word));
+        meet_ceiling(c, (int)MARCH_CEIL(word));
+      }
     }
     if (c->lowest > c->highest || c->d_exit >= hot->range_limit) return;
     if (c->d_exit >= c->max_dist){
@@ -1468,6 +1530,8 @@ static void column_setup(struct Col* c, int col, int rx, int rz, int row0, int r
   }
   c->max_dist = g_render_plain == 2 || ((col & 1) && !share_count) ? hot->range_limit : fx_mul(share_from, inverse);
   c->mip_dist = fx_mul(MIP_DISTANCE, inverse);
+  hot->sea_cut = sea_distance ? fx_mul(sea_distance, inverse) : 0x7fffffff;
+  sea_rows = 0;
   c->lamp_reach = (c->length >> 5) * hot->light.lamp_scale;
   c->step_x = rx < 0 ? -1 : 1;
   c->step_z = rz < 0 ? -TILE_STRIDE : TILE_STRIDE;
@@ -1500,6 +1564,20 @@ void render_begin(struct Camera* cam){
   g_shade = g_shades[hot->light.under];
   g_fog = g_fogs[hot->light.under];
   share_from = hot->light.under ? water_share[g_render_step] : air_share[g_render_step];
+  sea_distance = 0;
+  int above = cam->y - TERRA_SEA * FIX_ONE;
+  if (g_block_set == SET_SAND && !hot->light.under && g_render_plain != 2 && above > FIX_ONE){
+    sea_distance = fx_max(hot->light.tex_dist, hot->light.view_dist - above * SEA_APPROACH);
+    /* Open water reflects the sky over a dark bed. Cache the mix
+     * once per worker since only daylight and distance vary. */
+    unsigned short* palette = g_shade + (hot->light.sun_hue << 13);
+    int texel = g_tile_mean[g_blocks[BLOCK_WATER].tile[0]];
+    for (int i = 0; i < SHADE_LEVELS; ++i){
+      int surface = palette[(i << 8) + texel];
+      int deep = palette[((i >> 1) << 8) + texel];
+      sea_palette[i] = (unsigned short)(((surface & 0xEEE) + (deep & 0xEEE)) >> 1);
+    }
+  }
   c->cam_x = cam->x;
   c->cam_y = cam->y;
   c->cam_z = cam->z;
@@ -1555,10 +1633,30 @@ void render_begin(struct Camera* cam){
   ray_step_x = -sin_yaw / FOCAL;
   ray_step_z = cos_yaw / FOCAL;
   band_set = -1;
+  defer_twins = 0;
+  render_twins = 0;
+}
+
+/* In the sandbox a ray through water can shade the surface, kelp and
+ * bed separately. Share it in groups of four when submerged, or when
+ * at least a fifth of this band's work is water rows. Count layers
+ * before drawing them, so a dry view pays only for an empty list.
+ * The story and the face-ID diagnostic keep their original sampling. */
+#define WATER_GROUP 4
+#define WATER_FRACTION 5
+static int water_view(int rows){
+  if (g_block_set != SET_SAND) return 0;
+  if (hot->light.under) return 1;
+  int water = sea_rows;
+  for (int i = 0; i < late_count; ++i){
+    if (late[i].kind == LATE_WATER) water += late[i].n;
+  }
+  return water * WATER_FRACTION >= rows;
 }
 
 /* Each item owns its columns only within the specified band of rows. */
 void render_item(int index){
+  render_twins = 0;
   struct Col* c = &hot->col;
   struct Item* item = &g_view->item[index];
   if (item->band != band_set) band_setup(c, item->band);
@@ -1585,6 +1683,32 @@ void render_item(int index){
       far_column(g_view, heading_from + ((col & 7) * heading_step >> 3) & ANGLE_MASK, c->length, c->out, c->deep, item->row0, item->row1, hot->range_limit - (hot->range_limit >> 4) >> DEPTH_SHIFT);
     }
     if (g_render_plain == 2) continue;
+    /* Complete the left ray before copying it. No near layers can
+     * remain pending for the skipped right ray. Groups start on even
+     * columns and stop at this worker's boundary. Keep the four columns
+     * at the crosshair independent for aiming and placing blocks. */
+    if (!(col & 1) && water_view(item->row1 - item->row0)){
+      int middle = g_view->band[item->band].cols / 2;
+      int count = LESSER(WATER_GROUP, 8 - (col & 7));
+      if (item->row0 > VIEW_H / 2 || item->row1 <= VIEW_H / 2 ||
+          col + count <= middle - 2 || col >= middle + 2){
+        if (late_count) draw_late(c, 0);
+        pending = 0;
+        /* Figure projection reads only the even columns of a pair.
+         * Leave the odd ones untouched until models_item fills them.
+         * A terrain-only or reference draw must fill the whole group. */
+        int stride = defer_twins ? 2 : 1;
+        int from = FAN_AT(col, item->row0);
+        for (int i = stride; i < count; i += stride){
+          int to = FAN_AT(col + i, item->row0);
+          copy_words((unsigned*)(g_fan + to), (unsigned*)(g_fan + from), words);
+          copy_words((unsigned*)(g_depth + to), (unsigned*)(g_depth + from), words);
+        }
+        for (int i = 1; i < count; i += 2) render_twins |= 1 << ((col + i) & 7);
+        col += count - 1;
+        continue;
+      }
+    }
     /* Finish the far background of the first ray now. Its front layers
      * need the original ray direction, distances and lighting after the
      * second ray has borrowed that background. Restore Col at its usual

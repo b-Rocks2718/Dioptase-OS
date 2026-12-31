@@ -157,7 +157,9 @@ static void edge_column(unsigned char* col, int X, int Z){
     /* Rings of dust, and eight rays between the two outer ones. */
     int away = (int)fx_isqrt((unsigned)(dx * dx + dz * dz) * 4);
     int ray = fx_atan2(dz, dx) + 24 & 511;
-    if (away == 10 || away == 32 || away == 53 || ray < 48 && away > 32 && away < 53) col[DISC_Y - 1] = BLOCK_STARDUST;
+    /* And small lights in its rim, so that one sees from the gate where it ends. */
+    if (away >= 54 && (fx_atan2(dz, dx) & 127) < 76) col[DISC_Y - 1] = BLOCK_LAMP_WHITE;
+    else if (away == 10 || away == 32 || away == 53 || ray < 48 && away > 32 && away < 53) col[DISC_Y - 1] = BLOCK_STARDUST;
   }
 }
 
@@ -186,7 +188,14 @@ static void stone(int X, int y, int Z, unsigned d){
 static void way(int X, int y, int Z, int to_X, int to_y, int to_Z, int salt){
   int len = (int)fx_isqrt((unsigned)((to_X - X) * (to_X - X) + (to_Z - Z) * (to_Z - Z)));
   int count = fx_max((len + STONES - 1) / STONES, 1);
-  for (int i = 0; i <= count; ++i) stone(X + (to_X - X) * i / count, y + (to_y - y) * i / count, Z + (to_Z - Z) * i / count, place_dice(i, salt, 295));
+  for (int i = 0; i <= count; ++i) {
+    int sx = X + (to_X - X) * i / count;
+    int sy = y + (to_y - y) * i / count;
+    int sz = Z + (to_Z - Z) * i / count;
+    stone(sx, sy, sz, place_dice(i, salt, 295));
+    /* The three ways to the disc are lit. */
+    if (salt >= 20 && i & 1 && i < count) draw_set(sx, sy - 1, sz, BLOCK_LAMP_WHITE);
+  }
 }
 
 static void ways(void){

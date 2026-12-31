@@ -73,9 +73,11 @@
  *   hurt N                (for tests) lose so many points of health
  *   nearest BLOCK [HIGH]  the three nearest of that kind that can be seen from some side, no more
  *                         than so many blocks above or below
+ *   prospect STEPS        of a hundred stairs dug down from the ground, one block down for each step
+ *                         and so many steps long, how many come past coal, copper, iron
  *   bar HEART LIFE MOST   (for tests) a guardian's bar for half a second
  *   sandset NAME VALUE    (for tests) tools, lantern, hearts, health, most, level, day, beaten,
- *                         sight (so many blocks one sees),
+ *                         sight (so many blocks one sees), lights (so many of the Eclipse are won),
  *                         beings (1: all are known), hints (-1: none is needed)
  *   sandtell              where one is in the world, the hour, health and pack
  *   sandsum SEED          sums over the land of a seed (s_check.c), as geode2 sandsum prints them
@@ -134,6 +136,7 @@ static int whale_last_call;
 static int whale_last_breach;
 
 static void tell_sand(void);
+static void prospect(int steps);
 int win_test(int shifts, unsigned seed, int every);
 int keep_cut_test(int times, unsigned seed);
 
@@ -1176,7 +1179,8 @@ static void command(char* line, int number){
   } else if (!strcmp(word, "hurt")){
     pl.safe = 0;
     sand_hurt((int)v[0], pl.x - look_x, pl.z - look_z, 6000);
-  } else if (!strcmp(word, "nearest")){
+  } else if (!strcmp(word, "prospect")) prospect(fx_clamp((int)v[0], 1, 60));
+  else if (!strcmp(word, "nearest")){
     int type = block_number(arg);
     int px = pl.x >> 16, py = pl.y >> 16, pz = pl.z >> 16, high = after > 0 ? (int)after : 12;
     int last = -1;
@@ -1209,6 +1213,7 @@ static void command(char* line, int number){
     if (!strcmp(arg, "level")) sb.level = n;
     if (!strcmp(arg, "day")) sb.day = n;
     if (!strcmp(arg, "beaten")) sb.beaten = n;
+    if (!strcmp(arg, "lights")) eclipse_wins(n);
     if (!strcmp(arg, "sight")) sand_sight(n);
     if (!strcmp(arg, "beings")) for (int i = 0; i < 24; ++i) sb.beings[i] = (unsigned char)(n ? 255 : 0);
     if (!strcmp(arg, "hints")) sb.hints = n;
@@ -1253,7 +1258,11 @@ static void command(char* line, int number){
     render(&frame);
     pages_shot(picture);
   } else if (!strcmp(word, "recipes")) failures += recipes_check();
-  else if (!strcmp(word, "sandsave")) sand_save();
+  else if (!strcmp(word, "sandsave")){
+    /* To its end, as when somebody leaves: for a save that is cut short there is keepcut. */
+    sand_save();
+    keep_flush();
+  }
   else if (!strcmp(word, "sandload")){
     /* As if the program had been begun anew: what is not saved is lost. */
     win_leave();
@@ -1351,6 +1360,36 @@ int main(int argc, char** argv){
   if (record) write_record();
   if (failures) printf("%d failures\n", failures);
   return failures != 0;
+}
+
+/* Somebody who digs a stair with a small pick sees the blocks beside, below and before it. */
+static void prospect(int steps){
+  static const short ores[3] = {BLOCK_COAL_ORE, BLOCK_COPPER_ORE, BLOCK_IRON_ORE};
+  static const signed char ways[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  int found[3] = {0, 0, 0};
+  int first[3] = {0, 0, 0};
+  int stairs = 0;
+  for (int i = 0; i < 100; ++i){
+    int x = 66 + i % 5 * 24;
+    int z = 66 + i / 5 % 5 * 24;
+    int dx = i / 25 == 0 ? 1 : i / 25 == 1 ? -1 : 0;
+    int dz = i / 25 == 2 ? 1 : i / 25 == 3 ? -1 : 0;
+    int y = WORLD_H - 2;
+    while (y > 2 && (!(g_blocks[world_get(x, y - 1, z)].flags & BF_SOLID) || g_blocks[world_get(x, y - 1, z)].dig == DIG_WOOD || (g_blocks[world_get(x, y - 1, z)].flags & BF_BURNS))) y -= 1;
+    if (g_blocks[world_get(x, y, z)].flags & BF_LIQUID) continue;
+    stairs += 1;
+    int seen[3] = {0, 0, 0};
+    for (int s = 1; s <= steps && y - s > 2; ++s) for (int up = 0; up < 3; ++up) for (int k = 0; k < 6; ++k){
+      int type = world_get(x + dx * s + ways[k][0], y - s + up + ways[k][1], z + dz * s + ways[k][2]);
+      for (int o = 0; o < 3; ++o) if (type == ores[o] && !seen[o]) seen[o] = s;
+    }
+    for (int o = 0; o < 3; ++o) if (seen[o]){
+      found[o] += 1;
+      first[o] += seen[o];
+    }
+  }
+  printf("of %d stairs of %d steps: coal %d%% (step %d), copper %d%% (step %d), iron %d%% (step %d)\n", stairs, steps, found[0] * 100 / fx_max(stairs, 1), first[0] / fx_max(found[0], 1),
+         found[1] * 100 / fx_max(stairs, 1), first[1] / fx_max(found[1], 1), found[2] * 100 / fx_max(stairs, 1), first[2] / fx_max(found[2], 1));
 }
 
 /* ---- names of blocks, for people ---- */

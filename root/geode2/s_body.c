@@ -32,6 +32,7 @@ int sand_hurt(int points, int from_x, int from_z, int push){
   rested = 0;
   pl.safe = HURT_SAFE;
   pl.hurt = 1;
+  sand_hud_struck(from_x, from_z);
   if (charm_worn(CHARM_STONE)) push = 0;
   if (push){
     int dx = pl.x - from_x;

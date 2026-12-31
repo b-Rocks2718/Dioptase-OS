@@ -38,6 +38,17 @@ static unsigned char order[8];
 static int idle;                     /* ticks since the player has last come further */
 static int need;                     /* what the light still stands */
 static int visits;                   /* so many places it has still to be struck at */
+static int found;                    /* the violet one has been shown by a bell: now it stays to be seen */
+static int flash;                    /* how white the picture is, when a light is won */
+static int place_x;                  /* where the place stands that belongs to it, */
+static int place_z;
+static int place_way;
+static int fly;                      /* ticks since it has set off for another place, 0: that is long ago; */
+static int fly_x;                    /* and from where */
+static int fly_y;
+static int fly_z;
+#define FLY_LONG 50                  /* ticks it takes, */
+#define FLY_SEEN 190                 /* and for which one sees which way it has gone */
 static int moving;                   /* ticks since it has left for another place, 0: it stays */
 static int next_blow;                /* ticks until it strikes again */
 static int blows_done;
@@ -152,8 +163,8 @@ static int place_block(int dx, int dy, int dz){
   case HEART_WHITE:
     if (dy >= 0) return -1;
     for (int i = 0; i < 3; ++i){
-      int ox = dx - (fx_cos(key_way + i * 1365 & ANGLE_MASK) * 5 + FIX_HALF >> FIX_SHIFT);
-      int oz = dz - (fx_sin(key_way + i * 1365 & ANGLE_MASK) * 5 + FIX_HALF >> FIX_SHIFT);
+      int ox = dx - (fx_cos(place_way + i * 1365 & ANGLE_MASK) * 5 + FIX_HALF >> FIX_SHIFT);
+      int oz = dz - (fx_sin(place_way + i * 1365 & ANGLE_MASK) * 5 + FIX_HALF >> FIX_SHIFT);
       if (ox * ox + oz * oz <= 4) return BLOCK_CLOUD;
     }
     return -1;
@@ -174,10 +185,32 @@ static int place_block(int dx, int dy, int dz){
 
 /* A row of the place in every tick, and once more from the start for what has been in somebody's
  * way. */
+#define DRAINS 8                     /* ticks for a layer of the water that goes */
+static void drains(void){
+  int dy = 5 - raised;
+  int mx = place_x >> FIX_SHIFT;
+  int mz = place_z >> FIX_SHIFT;
+  if (g_ticks % DRAINS) return;
+  for (int dz = -PLACE; dz <= PLACE; ++dz) for (int dx = -PLACE; dx <= PLACE; ++dx){
+    if (place_block(dx, dy, dz) < 0 || hall_get(mx + dx, dy, mz + dz) == hall_was(mx + dx, dy, mz + dz)) continue;
+    hall_put(mx + dx, dy, mz + dz, hall_was(mx + dx, dy, mz + dz));
+    if (((dx + dz) & 3) == 0) spark(guard.x + place_x + dx * FIX_ONE, guard.floor + (dy + 1) * FIX_ONE, guard.z + place_z + dz * FIX_ONE, dx * 500, 2600, dz * 500, 0xFDA, 30, 5);
+  }
+  raised += 1;
+  if (dy >= 0) return;
+  raised = 0;
+  raising = 0;
+}
+
 static void place_tick(void){
   if (!raising) return;
-  int mx = key_x >> FIX_SHIFT;
-  int mz = key_z >> FIX_SHIFT;
+  /* One sees the water sink before it is gone. */
+  if (raising < 0 && colour == HEART_BLUE){
+    drains();
+    return;
+  }
+  int mx = place_x >> FIX_SHIFT;
+  int mz = place_z >> FIX_SHIFT;
   int dz = raised - PLACE;
   for (int dx = -PLACE; dx <= PLACE; ++dx) for (int dy = PLACE_LOW; dy <= PLACE_HIGH; ++dy){
     int type = place_block(dx, dy, dz);
@@ -317,7 +350,12 @@ static void blows_land(void){
     struct Zone* n = &zones[i];
     if (!n->shape || n->time != n->sign) continue;
     static short sounds[8] = {SFX_GNAWER_BREAK, SFX_WHALE_BREACH, SFX_WING_DIVE, SFX_SPARK, SFX_LISTENER_ECHO, SFX_CLOD_SLAM, SFX_SPINDLE_BOLT, SFX_GLOOM_DART};
-    sound_at(sounds[n->name & 7], n->x, guard.floor, n->z, 220);
+    /* The water would heave six times in a second. */
+    static int heaved;
+    if (n->name != HEART_BLUE || g_ticks - heaved > 60 || g_ticks < heaved){
+      sound_at(sounds[n->name & 7], n->x, guard.floor, n->z, 220);
+      if (n->name == HEART_BLUE) heaved = g_ticks;
+    }
     guard_shake(n->name == HEART_RED ? 14 : 7);
     if (n->name == HEART_RED) spark_burst(n->x, guard.floor + 9000, n->z, 0x4AF, 14, 6000, 6);
     if (n->name == HEART_BLUE) spark_burst(n->x, guard.floor + 9000, n->z, 0xFDA, 12, 8000, 5);
@@ -359,35 +397,46 @@ static int gone[3];                  /* the false ones that have been struck */
 /* Can it be struck where it is? */
 static int key_state(void){
   if (at != AT_LIGHT || at_time < 60 || moving) return PART_GONE;
-  if (colour == HEART_VIOLET && !bell_shows()) return PART_GONE;
+  if (colour == HEART_VIOLET && !found) return PART_GONE;
   return PART_BARE;
 }
 
 /* It leaves for another place on the other side: what was there goes, and comes there. */
+static void flies_from(int x, int y, int z){
+  fly = 1;
+  fly_x = x;
+  fly_y = y;
+  fly_z = z;
+}
+
 static void leaves(void){
   if (moving) return;
   moving = 1;
   place_to(-1);
+  flies_from(key_x, key_y + BLOCKS(1), key_z);
+  choose_place();
+  audio_effect(SFX_CALL_OUT, 230);
 }
 
 static void moves_tick(void){
   if (!moving) return;
   moving += 1;
-  if (raising) return;
+  if (raising || moving < FLY_LONG) return;
   if (moving < 1000){
-    int x = guard.x + key_x;
-    int y = guard.floor + key_y + BLOCKS(1);
-    int z = guard.z + key_z;
-    choose_place();
+    /* It has come down: there the place grows. */
+    place_x = key_x;
+    place_z = key_z;
+    place_way = key_way;
     place_to(1);
     gone[1] = 0;
     gone[2] = 0;
-    for (int i = 0; i < 22; ++i) spark_fly(x, y, z, guard.x + key_x, guard.floor + key_y + BLOCKS(1), guard.z + key_z, i % 3 ? tones[colour] : 0xFFF, 20 + i * 2);
-    audio_effect(SFX_CALL_OUT, 200);
+    sound_at(SFX_CALL_LAND, guard.x + key_x, guard.floor, guard.z + key_z, 240);
+    spark_burst(guard.x + key_x, guard.floor + key_y + BLOCKS(1), guard.z + key_z, tones[colour], 30, 6000, 6);
     moving = 1000;
     return;
   }
   moving = 0;
+  found = 0;
   need = KEY_LIFE;
 }
 
@@ -438,29 +487,36 @@ int eclipse_hit(int which, int harm, int how){
       gone[which] = 1;
       spark_burst(guard.x + x, guard.floor + BLOCKS(1), guard.z + z, 0xDAF, 40, 6000, 6);
       audio_effect(SFX_PANES_FALL, 200);
-    } else {
-      idle = fx_min(idle, HINT_AFTER - 120);
-      spark_burst(guard.x + x, guard.floor + y + BLOCKS(1), guard.z + z, 0x9EF, 10, 5000, 6);
-      audio_effect(SFX_SPARK, 160);
-    }
+    } else if (how == HOW_SPARK || sb.mode != SB_SURVIVAL){
+      spark_burst(guard.x + x, guard.floor + y + BLOCKS(1), guard.z + z, 0x9EF, 16, 6000, 7);
+      audio_effect(SFX_SPARK, 200);
+    } else sound_at(SFX_DIG_STONE, guard.x + x, guard.floor + y, guard.z + z, 130);      /* it takes no notice */
     return 0;
   }
   if (how == HOW_ARROW || how == HOW_FROST || how == HOW_FIRE || how == HOW_BLAST) return -1;
-  if (colour == HEART_YELLOW && how != HOW_SPARK && sb.mode == SB_SURVIVAL) return -1;
+  if (colour == HEART_YELLOW && how != HOW_SPARK && sb.mode == SB_SURVIVAL){
+    sound_at(SFX_DIG_STONE, guard.x + key_x, guard.floor + key_y, guard.z + key_z, 130);
+    return 0;
+  }
   /* What cannot be done often counts more. */
   int lost = colour == HEART_YELLOW ? 30 : colour == HEART_WHITE ? 20 : fx_min(harm, 15);
   need -= lost;
   idle = 0;
-  if (need > 0) return lost;
+  if (need > 0){
+    /* It cracks, and rings higher each time. */
+    audio_effect(SFX_BRITTLE_SING_0 + fx_min((KEY_LIFE - need) / 15 - 1, 3), 220);
+    return lost;
+  }
   visits -= 1;
   if (visits > 0){
-    spark_burst(guard.x + key_x, guard.floor + key_y + BLOCKS(1), guard.z + key_z, tones[colour], 40, 8000, 7);
-    audio_effect(SFX_BREAK_CRYSTAL, 200);
-    guard_shake(12);
+    /* Half of it is won, and it flees. The great light is for when it is won. */
+    audio_effect(SFX_BREAK_CRYSTAL, 190);
+    guard_shake(8);
     leaves();
     return lost;
   }
   sb.lights |= 1 << colour;
+  flash = 9;
   light_bursts(colour, guard.x + key_x, guard.floor + key_y + BLOCKS(1), guard.z + key_z);
   eclipse_pillars(sb.lights);
   guard_shake(24);
@@ -536,8 +592,8 @@ int eclipse_use(void){
 
 /* ---- the course of it ---- */
 
-void eclipse_wakes(void){
-  /* The order: one of the Surface, one of the Hollow, and so on. */
+/* The order of the lights in this world: one of the Surface, one of the Hollow, and so on. */
+static void in_order(void){
   unsigned rng = sb.seed * 2654435u + 77u;
   for (int i = 0; i < 4; ++i){
     order[i * 2] = (unsigned char)i;
@@ -549,6 +605,10 @@ void eclipse_wakes(void){
     order[i * 2 + hollow] = order[k * 2 + hollow];
     order[k * 2 + hollow] = (unsigned char)was;
   }
+}
+
+void eclipse_wakes(void){
+  in_order();
   at = AT_REST;
   at_time = 0;
   colour = -1;
@@ -559,6 +619,10 @@ void eclipse_wakes(void){
   hands_left = 0;
   blows_done = 0;
   kite = 0;
+  flash = 0;
+  fly = 0;
+  found = 0;
+  moving = 0;
   stepped = 100;
   health_then = sb.health;
   for (int i = 0; i < LYING; ++i) lies[i].hue = -1;
@@ -610,6 +674,10 @@ static void rest_ends(void){
   gone[2] = 0;
   next_blow = guard_ticks(130);
   choose_place();
+  place_x = key_x;
+  place_z = key_z;
+  place_way = key_way;
+  found = 0;
   place_to(1);
   hall_air(airs[colour], 150);
   int phase = eclipse_count() < 4 ? 1 : 2;
@@ -617,7 +685,7 @@ static void rest_ends(void){
   guard_music(MUSIC_SAND_ECLIPSE, phase == 1 ? 1 : 3);
   /* The light leaves the ring for its place, and one sees where that is. */
   int a = colour * 512 + turn & ANGLE_MASK;
-  for (int i = 0; i < 24; ++i) spark_fly(guard.x + fx_mul(fx_cos(a), BLOCKS(9)), guard.floor + ball_y, guard.z + fx_mul(fx_sin(a), BLOCKS(9)), guard.x + key_x, guard.floor + key_y + BLOCKS(1), guard.z + key_z, i % 3 ? tones[colour] : 0xFFF, 24 + i * 2);
+  flies_from(fx_mul(fx_cos(a), BLOCKS(9)), ball_y, fx_mul(fx_sin(a), BLOCKS(9)));
   audio_effect(SFX_CALL_OUT, 220);
   audio_effect(SFX_BELL_0 + colour, 170);
 }
@@ -688,6 +756,8 @@ void eclipse_tick(void){
   }
   stepped += 1;
   idle += 1;
+  if (flash > 0) flash -= 1;
+  if (fly && ++fly > FLY_SEEN) fly = 0;
   place_tick();
   follow_tick();
   if (at == AT_REST){
@@ -701,16 +771,16 @@ void eclipse_tick(void){
       next_blow = guard_ticks(colour == HEART_YELLOW ? 300 : colour == HEART_VIOLET ? 130 : 145);
     }
     if (colour == HEART_BLUE) key_y = BLOCKS(2) + fx_sin(at_time * 9 & ANGLE_MASK);
-    /* The violet one is somewhere else after every bell that has shown it. */
-    static int seen;
-    int shows = bell_shows();
-    if (colour == HEART_VIOLET && seen && !shows && at_time > 60 && !raising) leaves();
+    /* The violet one stays where a bell has shown it until it has been struck enough: nobody is to
+     * run after it. */
+    if (colour == HEART_VIOLET && !moving && bell_shows()){
+      if (!found) idle = 0;
+      found = 1;
+    }
     moves_tick();
-    seen = shows;
-    if (shows) idle = fx_min(idle, HINT_AFTER - 200);
     winds();
     burns();
-    if (idle > HINT_AFTER && idle % 60 == 1) audio_effect(SFX_HEARTBEAT, 110);
+    if (idle > HINT_AFTER && idle % 60 == 1) audio_effect(SFX_LISTENER_HEART, 200);
   } else if (at == AT_FLIGHT){
     turns_by = 60;
     if (at_time > 70){
@@ -803,7 +873,14 @@ static void blow_draw(struct Frame* f, struct Zone* n){
         int z = n->z + fx_mul(fx_sin(a), far);
         /* Before it comes, and far away, there are only sparks along the floor. */
         if (t < 0 || guard_far(x, z) > BLOCKS(15)) mob_spot(f, x, guard.floor + 14000, z, 12 + (g_ticks * 5 + far / 9000 & 15), 0x5DF, 5);
-        else mob_model(f, MODEL_DYNAMO_ARC, g_ticks / 2 + far / 180000 & 3, x, guard.floor - 40000, z, a, HUE_OWN, 255);
+        else {
+          /* Close by one sees it also through what stands in between. */
+          if (guard_far(x, z) < BLOCKS(7)){
+            mob_spot(f, x, guard.floor + 20000, z, 26, 0xFE9, 5);
+            f->spot[f->spots - 1].over = 1;
+          }
+          mob_model(f, MODEL_DYNAMO_ARC, g_ticks / 2 + far / 180000 & 3, x, guard.floor - 40000, z, a, HUE_OWN, 255);
+        }
       }
     }
     return;
@@ -815,7 +892,11 @@ static void blow_draw(struct Frame* f, struct Zone* n){
         int a = i * 73 + g_ticks * 6 & ANGLE_MASK;
         int x = n->x + fx_mul(fx_cos(a), r);
         int z = n->z + fx_mul(fx_sin(a), r);
-        if (guard_out(x, z) < BLOCKS(28)) mob_spot(f, x, guard.floor + high, z, 26, n->name >= HIGH ? 0xFCE : 0xF7B, t < 0 ? 3 : 6);
+        if (guard_out(x, z) >= BLOCKS(28)) continue;
+        /* What is to be jumped burns red on the floor. What goes over the heads is pale, in pieces, and
+         * hangs from threads: nobody takes one for the other. */
+        if (n->name < HIGH) mob_spot(f, x, guard.floor + high, z, 28, i & 1 ? 0x3AF : 0x35F, t < 0 ? 3 : 7);
+        else if (i & 2) for (int k = 0; k < 3; ++k) mob_spot(f, x, guard.floor + high + k * 24000, z, 17 - k * 5, 0xFFC, t < 0 ? 2 : 5 - k);
       }
     }
     return;
@@ -841,11 +922,12 @@ static void place_draw(struct Frame* f){
   int x = guard.x + key_x;
   int y = guard.floor + key_y + (fx_sin(g_ticks * 24 & ANGLE_MASK) >> 3);
   int z = guard.z + key_z;
-  int hidden = colour == HEART_VIOLET && !bell_shows();
+  int hidden = colour == HEART_VIOLET && !found;
+  int done = KEY_LIFE - need;
   if (moving) return;
   if (at_time > 46 && !hidden){
-    mob_model(f, MODEL_ECLIPSE_KEY, colour, x, y, z, g_ticks * 14 & ANGLE_MASK, part_flash(0) ? HUE_FLASH : HUE_OWN, 255);
-    mob_spot(f, x, y + 90000, z, 150 + (fx_sin(g_ticks * 40 & ANGLE_MASK) >> 11), tones[colour], colour == HEART_BLACK ? 4 : 2);
+    mob_model(f, MODEL_ECLIPSE_KEY, colour + 8 * fx_clamp((done + 14) / 20, 0, 2), x, y, z, g_ticks * 14 & ANGLE_MASK, part_flash(0) ? HUE_FLASH : HUE_OWN, 255);
+    mob_spot(f, x, y + 90000, z, 140 + done * 2 + (fx_sin(g_ticks * 40 & ANGLE_MASK) >> 11), tones[colour], (colour == HEART_BLACK ? 4 : 2) + done / 25);
     /* One sees through its wall that there is something behind it. */
     if (colour == HEART_BLACK) f->spot[f->spots - 1].over = 1;
   }
@@ -903,6 +985,38 @@ static void place_draw(struct Frame* f){
   }
 }
 
+/* The way a light has gone, for as long as one needs to look round: an arc, and where it has come down
+ * a ring on the floor. */
+static void flight_draw(struct Frame* f){
+  int glow = fx_clamp((FLY_SEEN - fly) / 14, 1, 6);
+  int there = fx_min(fly * 256 / FLY_LONG, 256);
+  int dx = key_x - fly_x;
+  int dy = key_y + BLOCKS(1) - fly_y;
+  int dz = key_z - fly_z;
+  for (int i = 0; i <= 32; ++i){
+    int s = i * 8;
+    if (s > there) break;
+    int up = fx_mul(fx_sin(s * 8 & ANGLE_MASK), BLOCKS(6));
+    int head = there < 256 && there - s < 8;
+    mob_spot(f, guard.x + fly_x + dx / 256 * s, guard.floor + fly_y + dy / 256 * s + up, guard.z + fly_z + dz / 256 * s, head ? 100 : 26, head || i % 4 == 0 ? 0xFFF : tones[colour], head ? 8 : glow);
+  }
+  if (there < 256) return;
+  int r = BLOCKS(2) + fx_max(90 - fly, 0) * 3000;
+  for (int i = 0; i < 28; ++i){
+    int a = i * 146 + g_ticks * 8 & ANGLE_MASK;
+    mob_spot(f, guard.x + key_x + fx_mul(fx_cos(a), r), guard.floor + 9000, guard.z + key_z + fx_mul(fx_sin(a), r), 20, tones[colour], glow);
+  }
+}
+
+int eclipse_flash(void){ return flash; }
+
+/* For tests: the first so many of the order burn. */
+void eclipse_wins(int count){
+  in_order();
+  sb.lights = 0;
+  for (int i = 0; i < count && i < 8; ++i) sb.lights |= 1 << order[i];
+}
+
 void eclipse_draw(struct Frame* f){
   guard_hue = HUE_OWN;
   guard_bright = 255;
@@ -920,6 +1034,7 @@ void eclipse_draw(struct Frame* f){
   if (guard.stage == GS_WAKES) return;
   for (int i = 0; i < ZONES; ++i) if (zones[i].shape) blow_draw(f, &zones[i]);
   if (at == AT_LIGHT) place_draw(f);
+  if (at == AT_LIGHT && fly) flight_draw(f);
   if (at == AT_ALL) for (int i = 0; i < LYING; ++i) if (lies[i].hue >= 0 && lies[i].time > 20){
     struct Lies* l = &lies[i];
     mob_model(f, MODEL_ECLIPSE_LIGHT, l->hue + 8, guard.x + l->x, guard.floor + 9000 + (fx_sin(g_ticks * 40 & ANGLE_MASK) >> 3), guard.z + l->z, g_ticks * 20 & ANGLE_MASK, HUE_OWN, 255);
@@ -933,7 +1048,10 @@ void eclipse_draw(struct Frame* f){
 #define ROW_X 77
 #define ROW_Y 9
 #define SHOWN_LONG 84                /* ticks that the heart of a light stands in the middle first */
+/* half: bit HEART_*: half of it is won. It fills from below, on a strip of dark glass. */
+static int half;
 void eclipse_row(struct Frame* f, int lights, int beats, int way_down){
+  if (way_down < 24) hud_box(f, ROW_X - 5, ROW_Y - 5 - way_down, 8 * ROW_PITCH + 5, 27, 0x211, 3);
   for (int i = 0; i < 8; ++i){
     int on = lights >> i & 1;
     int y = ROW_Y - way_down;
@@ -942,7 +1060,12 @@ void eclipse_row(struct Frame* f, int lights, int beats, int way_down){
       y -= t < 5 ? t : t < 10 ? 10 - t : t > 14 && t < 22 ? 2 : 0;
       if (t < 12) hud_box(f, ROW_X + i * ROW_PITCH - 2, y - 2, 20, 20, tones[i], 4);
     }
-    ui_sign(f, SICON_HEART_GREEN + i, ROW_X + i * ROW_PITCH, y, on ? 0 : beats >> i & 1 ? 2 : 6);
+    if (!on && half >> i & 1){
+      ui_sign(f, SICON_HEART_GREEN + i, ROW_X + i * ROW_PITCH, y, 0);
+      hud_box(f, ROW_X + i * ROW_PITCH - 1, y - 1, 18, 7, 0x211, 1);
+      continue;
+    }
+    ui_sign(f, SICON_HEART_GREEN + i, ROW_X + i * ROW_PITCH, y, on ? 0 : beats >> i & 1 ? 3 : 6);
     if (on) hud_box(f, ROW_X + i * ROW_PITCH + 4, y + 18, 8, 1, tones[i], 0);
   }
 }
@@ -967,6 +1090,7 @@ void eclipse_hud(struct Frame* f){
   }
   int asks = at == AT_LIGHT && at_time > SHOWN_LONG;
   int helps = asks && idle > HINT_AFTER;
+  half = at == AT_LIGHT && visits < KEY_VISITS ? 1 << colour : 0;
   eclipse_row(f, sb.lights, asks ? 1 << colour : 0, 0);
   if (helps) key_sign(f, colour, ROW_X + colour * ROW_PITCH, ROW_Y + 22);
   if (at != AT_LIGHT || at_time > SHOWN_LONG) return;
@@ -1046,7 +1170,7 @@ void eclipse_advice(struct Advice* a){
     }
     break;
   case HEART_VIOLET:
-    if (!bell_shows()) a->keys = ADVICE_BELL;
+    if (!found) a->keys = ADVICE_BELL;
     else if (far < 170000) a->keys = ADVICE_STRIKE;
     break;
   case HEART_OPAL:

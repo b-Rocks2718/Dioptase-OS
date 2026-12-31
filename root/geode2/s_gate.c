@@ -20,6 +20,7 @@
 static int inside;                   /* ticks spent in the light */
 static int leave_first;              /* 1: one has come out of it and has to step away first */
 static struct Where coming;          /* where the gate leads back to that has to stand here; realm -1: none */
+static int waking;                   /* 1: one comes to before the gate one has come by */
 
 /* What belongs to the place (u, v) of a gate, u -2 .. 2 across, v 0 .. 5 up: 0 the inside. */
 static int part_of_gate(int u, int v){
@@ -112,6 +113,7 @@ int gate_use(int x, int y, int z){
   to.Z = to.realm == SB_EDGE ? 0 : (win_z + at[2]) / SCALE;
   note_way(at, &to);
   set_veil(at, BLOCK_VEIL);
+  chart_gate(win_x + at[0], win_z + at[2]);
   g_quake = 60;
   spark_burst((at[0] << FIX_SHIFT) + FIX_HALF, at[1] + 3 << FIX_SHIFT, (at[2] << FIX_SHIFT) + FIX_HALF, 0xEBF, 110, 9000, 8);
   audio_effect(SFX_GATE_OPEN, 255);
@@ -152,12 +154,22 @@ static int room_at(int x, int y, int z){
   return 1;
 }
 
-/* Somebody comes out of a gate: a step before it, with their back to it. */
+/* Somebody comes out of a gate: a step before it, with their back to it. The map knows the gate
+ * from now on, and who dies in this world without a bed in it comes to here. */
 static void step_out(int* at){
   int ahead = FIX_ONE + FIX_HALF;
   player_place((at[0] << FIX_SHIFT) + FIX_HALF + (at[3] ? ahead : 0), at[1] + 1 << FIX_SHIFT, (at[2] << FIX_SHIFT) + FIX_HALF + (at[3] ? 0 : ahead), at[3] ? 0 : 16384);
+  where_is(&sb.gate, pl.x >> FIX_SHIFT, at[1] + 1, pl.z >> FIX_SHIFT);
+  chart_gate(win_x + at[0], win_z + at[2]);
   coming.realm = -1;
   sparks_clear();
+}
+
+int gate_wakes(struct Where* w){
+  if (sb.home.realm == win_realm || sb.gate.realm != win_realm || sb.gate.y <= 0) return 0;
+  *w = sb.gate;
+  waking = 1;
+  return 1;
 }
 
 /* Before the gate at which one comes into the Hollow the ground may fall away: a floor with a
@@ -175,8 +187,10 @@ static void balcony(int* at){
 }
 
 void gate_arrive(void){
+  int comes_to = waking;
+  waking = 0;
   inside = 0;
-  if (coming.realm < 0) return;
+  if (coming.realm < 0 && !comes_to) return;
   int px = pl.x >> FIX_SHIFT;
   int pz = pl.z >> FIX_SHIFT;
   int py = pl.y >> FIX_SHIFT;
@@ -187,6 +201,8 @@ void gate_arrive(void){
     step_out(at);
     return;
   }
+  /* If somebody has torn the gate down one comes to where it was. */
+  if (comes_to) return;
   /* The nearest place with room; if there is none, one is made. */
   int best_x = px;
   int best_y = py;
@@ -259,6 +275,7 @@ void gate_tick(void){
 int gate_white(void){ return inside * 13 / STAND_TIME; }
 
 void gate_clear(void){
+  waking = 0;
   inside = 0;
   leave_first = 1;
   coming.realm = -1;

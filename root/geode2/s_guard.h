@@ -290,6 +290,7 @@ int eclipse_use(void);
 void eclipse_loses(int count);
 int eclipse_count(void);
 int eclipse_about(void);
+void eclipse_wins(int count);
 
 void root_wakes(void);
 void root_tick(void);

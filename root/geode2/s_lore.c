@@ -80,6 +80,12 @@ static int place_of(struct Being* b){
 
 /* ---- finding out ---- */
 
+#define PAGES 4
+#define PAGE_BEINGS 0
+#define PAGE_LANDS 1
+#define PAGE_HEARTS 2
+#define PAGE_RARE 3
+
 /* What is told at the edge of the picture. */
 #define NEWS 4
 #define NEWS_TIME 170
@@ -91,6 +97,15 @@ static int land_now;                 /* the land one is in, and for how many tic
 static int land_time;
 static int looked;                   /* the creature whose turn it is */
 static int view_wait;                /* ticks until the next try for a view */
+static int new_page = -1;            /* the book opens at what has been found out last: its page, */
+static int new_at;                   /* and its place there */
+static int hearts_were = -1;         /* sb.hearts a tick ago; -1: not known */
+
+/* This is what the book opens at the next time. */
+static void newest(int page, int at){
+  new_page = page;
+  new_at = at;
+}
 
 static void tell(char* name){
   if (news_count == NEWS) return;
@@ -111,7 +126,10 @@ static void learn(struct Being* b, int what){
   int i = place_of(b);
   int before = *known(i);
   *known(i) = (unsigned char)(before | what | KNOW_SEEN);
-  if ((*known(i) & KNOW_BEATEN) && !(before & KNOW_BEATEN)) tell(b->name);
+  if ((*known(i) & KNOW_BEATEN) && !(before & KNOW_BEATEN)){
+    tell(b->name);
+    newest(PAGE_BEINGS, i);
+  }
 }
 
 void lore_left(int kind, int item){
@@ -145,6 +163,8 @@ static void look_at_one(void){
 
 void lore_look(void){
   look_at_one();
+  if (hearts_were >= 0) for (int i = 0; i < 8; ++i) if ((sb.hearts & ~hearts_were) >> i & 1) newest(PAGE_HEARTS, i);
+  hearts_were = sb.hearts;
   if (view_wait > 0) view_wait -= 1;
   if (news_count && ++news_time == NEWS_TIME){
     news_count -= 1;
@@ -166,6 +186,7 @@ void lore_look(void){
   if (land < 0 || land_time < 150 || (sb.lands >> land & 1)) return;
   sb.lands |= 1u << land;
   tell(land_name(land));
+  for (int i = 0; i < LANDS; ++i) if (lands[i] == land) newest(PAGE_LANDS, i);
 }
 
 int lore_wants(void){
@@ -222,6 +243,8 @@ void lore_forget(int slot){
 }
 
 void lore_clear(void){
+  new_page = -1;
+  hearts_were = -1;
   news_count = 0;
   land_now = -1;
   land_time = 0;
@@ -241,11 +264,6 @@ void lore_clear(void){
 #define GRID_Y 33
 #define CELL_X 50                    /* from one place to the next */
 #define COLUMNS 6
-#define PAGES 4
-#define PAGE_BEINGS 0
-#define PAGE_LANDS 1
-#define PAGE_HEARTS 2
-#define PAGE_RARE 3
 #define AT_TAB 100
 /* Creatures and views take turns in the canvas: whichever page opens draws its own anew. */
 #define FIGURE_WIDE 46
@@ -259,12 +277,18 @@ void lore_clear(void){
 static int shown;
 static int page;
 static int made;                     /* how much of the page has been drawn: rows of figures, or views */
+static int fresh_page = -1;          /* what is new since the last time beats in a frame of gold: its page, */
+static int fresh_at;                 /* and its place there */
 
 int lore_open(void){ return shown; }
 
 void lore_toggle(void){
   shown ^= 1;
   if (!shown) return;
+  fresh_page = new_page;
+  fresh_at = new_at;
+  if (new_page >= 0) page = new_page;
+  new_page = -1;
   made = 0;
   ui_open(0);
   audio_effect(SFX_MENU_OPEN, 110);
@@ -550,6 +574,9 @@ void lore_draw(struct Frame* f){
   int id = ui.over;
   int y = LINE_Y + 5;
   int right = PANE_X + PANE_WIDE - 7;
+  /* As long as the pointer is on nothing the line below speaks of what is new. */
+  int fresh = page == fresh_page && (id < 0 || id >= AT_TAB);
+  if (fresh) id = fresh_at;
   if (id >= 0 && id < AT_TAB){
     int x;
     int top;
@@ -557,7 +584,7 @@ void lore_draw(struct Frame* f){
     int h = 22;
     if (page == PAGE_RARE) rare_place(id, &x, &top);
     else cell_at(id, &x, &top, &w, &h);
-    ui_frame(f, x, top, w, h, UI_PALE);
+    ui_frame(f, x, top, w, h, fresh ? g_ticks & 32 ? UI_GOLD : UI_REST : UI_PALE);
     if (page == PAGE_BEINGS) line_of_being(f, id, y, right);
     if (page == PAGE_LANDS && (sb.lands >> lands[id] & 1)) hud_text(f, PANE_X + 8, y, land_name(lands[id]), 0);
     if (page == PAGE_HEARTS) heart_line(f, id, PANE_X + 8, y, right);

@@ -1,11 +1,20 @@
 #ifndef GFX_DEFS_H
 #define GFX_DEFS_H
 
+/* Per worker, only between render_item and models_item of the same job.
+ * Set bits identify the right columns of pairs with identical terrain.
+ * Those columns may also share the left ray's figures. */
+extern int render_twins;
+/* True only when this worker will follow each terrain job with its
+ * figures. In that case the paired output need only be copied once. */
+extern int defer_twins;
+
 /* Private interface between the two renderers. The assembler has its own
  * .define syntax, so gfx.s exports its actual byte offsets for a check in
  * render_init before the first worker can use them. */
 #ifndef GEO_HOST
-extern int gfx_layout[78];
+struct Col;
+extern int gfx_layout[80];
 /* First band row below a height, for positive distances. */
 int gfx_row(struct Col* c, int height, int distance);
 /* Blend or cover a nonempty strip starting from the bottom pixel. */
