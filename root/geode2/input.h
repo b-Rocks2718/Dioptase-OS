@@ -31,10 +31,10 @@ struct Input {
 #define IN_DOWN 512                  /* sink, climb down */
 #define IN_MENU 1024
 #define IN_HOLD 2048                 /* look closer: the view narrows */
-#define IN_FLY 4096                  /* free play: toggle flying (F) */
-#define IN_PALETTE 8192              /* free play: toggle all-blocks picker (B) */
+#define IN_FLY 4096                  /* fly, or not any more, where one may (F) */
+#define IN_PALETTE 8192              /* what one carries, and everything there is (Tab, B) */
 #define IN_TIME 16384                /* the hours fly on to the next quarter of the day (T) */
-/* In the sandbox alone, where IN_PALETTE is the pack (Tab, B): */
+/* In the sandbox alone: */
 #define IN_MAP 32768                 /* M */
 #define IN_PICK 65536                /* what one looks at onto the belt: V, middle button */
 #define IN_ROOT 131072               /* the green root: Z */

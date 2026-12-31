@@ -12,7 +12,7 @@
  * puts one out. After that it falls, and s_end.c goes on.
  *
  * sb.lights keeps which of them burn, so that nobody has to do all of it again: whoever dies
- * begins with those they had, less two. The order comes from the seed of the world.
+ * begins with those they had, less one. The order comes from the seed of the world.
  *
  * All places here are measured from the middle of the disc, in 16.16 blocks, so that the window may
  * move under them; only zones and parts are in the window. */
@@ -66,6 +66,7 @@ static int raised;                   /* rows of the place that stand, 0 .. ROWS 
 static int raising;                  /* 1 it comes, -1 it goes, 0 it is as it is to be */
 static int passes;
 #define PLACE 7                      /* blocks from its middle to its rim */
+#define NEST 4                       /* so high over the disc stands the green one */
 #define ROWS 15
 #define PLACE_LOW -1
 #define PLACE_HIGH 9
@@ -110,9 +111,12 @@ static int next_light(void){
   return -1;
 }
 
-/* Two of the lights go out: those that were won last. */
+/* So many of the lights go out: those that were won last. Half of them, once they burn, stay: nobody
+ * has to win those again. */
+#define LIGHTS_KEPT 4
 void eclipse_loses(int count){
-  for (int i = 7; i >= 0 && count; --i) if (sb.lights >> order[i] & 1){
+  int least = eclipse_count() >= LIGHTS_KEPT ? LIGHTS_KEPT : 0;
+  for (int i = 7; i >= 0 && count && eclipse_count() > least; --i) if (sb.lights >> order[i] & 1){
     sb.lights &= ~(1 << order[i]);
     count -= 1;
   }
@@ -153,9 +157,11 @@ static int place_block(int dx, int dy, int dz){
   int wide = fx_max(fx_abs(dx), fx_abs(dz));
   switch (colour){
   case HEART_GREEN:
-    /* Moss under it, and roots that hang down from it and do not reach. */
+    /* A nest in the air, with roots that hang down from it and do not reach. One that is called
+     * from a dozen steps away, with the eyes on the light, leads right up to it as a ramp. */
     if (dy < 0) return flat <= 18 ? BLOCK_MOSS : -1;
-    if (dy >= 5 && dy < 8 && ((dx == 1 && !dz) || (dx == -1 && dz == 1) || (!dx && dz == -1 && dy > 5))) return BLOCK_ROOT;
+    if (dy == NEST - 1) return flat <= 5 ? BLOCK_MOSS : flat <= 13 ? BLOCK_ROOT : -1;
+    if ((dy == 2 && fx_abs(dx) == 2 && fx_abs(dz) == 2) || (dy == 1 && dx * dz == -4)) return BLOCK_ROOT;
     return -1;
   case HEART_BLUE:
     if (dy < 0) return flat <= 40 ? BLOCK_CORAL_BLUE : -1;
@@ -325,7 +331,7 @@ static void blow(int which){
     audio_effect(SFX_SPINDLE_EYE, 230);
     break;
   case HEART_BLACK:
-    hands_left = 4;
+    hands_left = 3;
     hands_wait = 0;
     break;
   }
@@ -333,6 +339,12 @@ static void blow(int which){
 }
 
 static void follow_tick(void){
+  /* Behind the black wall it is still: one sees nothing in there of what comes. */
+  if (at == AT_LIGHT && colour == HEART_BLACK && !moving && at_time > 60 && guard_far(guard.x + key_x, guard.z + key_z) < BLOCKS(3)){
+    hands_left = 0;
+    zones_clear();
+    return;
+  }
   if (!hands_left) return;
   if (hands_wait > 0){
     hands_wait -= 1;
@@ -372,7 +384,7 @@ static void choose_place(void){
   int far = colour == HEART_YELLOW ? BLOCKS(8) : BLOCKS(14);
   key_x = (fx_mul(fx_cos(key_way), far) & ~FIX_MASK) + FIX_HALF;
   key_z = (fx_mul(fx_sin(key_way), far) & ~FIX_MASK) + FIX_HALF;
-  static int heights[8] = {BLOCKS(8), BLOCKS(2), BLOCKS(8), 440000, 20000, 8000, BLOCKS(9), 8000};
+  static int heights[8] = {BLOCKS(NEST), BLOCKS(2), BLOCKS(8), 440000, 20000, 8000, BLOCKS(9), 8000};
   key_y = heights[colour];
 }
 
@@ -409,9 +421,15 @@ static void flies_from(int x, int y, int z){
   fly_z = z;
 }
 
+/* What was still to come goes with it, and for a moment nothing new does: whoever has driven it off
+ * has other things to look for than a blow that began under the water. */
+#define RELIEF 120
 static void leaves(void){
   if (moving) return;
   moving = 1;
+  zones_clear();
+  hands_left = 0;
+  next_blow = fx_max(next_blow, RELIEF);
   place_to(-1);
   flies_from(key_x, key_y + BLOCKS(1), key_z);
   choose_place();
@@ -534,8 +552,12 @@ static void burns(void){
   if (guard_far(guard.x + key_x, guard.z + key_z) < 430000 && pl.y < guard.floor + 20000) sand_hurt(3, guard.x + key_x, guard.z + key_z, 9000);
 }
 
-/* The winds round the white one carry whoever has the kite open. */
+/* The winds round the white one carry whoever has the kite open, and draw them a little towards
+ * their middle. What one sees of a wind is as wide as it carries. */
+#define WIND_WIDE 170000
 static int kite;
+static int windy;                    /* 1: the player is in one, whether it carries them or not */
+int guard_winds(void){ return windy && guard.stage == GS_FIGHTS; }
 static void vent_at(int i, int* x, int* z){
   int a = key_way + i * 1365 & ANGLE_MASK;
   *x = guard.x + key_x + fx_mul(fx_cos(a), BLOCKS(5));
@@ -544,14 +566,19 @@ static void vent_at(int i, int* x, int* z){
 static void winds(void){
   if (pl.ground || pl.wet || pl.flying) kite = 0;
   if (pl.glide) kite = 1;
-  if (colour != HEART_WHITE || at != AT_LIGHT || at_time < 60 || moving || pl.lost || !kite) return;
+  windy = 0;
+  if (colour != HEART_WHITE || at != AT_LIGHT || at_time < 60 || moving || pl.lost) return;
   for (int i = 0; i < 3; ++i){
     int x;
     int z;
     vent_at(i, &x, &z);
-    if (guard_far(x, z) > 150000) continue;
+    if (guard_far(x, z) > WIND_WIDE) continue;
+    windy = 1;
+    if (!kite) continue;
     int want = fx_clamp((guard.floor + key_y + BLOCKS(2) - pl.y) / 20, -2000, 11000);
     if (pl.vy < want) pl.vy = guard_near(pl.vy, want, 1400);
+    pl.vx += fx_clamp(x - pl.x >> 8, -260, 260);
+    pl.vz += fx_clamp(z - pl.z >> 8, -260, 260);
   }
 }
 
@@ -668,7 +695,7 @@ static void rest_ends(void){
   at = AT_LIGHT;
   idle = 0;
   need = KEY_LIFE;
-  visits = KEY_VISITS;
+  visits = colour == HEART_GREEN ? 1 : KEY_VISITS;                     /* the way up to the green one is long enough for one */
   moving = 0;
   gone[1] = 0;
   gone[2] = 0;
@@ -768,7 +795,8 @@ void eclipse_tick(void){
     if (pl.flying && sb.mode == SB_SURVIVAL) pl.flying = 0;
     if (at_time > 60 && --next_blow <= 0){
       blow(colour);
-      next_blow = guard_ticks(colour == HEART_YELLOW ? 300 : colour == HEART_VIOLET ? 130 : 145);
+      /* The green one has the longest way to go. */
+      next_blow = guard_ticks(colour == HEART_YELLOW ? 300 : colour == HEART_VIOLET ? 130 : colour == HEART_GREEN ? 200 : 145);
     }
     if (colour == HEART_BLUE) key_y = BLOCKS(2) + fx_sin(at_time * 9 & ANGLE_MASK);
     /* The violet one stays where a bell has shown it until it has been struck enough: nobody is to
@@ -937,10 +965,20 @@ static void place_draw(struct Frame* f){
     int vx;
     int vz;
     vent_at(i, &vx, &vz);
-    for (int k = 0; k < 22; ++k){
-      int a = k * 1130 + g_ticks * 30 & ANGLE_MASK;
-      int up = (k * 47 + g_ticks * 3) % 230;
-      mob_spot(f, vx + fx_mul(fx_cos(a), 90000 + (k & 3) * 12000), guard.floor + up * 3200, vz + fx_mul(fx_sin(a), 90000 + (k & 3) * 12000), 8, 0xFFE, 4);
+    /* A ring on the floor, turning, and lines that shoot up out of it. */
+    for (int k = 0; k < 16; ++k){
+      int a = k * 256 + g_ticks * 22 & ANGLE_MASK;
+      mob_spot(f, vx + fx_mul(fx_cos(a), WIND_WIDE), guard.floor + 7000, vz + fx_mul(fx_sin(a), WIND_WIDE), 15, 0xFFE, 6);
+    }
+    for (int k = 0; k < 9; ++k){
+      int a = k * 1475 + i * 500 + g_ticks * 9 & ANGLE_MASK;
+      int r = 50000 + k % 3 * 48000;
+      int up = (k * 91 + g_ticks * 5) % 260;
+      int x = vx + fx_mul(fx_cos(a), r);
+      int z = vz + fx_mul(fx_sin(a), r);
+      /* Right before the eye a light would fill the picture. */
+      if (guard_far(x, z) < BLOCKS(3)) continue;
+      for (int j = 0; j < 3; ++j) mob_spot(f, x, guard.floor + (up + j * 7) * 3300, z, 9 + j * 3, 0xFFE, 3 + j * 2);
     }
   }
   if (colour == HEART_RED) for (int k = 0; k < 44; ++k){
@@ -1090,7 +1128,7 @@ void eclipse_hud(struct Frame* f){
   }
   int asks = at == AT_LIGHT && at_time > SHOWN_LONG;
   int helps = asks && idle > HINT_AFTER;
-  half = at == AT_LIGHT && visits < KEY_VISITS ? 1 << colour : 0;
+  half = at == AT_LIGHT && colour != HEART_GREEN && visits < KEY_VISITS ? 1 << colour : 0;
   eclipse_row(f, sb.lights, asks ? 1 << colour : 0, 0);
   if (helps) key_sign(f, colour, ROW_X + colour * ROW_PITCH, ROW_Y + 22);
   if (at != AT_LIGHT || at_time > SHOWN_LONG) return;
@@ -1108,8 +1146,11 @@ void eclipse_hud(struct Frame* f){
 /* ---- for tests ---- */
 
 /* Does a root stand beside the player? */
+/* Does a ramp of root begin here, on the way to the light? */
 static int root_near(void){
-  for (int i = 0; i < 4; ++i) if (world_get((pl.x >> FIX_SHIFT) + dir_x[i], guard.y + 2, (pl.z >> FIX_SHIFT) + dir_z[i]) == BLOCK_ROOT) return 1;
+  int a = fx_atan2((guard.z + key_z - pl.z) >> 4, (guard.x + key_x - pl.x) >> 4);
+  for (int far = 0; far < 6; ++far) for (int up = -1; up < 2; ++up)
+    if (world_get(pl.x + fx_cos(a) * far >> FIX_SHIFT, (pl.y >> FIX_SHIFT) + up, pl.z + fx_sin(a) * far >> FIX_SHIFT) == BLOCK_ROOT) return 1;
   return 0;
 }
 
@@ -1141,9 +1182,14 @@ void eclipse_advice(struct Advice* a){
   a->at_z = z;
   switch (colour){
   case HEART_GREEN:
-    /* Close to it a root upwards, and up. */
-    if (pl.climbing || pl.y > guard.floor + BLOCKS(2) || root_near()) a->keys = pl.y < guard.floor + key_y - 20000 ? ADVICE_UP : ADVICE_STRIKE;
-    else if (far < 150000) a->keys = ADVICE_ROOT;
+    /* From some way off a root towards it, and up. */
+    if (pl.y > guard.floor + key_y - 40000) a->keys = ADVICE_STRIKE;
+    else if (root_near()) a->keys = ADVICE_RUN;
+    else if (far < BLOCKS(9)){
+      /* Too close for a ramp: some steps back, towards the middle. */
+      a->x = guard.x + fx_mul(fx_cos(key_way), BLOCKS(1));
+      a->z = guard.z + fx_mul(fx_sin(key_way), BLOCKS(1));
+    } else if (far < BLOCKS(14)) a->keys = ADVICE_ROOT;
     break;
   case HEART_BLUE:
     if (far < 170000) a->keys = ADVICE_STRIKE;

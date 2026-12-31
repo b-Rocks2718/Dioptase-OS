@@ -66,6 +66,10 @@ static int whirl_x;                  /* the one of the last phase */
 static int whirl_z;
 static int whirl_yaw;
 static int whirl_on;
+/* Whoever has never been in one of the winds does not know what they are for: after a while one
+ * leaves its place, comes to them and takes them up. Once is enough. */
+#define UNLIFTED 1500                /* ticks */
+static int unlifted;                 /* so many already; -1: they have been up */
 static int storm;                    /* 0 .. 256 */
 static int vents_time;
 
@@ -611,13 +615,30 @@ static void winds(void){
     lifts(x, z, vent_on[i], VENT_WIDE, hold_high());
     near = fx_max(near, vent_on[i] * (255 - fx_min(guard_far(x, z) >> 12, 255)) >> 8);
   }
-  whirl_on = guard_near(whirl_on, guard.phase == 3 && !calm && does != DOES_CHANGE ? 256 : 0, 4);
+  if (unlifted >= 0) unlifted = pl.y > guard.floor + BLOCKS(5) ? -1 : unlifted + 1;
+  int comes = unlifted > UNLIFTED && guard.phase < 3 && !calm && does != DOES_CHANGE;
+  if (comes && !whirl_on){
+    int least = BLOCKS(99);
+    for (int i = 0; i < VENTS; ++i){
+      int x;
+      int z;
+      vent_at(i, &x, &z);
+      if (guard_far(x, z) >= least) continue;
+      least = guard_far(x, z);
+      whirl_x = x;
+      whirl_z = z;
+    }
+  }
+  if (comes) whirl_yaw = fx_atan2((pl.z - whirl_z) >> 4, (pl.x - whirl_x) >> 4);
+  whirl_on = guard_near(whirl_on, (guard.phase == 3 && !calm && does != DOES_CHANGE) || comes ? 256 : 0, 4);
   if (whirl_on){
     whirl_yaw += guard_random(61) - 30;
     whirl_x += fx_mul(fx_cos(whirl_yaw & ANGLE_MASK), 2300);
     whirl_z += fx_mul(fx_sin(whirl_yaw & ANGLE_MASK), 2300);
-    if (guard_out(whirl_x, whirl_z) > guard.wide - BLOCKS(3)){
-      guard_inside(&whirl_x, &whirl_z, guard.wide - BLOCKS(3));
+    /* One that comes for somebody reaches them at the wall, too. */
+    int most = guard.wide - (comes ? BLOCKS(2) : BLOCKS(3));
+    if (guard_out(whirl_x, whirl_z) > most){
+      guard_inside(&whirl_x, &whirl_z, most);
       whirl_yaw = guard_way(whirl_x, whirl_z) + 1500 + guard_random(1100);
     }
     lifts(whirl_x, whirl_z, whirl_on, VENT_WIDE * 3 / 2, hold_high());
@@ -720,6 +741,7 @@ void gale_wakes(void){
   high_for = 0;
   storm = 0;
   whirl_on = 0;
+  unlifted = 0;
   vents_time = 0;
   hurt_since = 0;
   calm = 0;

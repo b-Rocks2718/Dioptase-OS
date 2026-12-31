@@ -208,6 +208,7 @@ struct Advice {
 #define ADVICE_BELL 32
 #define ADVICE_USE 64
 #define ADVICE_DASH 128              /* towards the light, through what is there */
+#define ADVICE_RUN 256               /* straight at it, over what leads there */
 void guard_advice(struct Advice* a);
 
 /* ---- the guardians ---- */

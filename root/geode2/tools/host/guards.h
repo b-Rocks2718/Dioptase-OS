@@ -21,6 +21,7 @@
  *   gstand X Z              stand so far from the middle of its hall, and look at it
  *   greset                  the fight is broken off as if one had died
  *   gend                    in its last minute: all its lights burn, and it falls
+ *   gwind [X Z]             with its white light: stand in a wind, or so many blocks beside
  *   gabout N [SECONDS]      wait until the Eclipse is about light N (8 rest, 9 the dark, 10 the last minute)
  *   ghearts MASK            the hearts one has
  *   gtest HEART             all that could go wrong around a fight: the hall is as it was, dying,
@@ -188,6 +189,7 @@ static int gpower(struct Advice* a, int keys, int off, int off_up){
   int beat = gcount % 24;
   if (a->keys & ADVICE_ROOT) keys = aims && (fx_abs(off_up) < 5000 || pl.pitch > 8000) && beat < 3 ? IN_ROOT : 0;
   if (a->keys & ADVICE_UP) keys = IN_FORWARD | IN_JUMP;
+  if (a->keys & ADVICE_RUN) keys = IN_FORWARD | (aims ? IN_RUN : 0) | (beat < 2 ? IN_JUMP : 0);
   if (a->keys & ADVICE_GLIDE) keys = (keys & ~IN_DOWN) | (pl.ground && beat < 4 ? 0 : IN_JUMP);
   if (a->keys & ADVICE_BELL && beat < 3) keys |= IN_BELL;
   if (a->keys & ADVICE_USE && beat < 3) keys |= IN_USE;
@@ -326,7 +328,7 @@ static void gbot(void){
     else geat = 0;
   }
   gmeals = sb.pack[1].count;
-  if (a.keys && gknows && !geat && (soon > 12 || a.keys & (ADVICE_UP | ADVICE_GLIDE))) keys = gpower(&a, keys, off, off_up);
+  if (a.keys && gknows && !geat && (soon > 12 || a.keys & (ADVICE_UP | ADVICE_GLIDE) || pl.y > guard.floor + 90000)) keys = gpower(&a, keys, off, off_up);
   tick(keys, fx_clamp(off / 3, -1100, 1100), fx_clamp(off_up / 4, -700, 700));
 }
 
@@ -550,7 +552,7 @@ static void etest(void){
     dies();
     sprintf(what, "dead at light %d", h);
     eis(what);
-    gis(bits_of(sb.lights) == 5, "two lights less");
+    gis(bits_of(sb.lights) == 6, "one light less");
     gis(sb.grave.realm < 0 && pack_count(ITEM_ROAST_MEAT) == gfood, "with everything one had");
     about(255 & ~(1 << h), h, 70 + h * 9);
     quits();
@@ -845,6 +847,13 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
   }
   if (!strcmp(word, "gstand")){
     player_place(guard.x + (int)(v[0] * 65536), guard.floor, guard.z + (int)(v[1] * 65536), 32768);
+    return 1;
+  }
+  if (!strcmp(word, "gwind")){
+    /* Where the test player would go who wants to be carried up. */
+    struct Advice a;
+    guard_advice(&a);
+    player_place(a.x + (int)(v[0] * 65536), guard.floor, a.z + (int)(v[1] * 65536), guard_way(a.x, a.z) * 16 + 32768 & 65535);
     return 1;
   }
   if (!strcmp(word, "gend")){

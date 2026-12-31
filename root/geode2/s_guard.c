@@ -681,6 +681,7 @@ int guard_struck(struct Mob* m, int harm, int yaw, int how){
 /* ---- where one wakes who has fallen here ---- */
 
 static struct Where door;            /* where one stood last before the shell of a geode */
+static int fought = -1;              /* the heart of the guardian one has fought last, since one came here */
 static int door_yaw;
 static int near_one;                 /* 1: there is a geode near by: this one */
 static int near_at[5];
@@ -745,6 +746,7 @@ void guard_clear(void){
   for (int i = 0; i < GUARD_PARTS; ++i) parts[i] = -1;
   for (int i = 0; i < LOOSE; ++i) loose[i].type = 0;
   door.realm = -1;
+  fought = -1;
   near_one = 0;
 }
 
@@ -753,8 +755,8 @@ int guard_again(struct Where* w){
   if (guard.stage == GS_FALLS) guard_award();
   int here = door.realm == win_realm && fx_abs(door.X - guard.X) < 40 && fx_abs(door.Z - guard.Z) < 40;
   if (guard.heart == ECLIPSE){
-    /* Beside its stone, with two lights less than one had. */
-    if (guard.stage == GS_FIGHTS) eclipse_loses(2);
+    /* Beside its stone, with one light less than one had: whoever wins two at a time gets on. */
+    if (guard.stage == GS_FIGHTS) eclipse_loses(1);
     where_is(w, (guard.x >> FIX_SHIFT) + 5, guard.y, guard.z >> FIX_SHIFT);
     door_yaw = 32768;
   } else if (here) *w = door;
@@ -940,6 +942,7 @@ static void wakes(void){
   floor_spreads(half);
   guard.stage = GS_FIGHTS;
   guard.time = 0;
+  fought = guard.heart;
 }
 
 void guard_award(void){
@@ -1132,8 +1135,14 @@ void guard_tick(void){
   guard.time += 1;
   loose_tick();
   if (guard.stage == GS_WAKES){
-    wakes();
-    if (guard.stage == GS_WAKES) its_tick();
+    /* Somebody who has fought it a moment ago has seen it wake, and wants to go on. */
+    int left = fought != guard.heart ? 1 : guard.heart == ECLIPSE ? 3 : 2;
+    while (left > 0 && guard.stage == GS_WAKES){
+      wakes();
+      if (guard.stage == GS_WAKES) its_tick();
+      left -= 1;
+      if (left && guard.stage == GS_WAKES) guard.time += 1;
+    }
     return;
   }
   if (guard.stage == GS_FALLS){
@@ -1143,7 +1152,7 @@ void guard_tick(void){
   /* Somebody who has got out, whichever way, has left the fight. */
   guard.away = inside() || pl.lost ? 0 : guard.away + 1;
   if (guard.away > AWAY_MOST){
-    if (guard.heart == ECLIPSE) eclipse_loses(2);
+    if (guard.heart == ECLIPSE) eclipse_loses(1);
     ends(1);
     return;
   }

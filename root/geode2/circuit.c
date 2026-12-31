@@ -259,7 +259,7 @@ static int somebody_in(int x, int y, int z){
 }
 
 /* The same structural material resists a blast, a drill and a ram.
- * Free play retains the ability to move or cut hard blocks. */
+ * In the sandbox (st.free) hard blocks can be moved and cut all the same. */
 static int fixed_part(int type){
   int dig = g_blocks[type].dig;
   return dig == DIG_SHELL || dig == DIG_NONE || (dig == DIG_HARD && !st.free);

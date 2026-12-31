@@ -318,6 +318,8 @@ int guard_awake(void);
 int guard_lets(int x, int z);
 /* Does the air of the hall carry one, so that no fall hurts? */
 int guard_carries(void);
+/* 1 in a wind that opens the kite as soon as the key for it is held. */
+int guard_winds(void);
 /* 1 while a guardian moves the water of its hall itself; and is a place in there? */
 extern int guard_tide;
 int guard_waters(int x, int y, int z);

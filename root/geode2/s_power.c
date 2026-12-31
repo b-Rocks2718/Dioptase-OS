@@ -18,7 +18,8 @@
 #define ROOT_PACE 2                  /* ticks for a block */
 #define ROOT_STANDS 1800             /* ticks until it draws back */
 #define ROOT_REST 45                 /* ticks between two of them */
-#define STEEP 20000                  /* sine of the angle, 16.16, from which on it is no bridge any more */
+#define STEEP 36000                  /* sine of the angle, 16.16, from which on it is no ramp any more but a ladder */
+#define STEEP_DOWN 34000             /* the same for one that leads down */
 struct Root {
   int age;                           /* 0: a free place */
   int count;                         /* blocks it is to have, and those that are there */
@@ -28,6 +29,9 @@ struct Root {
 static struct Root roots[ROOTS];
 static int root_cells[ROOT_CELLS];   /* x | z << 8 | y << 16, from the foot on */
 static int root_rest;
+
+#define RAMP_FROM 8000               /* 16.16: whoever looks up less than that wants a bridge */
+#define RAMP_MORE 6500               /* the height of the eye over sixteen blocks */
 
 /* What a root grows through. */
 static int gives_way(int type){ return type == BLOCK_AIR || (g_blocks[type].flags & BF_LIQUID) || type == BLOCK_TUFT || type == BLOCK_FLOWERS || type == BLOCK_WEB; }
@@ -52,7 +56,7 @@ static void root_call(void){
   int y = (pl.y - 200) >> FIX_SHIFT;
   int z = pl.z >> FIX_SHIFT;
   int n = 0;
-  if (look_y > STEEP || look_y < -STEEP - 14000){
+  if (look_y > STEEP || look_y < -STEEP_DOWN){
     /* Up, or down, right before one: along a wall if there is one. */
     int up = look_y > 0 ? 1 : -1;
     int d = fx_abs(look_x) > fx_abs(look_z) ? (look_x > 0 ? 0 : 1) : (look_z > 0 ? 2 : 3);
@@ -65,14 +69,16 @@ static void root_call(void){
     }
   } else {
     /* A bridge, one block wide, in steps along whatever side is due; it follows the slope of
-     * the look where that is worth a step. */
+     * the look where that is worth a step. One looks from the head and goes on the feet: a ramp
+     * rises by that much more, so that it comes out where one has looked and not below. */
     int fx = pl.x;
     int fz = pl.z;
     int fy = (y << FIX_SHIFT) + FIX_HALF;
     int flat = fx_max(fx_near_hypot(look_x, look_z), 4096);
     int dx = fx_div(look_x, flat) >> 2;
     int dz = fx_div(look_z, flat) >> 2;
-    int dy = fx_clamp(fx_div(look_y, flat), -22000, 22000) >> 2;
+    int rise = fx_div(look_y, flat);
+    int dy = fx_clamp(rise > RAMP_FROM ? rise + RAMP_MORE : rise, -22000, 44000) >> 2;
     int lx = x;
     int lz = z;
     for (int k = 0; k < ROOT_LONG * 5 && n < ROOT_LONG; ++k){

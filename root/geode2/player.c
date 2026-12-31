@@ -13,7 +13,7 @@ int look_z;
 /* Speeds in 16.16 blocks a tick. */
 #define WALK 4915                    /* 4.5 blocks a second */
 #define RUN 7646                     /* 7 */
-#define FLY 9830                     /* 9 blocks a second in free play (18 with Shift) */
+#define FLY 9830                     /* 9 blocks a second (18 with Shift) */
 /* In the sandbox one may choose. */
 static int fly_speed(void){
   static short parts[4] = {4, 2, 8, 12};                               /* fourths of it, slowest to fastest from place 1 on */
@@ -909,7 +909,7 @@ int player_move(struct Input* in){
     in->pressed &= ~IN_JUMP;
   }
 
-  /* Free play flying toggle: F, or Space pressed twice quickly (within 16 ticks). */
+  /* Flying: F, or Space pressed twice quickly (within 16 ticks). */
   static int last_jump_tick;
   if (st.free && (!sand_on || sand_flies())){
     if (in->pressed & IN_FLY) pl.flying ^= 1;
@@ -1033,7 +1033,7 @@ int player_move(struct Input* in){
     /* Whoever lets go early does not jump as high. */
     if (pl.vy > 2600 && !(in->held & IN_JUMP) && pl.air < 60) pl.vy -= 400;
     pl.vy = fx_max(pl.vy - GRAVITY, -FALL_MOST);
-    pl.glide = (st.gifts & GIFT_KITE) && (in->held & IN_JUMP) && pl.air > 24 && pl.vy < 0;
+    pl.glide = (st.gifts & GIFT_KITE) && (in->held & IN_JUMP) && ((pl.air > 24 && pl.vy < 0) || (sand_on && guard_winds()));
     if (pl.glide) pl.vy = fx_max(pl.vy, -GLIDE_FALL);
   }
 

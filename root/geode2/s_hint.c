@@ -81,6 +81,8 @@ static int of_use(int h){
   int x;
   int y;
   int z;
+  /* Before a guardian one has other things to look at than a map. */
+  if (guard_awake() && h != FIRST_JUMP && h != FIRST_STRIKE && h != FIRST_DODGE && h != FIRST_EAT) return 0;
   if (h == FIRST_WALK) return 1;
   if (h == FIRST_DIG) return known(FIRST_WALK) && aimed && hand_time(aimed) > 0 && (g_blocks[aimed].dig == DIG_WOOD || wait[FIRST_WALK] == 0 || sb.ticks > 1500);
   if (h == FIRST_PACK) return on_belt() > 0 && (sb.count[COUNT_DUG] > 3 || make_have(ANY_LOG) > 0);

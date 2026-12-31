@@ -211,36 +211,50 @@ static void look_tile(int x0, int z0, int sight){
   }
 }
 
+/* Room for one more place one has found. When there is none the ruin goes that was found first:
+ * geodes and gates stay. NULL if there are only those. */
+static struct Found* found_new(void){
+  if (head->founds == PLACES_MOST){
+    int out = 0;
+    while (out < PLACES_MOST && head->found[out].kind <= PLACE_GATE) out += 1;
+    if (out == PLACES_MOST) return NULL;
+    for (int i = out; i < PLACES_MOST - 1; ++i) head->found[i] = head->found[i + 1];
+    head->founds -= 1;
+  }
+  head_changed = 1;
+  return &head->found[head->founds++];
+}
+
 /* Remember a place that one comes past. */
 static void look_places(void){
   int out[3];
   int X = win_x + (pl.x >> FIX_SHIFT);
   int Z = win_z + (pl.z >> FIX_SHIFT);
   look_kind = (look_kind + 1) % PLACE_SMALL;
-  if (head->founds == PLACES_MOST || !terra_nearest(look_kind, X, Z, 40, out)) return;
+  if (!terra_nearest(look_kind, X, Z, 40, out)) return;
   int up = look_kind < PLACE_GATE ? fx_abs(out[1] - (pl.y >> FIX_SHIFT)) : 0;
   if (fx_abs(out[0] - X) + fx_abs(out[2] - Z) + up > 44) return;
   for (int i = 0; i < head->founds; ++i) if (head->found[i].kind == look_kind && head->found[i].realm == win_realm && head->found[i].X == out[0] && head->found[i].Z == out[2]) return;
-  struct Found* n = &head->found[head->founds++];
+  struct Found* n = found_new();
+  if (!n) return;
   n->kind = (short)look_kind;
   n->realm = (short)win_realm;
   n->X = out[0];
   n->Z = out[2];
-  head_changed = 1;
 }
 
 void chart_gate(int X, int Z){
-  if (here_slot < 0 || head->founds == PLACES_MOST) return;
+  if (here_slot < 0) return;
   for (int i = 0; i < head->founds; ++i){
     struct Found* n = &head->found[i];
     if (n->kind == PLACE_GATE && n->realm == win_realm && fx_abs(n->X - X) + fx_abs(n->Z - Z) < 12) return;
   }
-  struct Found* n = &head->found[head->founds++];
+  struct Found* n = found_new();
+  if (!n) return;
   n->kind = PLACE_GATE;
   n->realm = (short)win_realm;
   n->X = X;
   n->Z = Z;
-  head_changed = 1;
 }
 
 /* How far one has gone, in blocks: what a gate or a lamp post takes one along is no way. */

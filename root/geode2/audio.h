@@ -153,9 +153,9 @@ void audio_levels(int music, int effects);
 #define SFX_CLAP 94                  /* dry handclap in a vast hall */
 #define SFX_CHOIR_FAIL 95            /* soft falling chord on a wrong choir bell */
 
-/* Transitions and free play. */
+/* Ways between worlds, and the hours. */
 #define SFX_TRAVEL 96                /* falling through a hole into another world */
-#define SFX_TIME_TURN 97             /* hours flying by in free play time-lapse */
+#define SFX_TIME_TURN 97             /* hours that fly by; nothing plays it any more */
 
 /* Drops of light, great calls, lamp travel, Listener, Works hand, and bodies. */
 #define SFX_DROP_0 98                /* gentle drop of light landing on glass (4 variants) */
