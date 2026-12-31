@@ -43,6 +43,7 @@ struct Input {
 #define IN_UNDO 1048576              /* take back what has been built: U */
 #define IN_REDO 2097152              /* and put it forward again: Y */
 #define IN_BOOK 4194304              /* what one has found out: N */
+#define IN_BARE 8388608              /* nothing but the world in the picture: H */
 
 /* Presses of mouse buttons, reported like keys. */
 #define KEY_CLICK_LEFT 240

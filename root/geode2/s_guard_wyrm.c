@@ -39,6 +39,7 @@
 #define PIECE_LONG 80000
 #define NECK_LONG 118000
 static int trail[768];               /* TRAIL places, three numbers each */
+static int verse;                    /* so often it only spits before it does again what leaves it open */
 static int trail_end;                /* the newest */
 static int head_x;
 static int head_y;                   /* the middle, over the floor */
@@ -298,7 +299,7 @@ static int goes_away(void){ return 64 - guard.phase * 10; }
 
 #define BITE_AIM 30
 #define BITE_FAR 520000              /* so far the head shoots out */
-#define BITE_STUCK 78
+#define BITE_STUCK 150
 static void bites(void){
   int far = guard_far(head_x, head_z);
   if (step == 0){
@@ -358,7 +359,8 @@ static void bites(void){
   snout_z = goal_z;
   snout_y = 52000 + (does_time > 30 ? fx_abs(fx_sin((does_time * 200) & ANGLE_MASK)) >> 3 : 0);
   if (does_time % 22 == 0) sound_at(SFX_DIG_STONE, goal_x, guard.floor, goal_z, 160);
-  if (does_time < BITE_STUCK) return;
+  if (guard_full()) verse = 2;
+  if (does_time < BITE_STUCK && !guard_full()) return;
   /* The body follows to where the head is. */
   head_to(goal_x, LIES_HIGH, goal_z);
   pause_for(goes_away());
@@ -409,11 +411,11 @@ static void spits(void){
     next_step();
     return;
   }
-  /* It is out of breath, and the jaws hang open. */
-  bare = PART_OPEN;
+  /* It is out of breath, and the jaws hang open: that hurts, but it is no opening. */
+  bare = PART_BARE;
   jaws_to = 190;
   snout_y = guard_near(snout_y, 90000, 5000);
-  if (does_time > 64) pause_for(goes_away());
+  if (does_time > 90) pause_for(goes_away());
 }
 
 /* Through the middle of the hall, from wall to wall. */
@@ -479,7 +481,8 @@ static void rushes(void){
   /* Its head rings. */
   bare = PART_OPEN;
   jaws_to = 150;
-  if (does_time > 96) pause_for(goes_away());
+  if (guard_full()) verse = 2;
+  if (does_time > 180 || guard_full()) pause_for(goes_away());
 }
 
 /* ---- at high tide ---- */
@@ -586,7 +589,7 @@ static void snatches(void){
 /* Round a stack, tighter and tighter: until it breaks, or until it has been struck so much that it
  * lets go. */
 #define CRUSH_TIME 190
-#define GRIP 70
+#define GRIP 5                       /* blows until it lets go */
 static void crushes(void){
   int sx;
   int sz;
@@ -667,7 +670,7 @@ static void crushes(void){
   belly = 1;
   jaws_to = 130;
   head_to(head_x, guard_near(head_y, tide >= DEEP ? BLOCKS(DEEP) - 10000 : LIES_HIGH, 3000), head_z);
-  if (does_time < 150) return;
+  if (does_time < 240 && !guard_full()) return;
   belly = 0;
   pause_for(40);
 }
@@ -721,7 +724,7 @@ static void ebbs(void){
   if (tide > 0 && does_time < 400) return;
   guard.plane = guard.floor;
   audio_hum(HUM_FALL, 0);
-  lies_for = guard.phase == 2 ? 350 : 270;
+  lies_for = guard.phase == 2 ? 350 : 300;
   sound_at(SFX_CLOD_SLAM, head_x, guard.floor, head_z, 255);
   guard_shake(34);
   begin(DOES_LIES);
@@ -734,7 +737,8 @@ static void lies(void){
   body_bare = PART_OPEN;
   jaws_to = does_time / 24 & 1 ? 200 : 90;
   if (does_time % 48 == 5) sound_at(SFX_THUMP, head_x, guard.floor, head_z, 190);
-  if (does_time < lies_for) return;
+  if (does_time < lies_for && !guard_full()) return;
+  verse = 2;
   belly = 0;
   jaws_to = 0;
   acts = 0;
@@ -827,7 +831,7 @@ static void makes_wave(void){
     return;
   }
   sound_at(SFX_THORN_CRASH, head_x, guard.floor, head_z, 255);
-  lies_for = 180;
+  lies_for = 240;
   begin(DOES_LIES);
 }
 
@@ -857,6 +861,7 @@ static void changes(void){
   if (does_time < CHANGE || tide != tide_to) return;
   glows = 0;
   guard_phase(guard.phase + 1);
+  verse = 0;
   guard.plane = guard.floor;
   acts = 0;
   guard_music(MUSIC_SAND_GUARD_SURFACE, (1 << guard.phase) - 1);
@@ -888,6 +893,11 @@ static void choose(void){
     begin(what);
     return;
   }
+  if (verse > 0){
+    verse -= 1;
+    begin(DOES_SPIT);
+    return;
+  }
   if (guard.phase == 1 && acts >= 4){
     begin(DOES_RISE);
     return;
@@ -916,6 +926,7 @@ static void choose(void){
 /* ---- together ---- */
 
 void wyrm_wakes(void){
+  verse = 0;
   order_columns();
   tide = 0;
   tide_to = 0;
@@ -1006,7 +1017,7 @@ int wyrm_hit(int which, int harm, int how){
   if (does == DOES_CHANGE || how == HOW_FIRE) return -1;
   if (which == PART_HEAD && bare == PART_SHUT) return -1;
   if (which != PART_HEAD && body_bare == PART_SHUT) return -1;
-  if (does == DOES_CRUSH) grip -= harm;
+  if (does == DOES_CRUSH) grip -= harm > 11 ? 2 : 1;
   return harm;
 }
 

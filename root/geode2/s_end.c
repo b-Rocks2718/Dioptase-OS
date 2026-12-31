@@ -89,29 +89,43 @@ static void strikes_ground(void){
   part_at(0, guard.x, guard.floor, guard.z, PART_SHUT);
 }
 
-/* What can bloom on a piece of the Edge blooms where the light has come down. */
-static void blooms(int i){
+/* The light comes down on a piece of the Edge. */
+static void lights_up(int i){
   int X;
   int y;
   int Z;
   edge_piece(i, &X, &y, &Z);
-  int x = X - win_x;
-  int z = Z - win_z;
   static short colours[4] = {0x9DF, 0xDEF, 0xFCE, 0xBFC};
-  for (int k = 0; k < 3; ++k) spark_burst(x + k * 4 - 4 << FIX_SHIFT, y + 3 << FIX_SHIFT, z + (k & 1) * 4 << FIX_SHIFT, colours[i + k & 3], 26, 12000, 8);
+  for (int k = 0; k < 3; ++k) spark_burst(X - win_x + k * 4 - 4 << FIX_SHIFT, y + 3 << FIX_SHIFT, Z - win_z + (k & 1) * 4 << FIX_SHIFT, colours[i + k & 3], 26, 12000, 8);
   audio_effect(i < 8 ? SFX_BELL_0 + i : SFX_FLOAT_0 + i - 8, 120);
-  for (int n = 0; n < 26; ++n){
-    int a = guard_random(ANGLE_COUNT);
-    int r = guard_random(11);
-    int fx = x + (fx_cos(a) * r >> FIX_SHIFT);
-    int fz = z + (fx_sin(a) * r >> FIX_SHIFT);
-    if (fx < 2 || fz < 2 || fx >= WORLD_W - 2 || fz >= WORLD_W - 2) continue;
-    int h = y + 12;
-    while (h > y - 6 && world_get(fx, h - 1, fz) == BLOCK_AIR) h -= 1;
-    int under = world_get(fx, h - 1, fz);
-    if (under != BLOCK_GRASS && under != BLOCK_MEADOW && under != BLOCK_MOSS && under != BLOCK_AMBERGRASS && under != BLOCK_PETALGRASS && under != BLOCK_HUMUS && under != BLOCK_HOLLOWMOSS) continue;
-    if (world_get(fx, h, fz) == BLOCK_AIR) set_block(fx, h, fz, BLOCK_FLOWERS);
+}
+
+/* After that it blooms, a flower at a time: each is a change of the land that costs something, and
+ * from the disc nobody sees one. Whoever walks there finds them. */
+#define FLOWERS 260                  /* tries, over all the pieces */
+#define FLOWER_PACE 4                /* ticks for each */
+static int flowers;                  /* tries that are left */
+static void blooms(void){
+  int X;
+  int y;
+  int Z;
+  if (!flowers || g_ticks % FLOWER_PACE) return;
+  if (win_realm != SB_EDGE){
+    flowers = 0;
+    return;
   }
+  flowers -= 1;
+  edge_piece(flowers % PIECES, &X, &y, &Z);
+  int a = guard_random(ANGLE_COUNT);
+  int r = guard_random(11);
+  int x = X - win_x + (fx_cos(a) * r >> FIX_SHIFT);
+  int z = Z - win_z + (fx_sin(a) * r >> FIX_SHIFT);
+  if (x < 2 || z < 2 || x >= WORLD_W - 2 || z >= WORLD_W - 2 || !win_ready(x, z)) return;
+  int h = y + 12;
+  while (h > y - 6 && world_get(x, h - 1, z) == BLOCK_AIR) h -= 1;
+  int under = world_get(x, h - 1, z);
+  if (under != BLOCK_GRASS && under != BLOCK_MEADOW && under != BLOCK_MOSS && under != BLOCK_AMBERGRASS && under != BLOCK_PETALGRASS && under != BLOCK_HUMUS && under != BLOCK_HOLLOWMOSS) return;
+  if (world_get(x, h, z) == BLOCK_AIR) set_block(x, h, z, BLOCK_FLOWERS);
 }
 
 /* Whoever stands under it is moved aside. */
@@ -180,7 +194,7 @@ static void rises_tick(void){
 
 static void morning_tick(void){
   if (time > 14 && white > 0 && time % 3 == 0) white -= 1;
-  for (int i = 0; i < PIECES; ++i) if (time == 40 + i * WAVE + WAVE_FLIES) blooms(i);
+  for (int i = 0; i < PIECES; ++i) if (time == 40 + i * WAVE + WAVE_FLIES) lights_up(i);
   int k = (time - BACK_FROM) / 12;
   if (k >= 0 && k < 8 && (time - BACK_FROM) % 12 == 0){
     for (int i = 0; i < 9; ++i) spark_fly(guard.x + (pl.x - guard.x) / 3, guard.floor + BLOCKS(17), guard.z + (pl.z - guard.z) / 3, pl.x, pl.y + FIX_ONE, pl.z, i & 1 ? 0xFFF : eclipse_tone(k), 30 + i * 2);
@@ -190,6 +204,7 @@ static void morning_tick(void){
   if (time < MORNING_LONG) return;
   spark_burst(pl.x, pl.y + FIX_ONE, pl.z, 0xBEF, 50, 5200, 7);
   guard_ends();
+  flowers = FLOWERS;
   end_page();
 }
 
@@ -315,6 +330,7 @@ void end_page(void){
 int end_shown(void){ return page > 0; }
 
 void end_page_tick(struct Input* in){
+  blooms();
   if (wings > 0) wings = pl.flying ? 0 : wings - 1;
   if (!page) return;
   page += 1;

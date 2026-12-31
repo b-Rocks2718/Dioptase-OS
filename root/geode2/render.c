@@ -1146,8 +1146,8 @@ static int open_sea(struct Col* c, unsigned word){
   return 1;
 }
 
-/* A strip of water: the picture lies over the whole surface and moves. */
-static void water_strip(struct Col* c, struct Late* l){
+/* A strip of water: the picture lies over the whole surface and moves. Return one if already blended. */
+static int water_strip(struct Col* c, struct Late* l){
   static signed char wave[32] = {0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 0, -1, -1, -2, -2, -2, -3, -3, -3, -3, -3, -2, -2, -2, -1, -1};
   unsigned* reach = &RAY_AT(l->r0, l->lo);
   int time = hot->light.water_time >> 3;
@@ -1171,6 +1171,22 @@ static void water_strip(struct Col* c, struct Late* l){
   unsigned char* texels = g_textures + g_blocks[BLOCK_WATER].tile[0] * 256;
   int flat_texel = g_tile_mean[g_blocks[BLOCK_WATER].tile[0]];
   unsigned char* mips = g_mips + g_blocks[BLOCK_WATER].tile[0] * 64;
+#ifndef GEO_HOST
+  /* The far strip uses the mean texel and one fog level. Keep that case
+   * and very short strips on the ordinary late-layer path. */
+  if (!hot->plain && closest < c->tex_dist && l->n >= 4){
+    int at = FAN_AT(c->col, l->r0);
+    hot->scratch[0] = (unsigned)(hot->fan + at);
+    hot->scratch[1] = (unsigned)(hot->depth + at);
+    hot->scratch[2] = (unsigned)(hot->sky + l->r0 * 4 + (c->col & 3));
+    hot->scratch[3] = (unsigned)texels;
+    hot->scratch[4] = (unsigned)mips;
+    hot->scratch[5] = threshold[l->r0 & 1];
+    hot->scratch[6] = threshold[1 - (l->r0 & 1)];
+    gfx_water(c, reach, l->n, level, slope, shade, wave, time);
+    return 1;
+  }
+#endif
   int distant = closest >= c->tex_dist;
   int fog = 0;
   if (distant) fog = fx_clamp((FXMUL(closest, c->length) - hot->light.tex_dist) >> hot->light.fog_shift, 0, FOG_LEVELS - 1);
@@ -1191,6 +1207,7 @@ static void water_strip(struct Col* c, struct Late* l){
     reach -= 1;
     level += slope;
   }
+  return 0;
 }
 
 /* Draw what was noted, the last first. */
@@ -1201,8 +1218,9 @@ static void draw_late(struct Col* c, int stop){
     late_count -= 1;
     struct Late* l = &late[late_count];
     int look = LOOK_BLEND;
-    if (l->kind == LATE_WATER) water_strip(c, l);
-    else {
+    if (l->kind == LATE_WATER){
+      if (water_strip(c, l)) continue;
+    } else {
       c->cell = l->cell;
       c->entered = l->entered;
       c->d_entry = l->d_entry;
@@ -1274,6 +1292,14 @@ static int things_matter(struct Col* c, unsigned word){
 
 /* ---- the march ---- */
 #ifndef GEO_HOST
+/* A special cell may have a surface or kelp inside an otherwise simple
+ * gap. Record these layers first, leaving all solid clipping to gfx_march.
+ * Hand the pair list back in the result register after the C call. */
+unsigned char* render_layers(struct Col* c, unsigned char* pairs){
+  meet_clear(c, pairs + RUNS_CLEAR);
+  return pairs;
+}
+
 /* Assembly calls here for water, interfering runs, and intervals split by
  * them. Keep a lone surviving interval in slot zero for the register march. */
 void render_complex(struct Col* c, unsigned word){

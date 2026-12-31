@@ -16,6 +16,8 @@
  *                           on from there
  *   glights MASK            of the Eclipse burn already; 511: it has fallen
  *   gone N [SECONDS]        only light N, by the test player: how long that takes
+ *   gstand X Z              stand so far from the middle of its hall, and look at it
+ *   greset                  the fight is broken off as if one had died
  *   gend                    in its last minute: all its lights burn, and it falls
  *   gabout N [SECONDS]      wait until the Eclipse is about light N (8 rest, 9 the dark, 10 the last minute)
  *   ghearts MASK            the hearts one has
@@ -43,6 +45,7 @@ static int gknown[ZONES];            /* the tick at which the zone in this place
 static int gknows = 1;
 static int gsay;
 static int gblames[16];
+static int gspent[5];                /* ticks in each phase, over all the fights that were won */
 static int geat;                     /* ticks it is still eating */
 static int gmeals;
 static int gjump;                    /* ticks it still holds the key for jumping */
@@ -349,12 +352,14 @@ static int gfight_whole(int* ticks, int* fell){
   gwakes();
   gfresh();
   int t = 0;
+  int spent[5] = {0};
   int before = sb.health;
   while (guard.stage == GS_WAKES) gbot();
   while (guard.stage == GS_FIGHTS && !pl.lost && t < 60 * 900){
     guard_blame = -1;
     gbot();
     t += 1;
+    spent[guard.phase & 3] += 1;
     if (guard_blame >= 0 && guard_blame < 16){
       gblames[guard_blame] += 1;
       if (gsay) printf("  %3d s phase %d: blow %d costs %d; %.2f high for %d ticks, %.1f from the middle\n", t / 60, guard.phase, guard_blame, before - sb.health, (pl.y - guard.floor) / 65536.0, pl.air, guard_out(pl.x, pl.z) / 65536.0);
@@ -362,6 +367,7 @@ static int gfight_whole(int* ticks, int* fell){
     before = sb.health;
   }
   int won = guard.stage == GS_FALLS;
+  if (won) for (int i = 1; i < 4; ++i) gspent[i] += spent[i];
   if (gsay || t >= 60 * 900) gline();
   if (gsay) printf("  it has taken %d s\n", t / 60);
   *ticks = t;
@@ -816,6 +822,17 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
     pl.lost = 0;
     return 1;
   }
+  if (!strcmp(word, "greset")){
+    struct Where w;
+    if (guard.stage != GS_NONE) guard_again(&w);
+    pl.lost = 0;
+    sb.health = sb.most;
+    return 1;
+  }
+  if (!strcmp(word, "gstand")){
+    player_place(guard.x + (int)(v[0] * 65536), guard.floor, guard.z + (int)(v[1] * 65536), 32768);
+    return 1;
+  }
   if (!strcmp(word, "gend")){
     /* All of its lights burn: it falls. */
     for (int i = 0; i < 60 && guard.stage == GS_FIGHTS; ++i) sb.lights = 255, sb.health = sb.most, tick(0, 0, 0);
@@ -858,6 +875,7 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
     int hits = 0;
     int slowest = 0;
     for (int i = 0; i < 16; ++i) gblames[i] = 0;
+    for (int i = 0; i < 5; ++i) gspent[i] = 0;
     for (int r = 0; r < rounds; ++r){
       int t;
       int fell;
@@ -868,8 +886,8 @@ static int guard_command(const char* word, const char* arg, double* v, char* res
       } else falls[fell > 4 ? 4 : fell] += 1;
     }
     for (int i = 0; i < 16; ++i) hits += gblames[i];
-    printf("heart %d, item %d coat %d health %d meals %d, react %d heed %d err %d knows %d: won %d of %d in %d s (at most %d), %.1f blows a fight; fell in phase 1: %d, 2: %d, 3: %d; blows", guard.heart, gitem, gcoat, ghealth, gfood,
-      bot_react, bot_heed, bot_error, gknows, won, rounds, won ? time / 60 / won : 0, slowest / 60, hits / (double)rounds, falls[1], falls[2], falls[3]);
+    printf("heart %d, item %d coat %d health %d meals %d, react %d heed %d err %d knows %d: won %d of %d in %d s (%d + %d + %d, at most %d), %.1f blows a fight; fell in phase 1: %d, 2: %d, 3: %d; blows", guard.heart, gitem, gcoat, ghealth, gfood,
+      bot_react, bot_heed, bot_error, gknows, won, rounds, won ? time / 60 / won : 0, won ? gspent[1] / 60 / won : 0, won ? gspent[2] / 60 / won : 0, won ? gspent[3] / 60 / won : 0, slowest / 60, hits / (double)rounds, falls[1], falls[2], falls[3]);
     for (int i = 0; i < 16; ++i) if (gblames[i]) printf(" %d:%d", i, gblames[i]);
     printf("\n");
     return 1;

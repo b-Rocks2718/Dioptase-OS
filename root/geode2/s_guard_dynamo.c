@@ -40,6 +40,7 @@ static int spin;                     /* it turns on the spot: blocks a tick */
 static int charged;
 static int down;                     /* it lies on its side */
 static int bare;
+static int verse;                    /* so many other blows come before it does again what one can stop it by */
 #define CIRCLE 210000                /* round the middle it rolls so far out */
 
 /* ---- the pylons ---- */
@@ -433,7 +434,7 @@ static void rushes(void){
       /* It does not get past a pylon. */
       sparks_at(hub_x, HUB_HIGH, hub_z, 34);
       sound_at(SFX_CLOD_SLAM, hub_x, guard.floor, hub_z, 255);
-      stops(guard.phase == 3 ? 270 : 130);
+      stops(guard.phase == 3 ? 290 : 240);
       return;
     }
     leg_now += 1;
@@ -564,7 +565,7 @@ static void nova(void){
   charged = 0;
   spin = 1500;
   bare = PART_OPEN;
-  if (does_time > 110) pause_for(30);
+  if (does_time > 190 || guard_full()) pause_for(30);
 }
 
 /* ---- over ---- */
@@ -600,7 +601,8 @@ static void lies(void){
   spin = 0;
   if (does_time % 40 == 7) sparks_at(hub_x + guard_random(BLOCKS(4)) - BLOCKS(2), 70000, hub_z + guard_random(BLOCKS(4)) - BLOCKS(2), 5);
   if (does_time % 66 == 20) sound_at(SFX_WHEEL_TURN, hub_x, guard.floor, hub_z, 130);
-  if (does_time < lies_for) return;
+  if (does_time < lies_for && !guard_full()) return;
+  verse = guard.phase == 2 ? 2 : guard.phase == 1 ? 3 : 4;
   begin(DOES_RISES);
 }
 
@@ -660,6 +662,7 @@ static void changes(void){
   pulse = 0;
   pulse_time = 0;
   bolts = 0;
+  verse = 0;
   if (guard.phase == 2) coil[0] = COIL_LIT;
   pause_for(30);
 }
@@ -674,6 +677,10 @@ static void choose(void){
   else if (guard.phase == 2) what = n < 50 ? DOES_FIELD : DOES_RUSH;
   else what = n < 46 ? DOES_RUSH : n < 74 ? DOES_NOVA : DOES_BOLT;
   if (guard.phase == 1 && shown_first < 3) what = first[shown_first++];
+  else if (verse > 0){
+    verse -= 1;
+    what = guard.phase == 1 ? (verse & 1 ? DOES_WIRES : DOES_RUSH) : guard.phase == 2 ? DOES_FIELD : verse & 1 ? DOES_NOVA : DOES_BOLT;
+  }
   else if (what == last_does && (what != DOES_BOLT || guard.phase == 3)) what = what == DOES_RUSH ? (guard.phase == 1 ? DOES_BOLT : guard.phase == 2 ? DOES_FIELD : DOES_NOVA) : DOES_RUSH;
   begin(what);
 }
@@ -737,6 +744,7 @@ void dynamo_wakes(void){
   down = 0;
   bare = PART_SHUT;
   bolts = 0;
+  verse = 0;
   shown_first = 0;
   last_does = 0;
   ring_time = 0;

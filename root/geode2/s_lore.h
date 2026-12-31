@@ -13,6 +13,7 @@ void lore_look(void);
 /* A new page is told of at the edge of the picture. */
 void lore_news(struct Frame* f);
 void lore_clear(void);
+void lore_home(void);                /* told in the same place: from now on one wakes here */
 /* A creature (MOB_*) has left an item; it has been hurt in a way (HOW_*). */
 void lore_left(int kind, int item);
 void lore_hurt(int kind, int how);
@@ -29,5 +30,8 @@ void lore_forget(int slot);
 void figure_make(int step);
 int figure_kind(int i, char** name);
 void figure_draw(struct Frame* f, int i, int x, int y);
+
+/* The item that stands for a land: what it is made of (s_will.c). */
+int land_sign(int biome);
 
 #endif

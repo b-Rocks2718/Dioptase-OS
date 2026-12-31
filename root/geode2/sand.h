@@ -211,6 +211,7 @@ int fix_use(int x, int y, int z);
 int fix_near(int type);
 /* Put one there, with the other half if it is a bed or a door: 0 if it cannot stand there. */
 int fix_put(int x, int y, int z, int type, int face);
+int fix_other(int x, int y, int z, int type, int* other);
 /* The block of this kind that was there has just gone: what belongs to it and what stood on it
  * goes, too. */
 void fix_gone(int x, int y, int z, int type);
@@ -358,6 +359,7 @@ void heart_tick(void);
 void heart_draw(struct Frame* f);
 int heart_holds(int x, int* y, int z);
 int heart_near(void);
+int heart_touched(void);             /* somebody reaches for it: 1 if it was close enough */
 int heart_lifts(int x, int y, int z);
 /* s_secret.c: what nobody tells anybody. A bell has been struck, a root has grown, the violet
  * bell has been rung. */

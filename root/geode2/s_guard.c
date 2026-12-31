@@ -40,14 +40,16 @@ struct GuardKind {
   short lamp;                        /* what its hall is lit with from then on */
 };
 static struct GuardKind kinds[9] = {
-  {1300, 230, 460, ITEM_CHARM + CHARM_MOSS, 6, BLOCK_LAMP_GREEN},
-  {2000, 240, 460, ITEM_CHARM + CHARM_TIDE, 6, BLOCK_LAMP_BLUE},
-  {1900, 240, 460, ITEM_CHARM + CHARM_FEATHER, 6, BLOCK_LAMP_WHITE},
-  {2000, 230, 480, ITEM_CHARM + CHARM_SWIFT, 6, BLOCK_LAMP_YELLOW},
+  /* The lives: eight blows on what lies open are a seventh of it with iron on the Surface, a sixth
+   * with star metal in the Hollow. */
+  {1370, 230, 460, ITEM_CHARM + CHARM_MOSS, 6, BLOCK_LAMP_GREEN},
+  {1400, 240, 460, ITEM_CHARM + CHARM_TIDE, 6, BLOCK_LAMP_BLUE},
+  {1400, 240, 460, ITEM_CHARM + CHARM_FEATHER, 6, BLOCK_LAMP_WHITE},
+  {1400, 230, 480, ITEM_CHARM + CHARM_SWIFT, 6, BLOCK_LAMP_YELLOW},
   {1680, 240, 430, ITEM_BELL_HAMMER, 8, BLOCK_LAMP_VIOLET},
-  {1620, 240, 430, ITEM_CINDER_BLADE, 8, BLOCK_LAMP_RED},
-  {1860, 240, 430, ITEM_CHARM + CHARM_GLOW, 8, BLOCK_LAMP_OPAL},
-  {2460, 240, 430, ITEM_CHARM + CHARM_MOON, 8, BLOCK_LAMP_BLACK},
+  {1680, 240, 430, ITEM_CINDER_BLADE, 8, BLOCK_LAMP_RED},
+  {1680, 240, 430, ITEM_CHARM + CHARM_GLOW, 8, BLOCK_LAMP_OPAL},
+  {1680, 240, 430, ITEM_CHARM + CHARM_MOON, 8, BLOCK_LAMP_BLACK},
   {30000, 370, 0, 0, 0, 0}};           /* the Eclipse: its end is as long as it takes */
 /* 0x0BGR, as sparks have it. */
 static short guard_lights[9] = {0x6E8, 0xF95, 0xFFF, 0x5DF, 0xF7B, 0x55F, 0xDAF, 0xB79, 0xFDE};
@@ -227,6 +229,7 @@ static int floor_of(int dx, int dz, int type){
 
 /* Look at one column: what is there is noted, and what does not belong there goes. Fixtures go
  * first, or they would fall down when what carries them does. Returns how many blocks changed. */
+#define RIM_HIGH 4                   /* so high over the floor nothing is left open behind the crystals */
 static int column_ready(int cx, int cz){
   static unsigned char col[WORLD_H];
   int dx = cx - half;
@@ -237,6 +240,10 @@ static int column_ready(int cx, int cz){
   for (int k = 0; k < tall; ++k) col[low + k] = NOTHING;
   if (guard.heart == ECLIPSE) eclipse_column(dx, dz, x, z, col);
   else terra_geode_column(guard.heart, guard.X, guard.Z, dx, dz, col);
+  /* Between the crystals and the shell nobody is to get wedged: the rim is smooth. */
+  if (guard.heart != ECLIPSE && fx_hypot(dx << FIX_SHIFT, dz << FIX_SHIFT) > guard.wide){
+    for (int y = guard.y; y < guard.y + RIM_HIGH; ++y) if (col[y] == BLOCK_AIR) col[y] = BLOCK_NIGHTGLASS;
+  }
   int at = (cz * side + cx) * tall;
   for (int k = 0; k < tall; ++k){
     was[at + k] = (unsigned char)world_get(x, low + k, z);
@@ -546,6 +553,12 @@ static int parts[GUARD_PARTS];             /* their places in mobs[], or -1 */
 static int flesh = BLOCK_DEADWOOD;
 static int flesh_sound = SFX_HIT;
 #define PART_LIFE 30000
+#define OPEN_PAYS 3                  /* what lies open takes so much more */
+#define OPEN_GIVES 7                 /* and one opening gives at most this part of its life */
+#define ARROW_FALLS 26               /* ticks in which an arrow that has rung off gets away from it */
+static int rung[GUARD_PARTS];
+static int asked;                    /* the last tick in which something lay open */
+int guard_full(void){ return guard.taken >= guard.most / OPEN_GIVES; }
 
 struct Mob* part_mob(int which){
   int at = parts[which];
@@ -574,7 +587,12 @@ void part_at(int which, int x, int y, int z, int state){
   m->x = x;
   m->y = y;
   m->z = z;
-  m->a = state == PART_GONE;
+  if (state == PART_OPEN){
+    asked = g_ticks;
+    if (guard_full()) state = PART_BARE;
+  }
+  if (rung[which] > 0) rung[which] = m->b == state ? rung[which] - 1 : 0;
+  m->a = state == PART_GONE || rung[which] > 0;
   m->b = state;
   m->state = (short)(state == PART_OPEN ? MS_OPEN : MS_HUNT);
   m->time = 0;
@@ -609,7 +627,7 @@ int guard_struck(struct Mob* m, int harm, int yaw, int how){
   int mz = m->z - fx_mul(fx_sin(yaw), k->half);
   int my = fx_clamp(pl.y + FIX_ONE + look_y * 2, m->y, m->y + k->height);
   if (how == HOW_ARROW || how == HOW_FROST) my = m->y + k->height / 2;
-  if (m->b == PART_OPEN) harm = harm * 3 / 2;
+  if (m->b == PART_OPEN) harm *= OPEN_PAYS;
   int lost = m->b == PART_SHUT ? -1 : harm;
   switch (guard.heart){
   case HEART_GREEN: lost = root_hit(which, harm, how); break;
@@ -626,12 +644,30 @@ int guard_struck(struct Mob* m, int harm, int yaw, int how){
     spark_burst(mx, my, mz, 0x8DF, 9, 5200, 6);
     sound_at(SFX_GLANCE, mx, my, mz, 220);
     if (how <= HOW_SPEAR) fight_stop(3);
+    else if (how == HOW_ARROW || how == HOW_FROST || how == HOW_FIRE){
+      /* It falls past all that is shut, not from one to the next. */
+      for (int i = 0; i < GUARD_PARTS; ++i) if (part_mob(i) && (i == which || part_mob(i)->b == PART_SHUT)){
+        rung[i] = ARROW_FALLS;
+        part_mob(i)->a = 1;
+      }
+    }
     return 0;
   }
   if (!lost) return 0;
   guard.life = fx_max(guard.life - lost, guard.least);
   guard.struck = 0;
   m->flash = MOB_WHITE;
+  if (m->b == PART_OPEN && !guard_full()){
+    guard.taken += lost;
+    if (guard_full()){
+      /* All of it: that is worth a cry. */
+      spark_burst(mx, my, mz, 0xFFF, 30, 9000, 8);
+      spark_burst(mx, my, mz, guard_lights[guard.heart], 50, 12000, 8);
+      audio_effect(SFX_COUNTER, 240);
+      guard_shake(30);
+      fight_stop(8);
+    }
+  }
   if (how <= HOW_SPEAR) fight_stop(m->b == PART_OPEN || harm >= 12 ? 5 : 3);
   dust((mx - FIX_HALF) >> FIX_SHIFT, (my - FIX_HALF) >> FIX_SHIFT, (mz - FIX_HALF) >> FIX_SHIFT, flesh, 4);
   spark_burst(mx, my, mz, m->b == PART_OPEN ? guard_lights[guard.heart] : 0xDEF, m->b == PART_OPEN ? 12 : 6, 4600, 6);
@@ -813,6 +849,7 @@ static void wakes_it(int heart, int* at){
   guard.phase_time = 0;
   guard.struck = 1000;
   guard.away = 0;
+  guard.taken = 0;
   half = guard.r + 2;
   low = fx_max(guard.y + guard.r / 2 - guard.r - 2, 2);
   side = BALL_SIDE;
@@ -998,7 +1035,7 @@ static int trying_phase;
 void guard_try(int heart, int phase){
   int at[3];
   if (heart == ECLIPSE){
-    /* phase: how many of the lights burn already; 8: it has fallen; 9: it does not wake. */
+    /* phase: how many of the lights burn already; 7: all, for the last minute; 8: it has fallen; 9: it does not wake. */
     if (win_realm != SB_EDGE){
       trying = -1 - heart;
       trying_phase = phase;
@@ -1007,7 +1044,7 @@ void guard_try(int heart, int phase){
     }
     trying = heart + 1;
     sb.hearts = 255;
-    sb.lights = phase == 8 ? 255 | LIGHTS_FALLEN : (1 << fx_min(phase, 7)) - 1;
+    sb.lights = phase == 8 ? 255 | LIGHTS_FALLEN : phase == 7 ? 255 : (1 << phase) - 1;
     return;
   }
   /* The machine starts on the Surface. A negative request waits for the window to change
@@ -1030,8 +1067,9 @@ static void try_disc(void){
   if (guard.stage == GS_NONE && trying_phase < 9 && !(sb.beaten >> ECLIPSE & 1)) guard_lay_hand();
   if (guard.stage == GS_NONE) return;
   if (guard.stage == GS_FALLS && guard.time > 400) guard_use();
-  player_place(guard.x + (15 << FIX_SHIFT), guard.floor, guard.z, 32768);
-  pl.pitch = 2600;
+  /* Near enough for a hand on it, when it lies there. */
+  player_place(guard.x + ((guard.stage == GS_FALLS ? 9 : 15) << FIX_SHIFT), guard.floor, guard.z, 32768);
+  pl.pitch = guard.stage == GS_FALLS && end_given() ? 5000 : 2600;
 }
 
 static void try_tick(void){
@@ -1110,6 +1148,7 @@ void guard_tick(void){
   guard.struck += 1;
   for (int i = 0; i < GUARD_PARTS; ++i) if (part_mob(i)) part_mob(i)->life = PART_LIFE;
   its_tick();
+  if (g_ticks - asked > 2) guard.taken = 0;
   zones_tick();
   if (guard.heart != ECLIPSE) sand_hud_guard(guard.heart, guard.life, guard.most);
   if (guard.life > 0 || pl.lost) return;

@@ -41,7 +41,10 @@ static int bank;                     /* -256 .. 256: it leans to its right or le
 static int bank_to;
 static int beat;                     /* 0 .. 4095: where the wings are in their beat */
 static int beat_fast;
+static int calm;                     /* ticks in which no wind blows, after it has got up again */
+#define CALM 330
 static int fallen;                   /* it lies on the floor */
+#define FALLS_AT 6                   /* so many blows it stands in the air until it falls */
 static int shine;                    /* ticks: it is about to turn over */
 static int bare;
 #define BACK_HIGH 42000              /* its back over its middle: there one stands */
@@ -375,7 +378,7 @@ static void screams(void){
   /* It has nothing left for a while, and hangs there. */
   bare = PART_OPEN;
   beat_fast = 40;
-  if (does_time > 170) pause_for(40);
+  if (does_time > 220 || guard_full()) pause_for(40);
 }
 
 /* ---- somebody on its back ---- */
@@ -494,7 +497,7 @@ static void lies(void){
   bank_to = 0;
   beat_fast = does_time > 60 && does_time % 70 < 22 ? 150 : 0;
   if (does_time % 70 == 62) sound_at(SFX_MOTH_WING, kite_x, guard.floor, kite_z, 200);
-  if (does_time < 250) return;
+  if (does_time < 300 && !guard_full()) return;
   begin(DOES_RISE);
 }
 
@@ -513,6 +516,7 @@ static void rises(void){
   if (does_time > 12) kite_y = guard_near(kite_y, kite_high(), 7600);
   if (does_time > 40) heads(guard_way(kite_x, kite_z) + turns * 1200, 30), goes(3000, kite_y, 5);
   if (kite_y < kite_high() - 9000) return;
+  calm = CALM;
   pause_for(50);
 }
 
@@ -585,7 +589,13 @@ static void steers(void){
 
 static void winds(void){
   vents_time += 1;
-  if (guard.phase == 2 && does != DOES_SCREAM && does != DOES_CHANGE){
+  /* When it falls it takes the wind with it for a while: until that comes back it has the hall for
+   * itself. When it screams the winds are there, whatever has been. */
+  if (does == DOES_SCREAM) calm = 0;
+  if (calm > 0 && --calm && guard.phase < 3){
+    for (int i = 0; i < VENTS; ++i) vent_to[i] = 0;
+    vents_time = 0;
+  } else if (guard.phase == 2 && does != DOES_SCREAM && does != DOES_CHANGE){
     /* Two and two, and the next ones begin before the others stop. */
     int turn = vents_time / 330 & 1;
     int into = vents_time % 330;
@@ -601,7 +611,7 @@ static void winds(void){
     lifts(x, z, vent_on[i], VENT_WIDE, hold_high());
     near = fx_max(near, vent_on[i] * (255 - fx_min(guard_far(x, z) >> 12, 255)) >> 8);
   }
-  whirl_on = guard_near(whirl_on, guard.phase == 3 && does != DOES_CHANGE ? 256 : 0, 4);
+  whirl_on = guard_near(whirl_on, guard.phase == 3 && !calm && does != DOES_CHANGE ? 256 : 0, 4);
   if (whirl_on){
     whirl_yaw += guard_random(61) - 30;
     whirl_x += fx_mul(fx_cos(whirl_yaw & ANGLE_MASK), 2300);
@@ -661,11 +671,10 @@ static void choose(void){
 
 /* ---- together ---- */
 
-#define FALLS_AT 170                 /* so much it stands in the air until it falls */
 int gale_hit(int which, int harm, int how){
   if (does == DOES_CHANGE || does == DOES_CRASH || does == DOES_RISE || which == PART_BELLY) return -1;
   if (how == HOW_FIRE) return 0;
-  if (!fallen) hurt_since += harm;
+  if (!fallen) hurt_since += harm > 11 && bare != PART_OPEN ? 2 : 1;
   return harm;
 }
 
@@ -713,6 +722,7 @@ void gale_wakes(void){
   whirl_on = 0;
   vents_time = 0;
   hurt_since = 0;
+  calm = 0;
   acts = 0;
   shown_first = 0;
   last_does = 0;
@@ -959,7 +969,15 @@ void gale_draw(struct Frame* f){
       int out = (i - 7) * 48000;
       mob_spot(f, x - fx_mul(s, out), y + 30000, z + fx_mul(c, out), 16, 0x4AF, 6);
     }
-    else if (pose != POSE_GALE_BODY_DARK) mob_spot(f, x + c / 8, y + 40000, z + s / 8, 26, 0x6DF, bare == PART_OPEN ? 5 : 3);
+    else if (pose != POSE_GALE_BODY_DARK) {
+      /* The gold on its back spreads with every blow until it falls. */
+      int hurt = fallen ? 0 : fx_min(hurt_since, FALLS_AT);
+      mob_spot(f, x + c / 8, y + 40000, z + s / 8, 28 + hurt * 9, 0x5DF, bare == PART_OPEN ? 6 : 4);
+      for (int i = 0; i < hurt * 2; ++i){
+        int out = (i & 1 ? 1 : -1) * (i / 2 + 1) * 44000;
+        mob_spot(f, x - fx_mul(s, out), y + 30000, z + fx_mul(c, out), 13, 0x5DF, 6);
+      }
+    }
   }
   int count = guard.stage == GS_FALLS ? 8 : 20;
   for (int i = 0; i < VENTS; ++i){

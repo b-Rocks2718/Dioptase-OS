@@ -3,7 +3,8 @@
  * the key is for just now: the block one looks at, the thing in the hand, the bed one needs.
  *
  * One at a time. Whoever does a thing by themselves is not shown it, and what is no longer of
- * use goes and comes back when it is. In survival only; the settings have a switch for it. */
+ * use goes and comes back when it is. Creative play has four of its own: flying, the pack, the
+ * hands for large things and taking back. The settings have a switch for it. */
 #include "s_ui.h"
 #include "s_hint.h"
 #include "s_mob.h"
@@ -28,7 +29,10 @@
 #define FIRST_MAP 15
 #define FIRST_RUN 16
 #define FIRST_HEART 17
-#define FIRSTS 18
+#define FIRST_FLY 18
+#define FIRST_HANDS 19
+#define FIRST_BACK 20
+#define FIRSTS 21
 
 int hints_wanted = 1;
 
@@ -38,6 +42,8 @@ static int gone_time;                /* ticks since the last one went */
 static int wait[FIRSTS];              /* ticks it has been of use without being followed */
 static int walked;                   /* ticks one has been walking */
 static int pushed;                   /* ticks one walks against something */
+#define BLOCKS_BY_HAND 9             /* whoever has put so many one by one is glad to hear of a quicker way */
+static int put_before;               /* in creative play: how many had been put when this began */
 static int was_item;
 static int aimed;                    /* the block that is looked at, or 0 */
 #define PAUSE 50                     /* ticks between two of them */
@@ -91,14 +97,30 @@ static int of_use(int h){
   if (h == FIRST_MAP) return sb.count[COUNT_WAY] > 160 && known(FIRST_PACK);
   if (h == FIRST_RUN) return walked > 500;
   if (h == FIRST_HEART) return heart_near() >= 0;
+  if (h == FIRST_FLY) return !pl.flying && sb.ticks > 260;
+  if (h == FIRST_HANDS) return sb.count[COUNT_PUT] - put_before > BLOCKS_BY_HAND || (known(FIRST_PACK) && known(FIRST_FLY));
+  if (h == FIRST_BACK) return known(FIRST_HANDS) && sb.count[COUNT_PUT] - put_before > 0;
   return 0;
 }
 
 /* What is most pressing comes first. */
-static short order[FIRSTS] = {FIRST_HEART, FIRST_JUMP, FIRST_STRIKE, FIRST_DODGE, FIRST_EAT, FIRST_NIGHT, FIRST_USE, FIRST_ROOT, FIRST_BELL, FIRST_WALK, FIRST_DIG, FIRST_PACK, FIRST_PUT, FIRST_BELT, FIRST_RUN, FIRST_MAP, 0, 0};
+static short order[FIRSTS] = {FIRST_HEART, FIRST_JUMP, FIRST_STRIKE, FIRST_DODGE, FIRST_EAT, FIRST_NIGHT, FIRST_USE, FIRST_ROOT, FIRST_BELL, FIRST_WALK, FIRST_DIG, FIRST_PACK, FIRST_PUT, FIRST_BELT, FIRST_RUN, FIRST_MAP, 0, 0, 0, 0, 0};
+
+/* The same for creative play. */
+static short order_creative[5] = {FIRST_FLY, FIRST_PACK, FIRST_HANDS, FIRST_BACK, 0};
 
 /* Whoever does something has understood it. */
 static void watch(struct Input* in){
+  if (sb.mode == SB_CREATIVE){
+    if (pl.flying) done(FIRST_FLY);
+    if (pack_open()) done(FIRST_PACK);
+    if ((in->pressed & IN_BUILD) && !known(FIRST_HANDS)){
+      done(FIRST_HANDS);
+      put_before = sb.count[COUNT_PUT];
+    }
+    if (in->pressed & IN_UNDO) done(FIRST_BACK);
+    return;
+  }
   int walks = in->held & (IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT);
   walked = walks ? walked + 1 : 0;
   if (walked > 40) done(FIRST_WALK);
@@ -126,7 +148,7 @@ void hint_tick(struct Input* in){
   aimed = pl.aim && pl.aim_body < 0 ? world_get(pl.aim_x, pl.aim_y, pl.aim_z) : 0;
   int speed = fx_abs(pl.vx) + fx_abs(pl.vz);
   pushed = (in->held & IN_FORWARD) && pl.ground && speed < 1200 ? pushed + 1 : 0;
-  if (sb.mode != SB_SURVIVAL) return;
+  if (put_before < 0) put_before = sb.count[COUNT_PUT];
   watch(in);
   now_time += 1;
   gone_time += 1;
@@ -142,9 +164,11 @@ void hint_tick(struct Input* in){
     return;
   }
   if (gone_time < PAUSE || sb.ticks < 70 || pl.lost || !hints_wanted) return;
-  for (int i = 0; order[i]; ++i){
-    if (known(order[i]) || !of_use(order[i])) continue;
-    now = order[i];
+  for (int i = 0; ; ++i){
+    int h = sb.mode == SB_CREATIVE ? order_creative[i] : order[i];
+    if (!h) return;
+    if (known(h) || !of_use(h)) continue;
+    now = h;
     now_time = 0;
     if (now != FIRST_WALK) audio_effect(SFX_MENU_MOVE, 60);
     return;
@@ -153,6 +177,7 @@ void hint_tick(struct Input* in){
 
 void hint_clear(void){
   now = 0;
+  put_before = -1;
   gone_time = 0;
   walked = 0;
   for (int i = 0; i < FIRSTS; ++i) wait[i] = 0;
@@ -233,6 +258,17 @@ static void lay_out(void){
   } else if (now == FIRST_HEART){
     part(KEY, ICON_KEY_E);
     part(SIGN, SICON_HEART_GREEN + fx_max(heart_near(), 0));
+  } else if (now == FIRST_FLY){
+    part(KEY, ICON_KEY_F);
+    part(SIGN, SICON_BOON_LIGHT);
+  } else if (now == FIRST_HANDS){
+    part(SIGN, SICON_KEY_G);
+    part(SIGN, SICON_BUILD_LINE);
+    part(SIGN, SICON_BUILD_WALL);
+    part(SIGN, SICON_BUILD_HOLLOW);
+  } else if (now == FIRST_BACK){
+    part(SIGN, SICON_KEY_U);
+    part(SIGN, SICON_BACK);
   } else if (now == FIRST_RUN){
     part(KEY, ICON_KEY_SHIFT);
     part(SIGN, SICON_BOON_QUICK);

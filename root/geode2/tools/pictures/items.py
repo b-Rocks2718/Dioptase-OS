@@ -915,10 +915,10 @@ FIXTURES = {
     "bed": """
         n...........n
         nwwwm.......n
-        nwwwwrrrrrrrn
-        nmmmprrrrrrrn
-        nrrrprrrrrrrn
-        nrrrPRRRRRRRn
+        nwwwwTTTTTTTn
+        nmmmtTTTTTTTn
+        nTTTtTTTTTTTn
+        nTTTtBBBBBBBn
         nnnnnnnnnnnnn
         NNNNNNNNNNNNN
         nN.........nN

@@ -32,6 +32,7 @@ static int act;
 static int age;
 static int sign_time;
 static int count;
+static int verse;                    /* blows that come before it drinks, holds or lies still again */
 static int last;
 static int face;
 static int turn;
@@ -132,11 +133,18 @@ static void feed(void){
   } else {
     guard_stands(x, z, 118000);
     if (age == sign_time - 1) audio_effect(SFX_GLOOM_DART, 230);
+    if (verse > 0 && age >= sign_time + 9){
+      /* Only a claw this time: it goes on to the next light. */
+      verse -= 1;
+      seek();
+      return;
+    }
     if (age == sign_time + 10) audio_effect(SFX_QUEEN_DRINK, 190);
     if (age > sign_time && !(age & 3))
       spark_fly(hook_x(target), guard.floor + 110000, hook_z(target), x, guard.floor + 100000, z, 0x6DF, 24);
-    if (age >= sign_time + 137){
+    if (age >= sign_time + 250 || guard_full()){
       kindle(target, 0);
+      verse = 4;
       seek();
     }
   }
@@ -159,8 +167,8 @@ static void hunt(void){
     turn = (turn + drift) & ANGLE_MASK;
     lamp_x = guard.x + 5 * fx_cos(turn);
     lamp_z = guard.z + 5 * fx_sin(turn);
-    if (age == 40 && guard_far(lamp_x, lamp_z) > POOL) grasp(GRASP, 61);
-    if (age >= 137){
+    if (age % 80 == 40 && age < 137 + verse * 90 && guard_far(lamp_x, lamp_z) > POOL) grasp(GRASP, 61);
+    if (age >= 137 + verse * 90){
       begin(REACH_OUT);
       sign_time = guard_ticks(68);
       struct Zone* n = zone_new(ZONE_LANE, RAKE, guard.x, guard.z, sign_time, 12, 9, 10800);
@@ -182,7 +190,10 @@ static void hunt(void){
     }
   } else {
     guard_stands(x, z, 92000);
-    if (age > 117) float_light();
+    if (age > 225 || guard_full()){
+      verse = 5;
+      float_light();
+    }
   }
 }
 
@@ -223,8 +234,16 @@ static void canopy(void){
     int left = 123 - age;
     x += (goal_x - x) / left;
     z += (goal_z - z) / left;
-    if (left == 1) begin(CURL);
-  } else if (age >= 140) flee();
+    if (left == 1){
+      if (verse > 0){
+        verse -= 1;
+        flee();
+      } else begin(CURL);
+    }
+  } else if (age >= 235 || guard_full()){
+    verse = 4;
+    flee();
+  }
 }
 
 /* Lanterns give exactly their share of the remaining life, even on a heavy blow.
@@ -259,10 +278,11 @@ void umbra_wakes(void){
   face = 0;
   turn = 0;
   count = 0;
+  verse = 0;
   caught = 0;
   for (int i = 0; i < LAMPS; ++i){
     lit[i] = 0;
-    bound[i] = guard.most / 15;
+    bound[i] = guard.most / 30;
   }
   begin(SEEK);
   guard_hue = HUE_WHITE;
@@ -285,6 +305,7 @@ static void change(void){
   hall_light(guard.phase == 2 ? darkness[1] : darkness[0]);
   x = guard.x;
   z = guard.z;
+  verse = 0;
   if (guard.phase == 2) float_light();
   else begin(DOME);
 }

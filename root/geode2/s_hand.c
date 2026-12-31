@@ -118,7 +118,9 @@ static void take(int x, int y, int z){
   int left = type == BLOCK_BUSH ? BLOCK_BUSH_BARE : type == BLOCK_CROP_RIPE ? BLOCK_CROP_YOUNG : BLOCK_AIR;
   dust(x, y, z, g_blocks[type].flags & BF_SHAPE ? BLOCK_LEAVES : type, 9);
   audio_effect(SFX_BREAK_SOFT + hand_voice(type), 140);
-  build_noted(x, y, z, type);
+  int other[3];
+  if (fix_other(x, y, z, type, other)) build_noted_both(x, y, z, type, other, world_get(other[0], other[1], other[2]));
+  else build_noted(x, y, z, type);
   set_block(x, y, z, left);
   if (left == BLOCK_AIR){
     fix_gone(x, y, z, type);
@@ -226,6 +228,77 @@ static int in_the_way(int x, int y, int z){
   return pl.x + BODY_HALF > bx && pl.x - BODY_HALF < bx + FIX_ONE && pl.z + BODY_HALF > bz && pl.z - BODY_HALF < bz + FIX_ONE && pl.y + BODY_HEIGHT > by && pl.y < by + FIX_ONE;
 }
 
+#define STRAIGHT_DOWN -62300         /* look_y: steeper than 72 degrees */
+#define LIFT_PACE 17                 /* three and a half blocks a second, and no faster way out of a fight */
+/* Whoever stands and looks down as steeply as that means what is under them, wherever on the block
+ * they stand. */
+static int looks_down(void){ return look_y < STRAIGHT_DOWN && pl.ground && pl.on_body < 0 && !pl.flying && !pl.wet; }
+
+static void aim_below(void){
+  int x = pl.x >> FIX_SHIFT;
+  int y = (pl.y - 4000) >> FIX_SHIFT;
+  int z = pl.z >> FIX_SHIFT;
+  if (!looks_down() || !(g_blocks[world_get(x, y, z)].flags & BF_SOLID)) return;
+  pl.aim = 1;
+  pl.aim_body = -1;
+  pl.aim_x = x;
+  pl.aim_y = y;
+  pl.aim_z = z;
+  pl.aim_face = DIR_UP;
+  pl.edge = 0;
+}
+
+#define SLOPE 24000                  /* look_y: from here on one means to dig up or down as one goes */
+#define STOPPED 700                  /* somebody who gets on less in a tick has something in their way */
+static int was_x;                    /* where the player stood a tick ago */
+static int was_z;
+/* How high over the feet the blocks are that a step down, straight on, or up needs away. */
+static short step_needs[9] = {1, 0, -1, 1, 0, 0, 2, 1, 1};
+/* Whoever walks and digs at once wants a way they can walk. When nothing is close under the cross
+ * and something stops them all the same, then that is dug: what stands before the body, or with
+ * the look up or down what a step that way needs. */
+static void aim_at_what_stops(struct Input* in){
+  int gets_on = fx_abs(pl.x - was_x) + fx_abs(pl.z - was_z);
+  was_x = pl.x;
+  was_z = pl.z;
+  if (!(in->held & IN_FORWARD) || !(in->held & IN_DIG) || !pl.ground || pl.on_body >= 0 || pl.flying || guard_awake()) return;
+  if (pl.aim && pl.aim_body < 0 && pl.aim_near < 9 * FIX_ONE / 4 && hand_time(world_get(pl.aim_x, pl.aim_y, pl.aim_z)) > 0) return;
+  if (gets_on > STOPPED) return;
+  int along_x = fx_abs(look_x) > fx_abs(look_z);
+  int x = pl.x >> FIX_SHIFT;
+  int y = (pl.y + 4000) >> FIX_SHIFT;
+  int z = pl.z >> FIX_SHIFT;
+  int to_x = x + (along_x ? look_x > 0 ? 1 : -1 : 0);
+  int to_z = z + (along_x ? 0 : look_z > 0 ? 1 : -1);
+  int up = look_y > SLOPE ? 1 : look_y < -SLOPE ? -1 : 0;
+  /* Over one's own head first if it goes up; then what stands before one, from above. */
+  for (int k = up > 0 ? -1 : 0; k < 3; ++k){
+    int at_x = k < 0 ? x : to_x;
+    int at_z = k < 0 ? z : to_z;
+    int at_y = k < 0 ? y + 2 : y + step_needs[(up + 1) * 3 + k];
+    int type = world_get(at_x, at_y, at_z);
+    if (at_y < 2 || !(g_blocks[type].flags & BF_SOLID) || hand_time(type) <= 0) continue;
+    pl.aim = 1;
+    pl.aim_body = -1;
+    pl.aim_x = at_x;
+    pl.aim_y = at_y;
+    pl.aim_z = at_z;
+    pl.aim_face = along_x ? look_x > 0 ? 1 : 0 : look_z > 0 ? 3 : 2;
+    pl.edge = 0;
+    return;
+  }
+}
+
+/* Somebody puts a block under their own feet: it takes them up, if there is room. */
+static int lifts(int y){
+  int up = (y + 1) << FIX_SHIFT;
+  if (!looks_down() || up <= pl.y || up > pl.y + FIX_ONE || !body_fits(pl.x, up, pl.z, BODY_HALF, BODY_HEIGHT)) return 0;
+  pl.eye -= up - pl.y;               /* the eye follows softly */
+  pl.y = up;
+  pl.vy = 0;
+  return 1;
+}
+
 /* Put the block in the hand before the one that is aimed at. */
 static void put(struct Input* in, struct Stack* s){
   int type = s->item;
@@ -235,6 +308,7 @@ static void put(struct Input* in, struct Stack* s){
   int y = pl.aim_y + dir_y[pl.aim_face];
   int z = pl.aim_z + dir_z[pl.aim_face];
   int shape = g_blocks[type].flags & BF_SHAPE;
+  int pace = PUT_PACE;
   if (pl.aim_body >= 0){
     /* On to a ship: cubes only, and not where the player stands. */
     int wx;
@@ -255,14 +329,20 @@ static void put(struct Input* in, struct Stack* s){
     int there = world_get(x, y, z);
     if (y >= WORLD_H - 2 || y < 1 || (there != BLOCK_AIR && there != BLOCK_TUFT && !(g_blocks[there].flags & BF_LIQUID))) return;
     if ((g_blocks[type].flags & BF_SOLID) && in_the_way(x, y, z)){
-      if (in->pressed & IN_PUT) pl.refused = 20;
-      return;
+      if (!lifts(y)){
+        if (in->pressed & IN_PUT) pl.refused = 20;
+        return;
+      }
+      pace = LIFT_PACE;
     }
     if (shape){
       if (!fix_put(x, y, z, type, pl.aim_face)){
         if (in->pressed & IN_PUT) pl.refused = 20;
         return;
       }
+      int other[3];
+      if (fix_other(x, y, z, type, other)) build_noted_both(x, y, z, there, other, BLOCK_AIR);
+      else build_noted(x, y, z, there);
     } else {
       build_noted(x, y, z, there);
       circuit_look(pl.aim_face);
@@ -274,7 +354,7 @@ static void put(struct Input* in, struct Stack* s){
   }
   used(s);
   sb.count[COUNT_PUT] += 1;
-  pl.wait = PUT_PACE;
+  pl.wait = (short)pace;
   audio_effect(SFX_PLACE_SOFT + hand_voice(type), 120);
 }
 
@@ -452,8 +532,12 @@ int hand_progress(void){ return pl.dig ? pl.dig >> 4 : using * 256 / EAT_TIME; }
 
 /* ---- a tick ---- */
 
-/* E: something that answers where one looks. */
+/* E: something that answers where one looks. A heart does from wherever its key is shown. */
 static void touch(void){
+  if (heart_touched()){
+    hands_reach = 1;
+    return;
+  }
   if (!pl.aim || pl.aim_body >= 0) return;
   int x = pl.aim_x;
   int y = pl.aim_y;
@@ -479,6 +563,8 @@ static void touch(void){
 void hand_tick(struct Input* in){
   beast_ride(in);
   player_aim();
+  aim_below();
+  aim_at_what_stops(in);
   if (pl.wait > 0) pl.wait -= 1;
   if (pl.refused > 0) pl.refused -= 1;
   int builds = build_tick(in);

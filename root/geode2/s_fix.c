@@ -218,6 +218,24 @@ int fix_put(int x, int y, int z, int type, int face){
   return 1;
 }
 
+/* Where the other half of a door or a bed is: 0 if it is no such thing. */
+int fix_other(int x, int y, int z, int type, int* other){
+  other[0] = x;
+  other[1] = y;
+  other[2] = z;
+  if (type == BLOCK_DOOR || type == BLOCK_DOOR_OPEN) other[1] = y + 1;
+  else if (type == BLOCK_DOOR_TOP || type == BLOCK_DOOR_OPEN_TOP) other[1] = y - 1;
+  else if (type == BLOCK_BED || type == BLOCK_BED_HEAD){
+    for (int d = 0; d < 4; ++d) if (world_get(x + dir_x[d], y, z + dir_z[d]) == (type == BLOCK_BED ? BLOCK_BED_HEAD : BLOCK_BED)){
+      other[0] = x + dir_x[d];
+      other[2] = z + dir_z[d];
+      return 1;
+    }
+    return 0;
+  } else return 0;
+  return 1;
+}
+
 /* One falls: away with it, and it comes to the player. */
 static void drop(int x, int y, int z){
   int type = world_get(x, y, z);

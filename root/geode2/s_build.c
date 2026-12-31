@@ -36,6 +36,8 @@
 static int tool;
 static int row_time;                 /* ticks that the row of signs is still shown */
 #define ROW_TIME 200
+static int told_time;                /* ticks that the picture still says how far one has gone back */
+#define TOLD 90
 static int set;                      /* 1: the first corner is there */
 static int from[3];                  /* it, in the window */
 static int clears;                   /* the first click was the left one */
@@ -139,6 +141,33 @@ void build_noted(int x, int y, int z, int before){
   recording = 0;
 }
 
+void build_noted_both(int x, int y, int z, int before, int* other, int before_other){
+  past_begin();
+  past_note(x, y, z, before);
+  past_note(other[0], other[1], other[2], before_other);
+  recording = 0;
+}
+
+/* In survival play only what somebody has put there is taken back, and it goes into the pack; and
+ * it is put forward again only out of the pack. What has been dug stays dug: who has the ore in
+ * the pack is not to have it in the rock again as well. */
+static int may_exchange(int x, int y, int z, int now, int then, int forward){
+  if (sb.mode == SB_CREATIVE) return 1;
+  int type = forward ? then : now;
+  /* The upper half of a door and the head of a bed cost nothing, and stand only by the other one. */
+  int half = type == BLOCK_DOOR_TOP || type == BLOCK_DOOR_OPEN_TOP || type == BLOCK_BED_HEAD;
+  int item = type == BLOCK_DOOR_OPEN ? BLOCK_DOOR : type;
+  if (forward){
+    int other[3];
+    if ((g_blocks[now].flags & BF_SOLID) || then == BLOCK_AIR) return 0;
+    if (!half) return pack_take(item, 1);
+    return fix_other(x, y, z, then, other) && (g_blocks[world_get(other[0], other[1], other[2])].flags & BF_SHAPE);
+  }
+  if ((g_blocks[then].flags & BF_SOLID) || now == BLOCK_AIR || (g_blocks[now].flags & BF_LIQUID)) return 0;
+  if (!half) pack_add(item, 1);
+  return 1;
+}
+
 /* Exchange a work with what the history has of it. */
 static void exchange(struct Past* p, int forward){
   edit_begin();
@@ -150,7 +179,8 @@ static void exchange(struct Past* p, int forward){
     if (x < 0 || z < 0 || x >= WORLD_W || z >= WORLD_W || !win_ready(x, z)) continue;
     int now = world_get(x, y, z);
     int then = (int)(*s >> 24);
-    if (now != then) set_block(x, y, z, then);
+    if (now == then || !may_exchange(x, y, z, now, then, forward)) continue;
+    set_block(x, y, z, then);
     *s = (*s & 0x00FFFFFF) | (unsigned)now << 24;
   }
   edit_end();
@@ -422,18 +452,18 @@ int build_tick(struct Input* in){
   if (land_wait > 0) land_wait -= 1;
   if (in->pressed & IN_BUILD) choose(row_time || tool ? (in->held & IN_RUN ? tool - 1 : tool + 1) : LINE);
   else if (row_time && in->scroll) choose(tool + in->scroll);
-  else if (row_time && in->slot && in->slot <= tools()) choose(in->slot - 1);
-  if (row_time){
-    in->scroll = 0;
-    in->slot = 0;
-  }
+  /* The wheel is for the row while it is there; the figures are always for the belt. */
+  if (row_time) in->scroll = 0;
+  if (told_time > 0) told_time -= 1;
   if ((in->pressed & IN_UNDO) && !work.kind && past_now > 0){
     past_now -= 1;
     exchange(&past[past_now], 0);
+    told_time = TOLD;
   }
   if ((in->pressed & IN_REDO) && !work.kind && past_now < past_count){
     exchange(&past[past_now], 1);
     past_now += 1;
+    told_time = TOLD;
   }
   if (tool >= tools()) tool = HAND;
   if (tool == HAND){
@@ -527,6 +557,7 @@ void build_frame(struct Frame* f, int x, int y, int z, int w, int h, int d, int 
 #define ROW_X 60
 #define ROW_Y 6
 void build_draw(struct Frame* f){
+  static char* names[TOOLS] = {"HAND", "LINE", "WALL", "FLOOR", "BOX", "HOLLOW", "BALL", "LAND", "SWAP", "COPY", "PASTE"};
   static int signs[TOOLS] = {SICON_BUILD_HAND, SICON_BUILD_LINE, SICON_BUILD_WALL, SICON_BUILD_FLOOR, SICON_BUILD_BOX, SICON_BUILD_HOLLOW, SICON_BUILD_BALL, SICON_BUILD_LAND, SICON_BUILD_SWAP, SICON_BUILD_COPY, SICON_BUILD_PASTE};
   if (work.kind) draw_frame(f, &work, 0x5BF);
   else if (tool != HAND && aimed && !pack_open() && !map_open()){
@@ -544,6 +575,13 @@ void build_draw(struct Frame* f){
       ui_number(f, w.hi[2] - w.lo[2] + 1, x, y, 0);
     }
   }
+  if (told_time){
+    /* How many works can still be taken back, of how many there are. */
+    ui_sign(f, SICON_BACK, 8, 30, told_time < 16 ? 8 - told_time / 2 : 0);
+    ui_number(f, past_now, 24, 32, 0);
+    hud_box(f, 24, 42, 40, 2, 0x433, 0);
+    hud_box(f, 24, 42, past_count ? 40 * past_now / past_count : 0, 2, UI_GOLD, 0);
+  }
   if (!row_time && tool == HAND) return;
   int n = tools();
   int fade = row_time ? 0 : 4;
@@ -553,6 +591,7 @@ void build_draw(struct Frame* f){
       ui_sign(f, signs[i], ROW_X + 4 + i * 18, ROW_Y + 3, i == tool ? 0 : 4);
       if (i == tool) ui_frame(f, ROW_X + 3 + i * 18, ROW_Y + 2, 16, 16, UI_GOLD);
     }
+    hud_text(f, ROW_X + 11 + tool * 18 - hud_width(names[tool]) / 2, ROW_Y + 24, names[tool], 0);
   } else ui_sign(f, signs[tool], 6, 6, fade);
 }
 

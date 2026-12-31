@@ -84,6 +84,7 @@ static int sand_control(int key){
   if (key == 'g') return IN_BUILD;
   if (key == 'u') return IN_UNDO;
   if (key == 'y') return IN_REDO;
+  if (key == 'h') return IN_BARE;
   return 0;
 }
 

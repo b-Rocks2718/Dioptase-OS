@@ -349,6 +349,10 @@ static void arrive(void){
 
 /* ---- a tick ---- */
 
+/* 1: nothing but the world is shown, for a picture of what one has built: H, until H again or a
+ * page opens. */
+static int bare;
+
 /* The pack, the map or the book is open. Nobody is struck while they read: creatures, guardians
  * and the hours wait. */
 int sand_page(void){ return pack_open() || map_open() || lore_open(); }
@@ -364,6 +368,8 @@ void sand_tick(struct Input* in){
       fading = -1;
     } else if (fade == 0) fading = 0;
   }
+  if (in->pressed & IN_BARE) bare ^= 1;
+  if (pl.lost || sand_page()) bare = 0;
   hint_tick(in);
   end_page_tick(in);
   struct Input calm;
@@ -430,11 +436,13 @@ void sand_draw(struct Frame* f){
   loot_draw(f);
   power_draw(f);
   sparks_draw(f);
-  if (!dawn_shown() && !end_shown()) hands_sand_draw(f);
+  if (!dawn_shown() && !end_shown() && !bare) hands_sand_draw(f);
   fight_draw(f);
-  hand_draw(f);
-  build_draw(f);
-  sand_hud_draw(f);
+  if (!bare){
+    hand_draw(f);
+    build_draw(f);
+    sand_hud_draw(f);
+  }
   if (keep_failed()) hud_text(f, 4, 4, "DISK FULL, NOT SAVED", 0);
   if (map_open()) map_draw(f);
   if (pack_open()) pack_draw(f);

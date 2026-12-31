@@ -41,7 +41,9 @@ static int height;
 static int act;
 static int age;
 static int note;
-static int tune[3];
+static int tune[5];
+static int notes;                    /* in the tune: three until it has knelt once */
+static int tolls;                    /* notes that the great bell still plays before it leaps again */
 static int beat;
 static int caught;
 static int rest;
@@ -96,7 +98,7 @@ static void begin(int next){
     note = -1;
     tune[0] = guard_random(3);
     tune[1] = (tune[0] + 1 + guard_random(3)) & 3;
-    tune[2] = (tune[1] + 1 + guard_random(3)) & 3;
+    for (int i = 2; i < 5; ++i) tune[i] = (tune[i - 1] + 1 + guard_random(3)) & 3;
   }
 }
 
@@ -133,6 +135,7 @@ static void play(void){
 /* Kneeling exposes the long golden seam on the side towards the player. */
 static void kneel(void){
   begin(KNEEL);
+  notes = guard.phase == 1 ? 5 : 4;
   note = -1;
   face = guard_angle(x, z);
   guard_shake(24);
@@ -150,7 +153,7 @@ static void tower(void){
       note = tune[age / 36];
       audio_effect(pitch[note], 142);
     }
-    if (age == 107) begin(STRIKE);
+    if (age == notes * 36 - 1) begin(STRIKE);
   }
   if (act == STRIKE){
     if (!age) play();
@@ -160,7 +163,7 @@ static void tower(void){
     }
     if (age >= strike + (guard.phase == 1 ? 100 : 78)){
       beat += 1;
-      if (beat < 3){
+      if (beat < notes){
         begin(STRIKE);
         play();
       } else if (guard.phase == 1) kneel();
@@ -170,7 +173,7 @@ static void tower(void){
     if (age % 45 == 1) audio_effect(pitch[note], 134);
     if (age % 4 == 0) spark_fly(x, guard.floor + height + (note + 2) * FIX_ONE, z, post_x(note), guard.floor + 105000, post_z(note), glint[note], 36);
     if (age >= 290) begin(WALK);
-  } else if (act == KNEEL && age >= 153) begin(WALK);
+  } else if (act == KNEEL && (age >= 270 || guard_full())) begin(WALK);
 }
 
 /* Fix the landing point towards open ground. It never follows a player after the sign appears. */
@@ -197,7 +200,25 @@ static void leap(void){
  * around and strike. Never push through a block somebody has put down inside. */
 static void hops(void){
   if (act == WALK){
-    if (age >= 75) leap();
+    guard_stands(x, z, RADIUS + BODY_HALF);
+    if (tolls){
+      /* It hangs over the floor and plays, as it did when it still had its legs. */
+      height = guard_near(height, 110000, 6500);
+      x = guard_near(x, guard.x, 1300);
+      z = guard_near(z, guard.z, 1300);
+      if (age == 20){
+        beat = tolls - 1;
+        play();
+      }
+      if (age == 20 + strike - 1) audio_effect(pitch[note], 222);
+      if (age < 20 + strike + 80) return;
+      tolls -= 1;
+      age = 0;
+      return;
+    }
+    if (age < 75) return;
+    zones_clear();
+    leap();
     return;
   }
   if (act == LEAP){
@@ -213,7 +234,7 @@ static void hops(void){
     guard_shake(40);
     audio_effect(pitch[0], 244);
     if (caught) hall_light(0x231732);
-    rest = caught ? 133 : 55;
+    rest = caught ? 235 : 55;
     return;
   }
   if (caught){
@@ -226,7 +247,13 @@ static void hops(void){
     }
     guard_stands(x, z, 67000);
   } else if (age >= 4) guard_stands(x, z, RADIUS + BODY_HALF);
-  if (age >= rest) leap();
+  if (caught && (age >= rest || guard_full())){
+    /* It shakes one out, and has its say. */
+    caught = 0;
+    begin(WALK);
+    tolls = 5;
+    hall_light(0xD6B9FF);
+  } else if (age >= rest) leap();
 }
 
 /* The small bells ring even when they are the wrong answer. */
@@ -251,6 +278,8 @@ void bells_wakes(void){
   step = 0;
   face = 0;
   caught = 0;
+  notes = 3;
+  tolls = 0;
   for (int i = 0; i < 4; ++i){
     feet[i].x = feet[i].to_x = x + 4 * fx_cos(i * 1024);
     feet[i].z = feet[i].to_z = z + 4 * fx_sin(i * 1024);

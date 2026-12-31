@@ -84,6 +84,7 @@ static int place_of(struct Being* b){
 #define NEWS 4
 #define NEWS_TIME 170
 static char* news[NEWS];
+static short news_sign[NEWS];        /* the picture before it: SICON_* */
 static int news_count;
 static int news_time;
 static int land_now;                 /* the land one is in, and for how many ticks */
@@ -94,7 +95,15 @@ static int view_wait;                /* ticks until the next try for a view */
 static void tell(char* name){
   if (news_count == NEWS) return;
   if (!news_count) news_time = 0;
+  news_sign[news_count] = SICON_BOOK;
   news[news_count++] = name;
+}
+
+void lore_home(void){
+  static char* home = "HOME";
+  for (int i = 0; i < news_count; ++i) if (news[i] == home) return;
+  tell(home);
+  if (news_count && news[news_count - 1] == home) news_sign[news_count - 1] = SICON_HOME;
 }
 
 /* Something is known of a creature that was not. */
@@ -139,7 +148,10 @@ void lore_look(void){
   if (view_wait > 0) view_wait -= 1;
   if (news_count && ++news_time == NEWS_TIME){
     news_count -= 1;
-    for (int i = 0; i < news_count; ++i) news[i] = news[i + 1];
+    for (int i = 0; i < news_count; ++i) {
+      news[i] = news[i + 1];
+      news_sign[i] = news_sign[i + 1];
+    }
     news_time = 0;
   }
   if (news_count && news_time == 1) audio_effect(SFX_DROP_1, 110);
@@ -311,12 +323,13 @@ int figure_kind(int i, char** name){
 
 void figure_draw(struct Frame* f, int i, int x, int y){ draw_canvas(f, FIGURE_FIRST + i, x, y, FIGURE_WIDE, FIGURE_HIGH, 0); }
 
-/* Go on drawing the page: a third of a figure, or a view from its file. */
+/* Go on drawing the page: half a figure or more, or a view from its file. What is not known yet
+ * takes no time. */
 static void make_page(void){
-  if (page == PAGE_BEINGS && made < BEINGS * 3){
-    if (*known(made / 3) & KNOW_SEEN) figure_make(made);
-    else made += 2;
-    made += 1;
+  while (page == PAGE_BEINGS && made < BEINGS * 3 && !(*known(made / 3) & KNOW_SEEN)) made += 3;
+  while (page == PAGE_LANDS && made < LANDS && !(sb.views >> lands[made] & 1)) made += 1;
+  if (page == PAGE_BEINGS){
+    for (int k = 0; k < 2 && made < BEINGS * 3; ++k) figure_make(made++);
   } else if (page == PAGE_LANDS && made < LANDS){
     unsigned short* to = g_canvas + made * VIEW_PIXELS;
     int land = lands[made];
@@ -439,7 +452,9 @@ static void draw_lands(struct Frame* f){
     int been = sb.lands >> land & 1;
     hud_box(f, x - 1, y - 1, VIEW_WIDE, VIEW_HIGH + 2, been ? 0x988 : CELL_DARK, 0);
     if (been) hud_box(f, x, y, VIEW_WIDE - 2, VIEW_HIGH, CELL_LIT, 0);
-    if (been && made > i && (sb.views >> land & 1)) draw_canvas(f, i, x - 1, y, VIEW_WIDE, VIEW_HIGH, 0);
+    /* As long as there is no view of it, what it is made of. */
+    if (been && !(sb.views >> land & 1)) ui_thing(f, land_sign(land), 0, x + VIEW_WIDE / 2 - 9, y + VIEW_HIGH / 2 - 8, 0);
+    else if (been && made > i) draw_canvas(f, i, x - 1, y, VIEW_WIDE, VIEW_HIGH, 0);
   }
 }
 
@@ -545,7 +560,7 @@ void lore_draw(struct Frame* f){
     ui_frame(f, x, top, w, h, UI_PALE);
     if (page == PAGE_BEINGS) line_of_being(f, id, y, right);
     if (page == PAGE_LANDS && (sb.lands >> lands[id] & 1)) hud_text(f, PANE_X + 8, y, land_name(lands[id]), 0);
-    if (page == PAGE_HEARTS && (sb.hearts >> id & 1)) heart_line(f, id, PANE_X + 8, y, right);
+    if (page == PAGE_HEARTS) heart_line(f, id, PANE_X + 8, y, right);
     if (page == PAGE_RARE && rare_known(rares[id])) item_line(f, rares[id], PANE_X + 8, y, right);
   }
   ui_pointer(f, NULL);
@@ -559,6 +574,6 @@ void lore_news(struct Frame* f){
   int x = VIEW_W - 5 - wide + fx_max(out, 0) * wide / 8;
   if (x >= VIEW_W) return;
   ui_pane(f, x, 24, wide, 22);
-  ui_sign(f, SICON_BOOK, x + 6, 29, 0);
+  ui_sign(f, news_sign[0], x + 6, 29, 0);
   hud_text(f, x + 23, 29, news[0], 0);
 }

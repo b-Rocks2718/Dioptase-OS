@@ -20,6 +20,7 @@
 #define BEAT_LASTS 26
 #define HEARD_FROM 34                /* blocks */
 #define SEEN_FROM 26
+#define CLOSE 380000                 /* nearly six blocks: from here a hand reaches it */
 
 static int stands;                   /* there is one near by: its colour + 1 */
 static int shines;                   /* or the light that stands where one has been */
@@ -49,7 +50,13 @@ int heart_near(void){
   int dz = (at_Z - win_z << FIX_SHIFT) + FIX_HALF - pl.z;
   int ahead = fx_mul(dx, fx_cos(pl.yaw >> 4)) + fx_mul(dz, fx_sin(pl.yaw >> 4));
   int far = fx_near_hypot(dx, dz);
-  return far < 9 * FIX_ONE && ahead > far >> 1 && fx_abs(at_y - (pl.y >> FIX_SHIFT)) < 8 ? stands - 1 : -1;
+  return far < CLOSE && ahead > far >> 1 && fx_abs(at_y - (pl.y >> FIX_SHIFT)) < 8 ? stands - 1 : -1;
+}
+
+int heart_touched(void){
+  if (heart_near() < 0) return 0;
+  guard_touch(at_X - win_x, at_y, at_Z - win_z);
+  return 1;
 }
 
 /* Which one is near. Somebody may have dug its pillar away when that still broke it: back with

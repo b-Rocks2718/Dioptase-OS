@@ -300,6 +300,10 @@ gfx_present.four:
 # r24 horizon, r25 entry distance, r26 exit, r27 ray table. The three row
 # cursors are pointers within height zero. Adding height << 10 selects a
 # plane. Thus even a missed floor or ceiling takes just one table load.
+  # After tile guards have been resolved, bit zero is free in the
+  # register copy. It marks an interior ceiling, with its wall limit
+  # in bits 3..9. No stored march word is changed.
+  .define ROOM_ROOF 1
   .global gfx_march
 gfx_march:
   push ra
@@ -523,6 +527,11 @@ gfx_march.roof_wall:
   lsr  r2, r2, 2
   add  r2, r2, -1
   add  r5, r0, 128
+  and  r0, r21, ROOM_ROOF
+  bz   gfx_march.roof_limit
+  lsr  r5, r21, 3
+  and  r5, r5, 127
+gfx_march.roof_limit:
   mov  r1, r20
   adpc ra, 4
   jmp  gfx_wall
@@ -559,7 +568,7 @@ gfx_march.draw_roof:
   mov  r5, r0
   mov  r1, r20
   adpc ra, 4
-  jmp  gfx_own
+  jmp  gfx_march.roof_plane
   cmp  r23, r22
   bge  gfx_march.done
 
@@ -657,9 +666,8 @@ gfx_march.solid:
   lwa  r3, [r20, P_PAIRS]
   lsl  r4, r6, 5
   add  r3, r3, r4
-  lba  r4, [r3, 17]
   lwa  r5, [r20, WET]
-  or   r0, r4, r5
+  cmp  r5, r0
   bnz  gfx_march.complex
   cmp  r25, r0
   ble  gfx_march.complex
@@ -668,22 +676,56 @@ gfx_march.solid:
   bz   gfx_march.complex
   lwa  r4, [r20, HIGHEST]
   cmp  r4, r0
-  bnz  gfx_march.project
+  bnz  gfx_march.divided
+  lba  r4, [r3, 17]
+  cmp  r4, r0
+  bz   gfx_march.opaque
+  # One free interval and no pending water. Publish the bounds for
+  # the late layers, which cannot consume any rows. Only r20-r27
+  # survive the C call. It returns the original pair pointer in r1.
+  sub  r1, r22, r27
+  sub  r2, r23, r27
+  lsr  r1, r1, 2
+  lsr  r2, r2, 2
+  swa  r1, [r20, BOT]
+  swa  r2, [r20, TOP]
+  swa  r26, [r20, EXIT]
+  mov  r1, r20
+  mov  r2, r3
+  adpc ra, 4
+  jmp  render_layers
+  mov  r3, r1
+  # Where nothing stands above the ground, clearing SPECIAL in
+  # the register copy restores an ordinary floor and sky. Otherwise
+  # only try an enclosing pair. MARCH_HIGH may describe a liquid.
+  lda  r4, [r3, 2]
+  lba  r5, [r3]
+  or   r0, r4, r5
+  bnz  gfx_march.wet_gap
+  xor  r21, r21, 0x80000000
+  jmp  gfx_march.floor
+gfx_march.wet_gap:
+  lwa  r7, [r20, CAM_Y]
+  asr  r7, r7, 16
+  jmp  gfx_march.room
+gfx_march.opaque:
   # A cave underfoot is invisible if even the lowest free ray enters
   # above the bottom of the last solid run. A descending ray then hits
   # its top first, an ascending ray can never pass under it. With open
   # sky and the eye below it, no higher run can hide that top on entry.
   # Find the pair ending at MARCH_HIGH. A dry special column has such
   # a pair, since the only omitted runs touch y=0 or the world's roof.
-  lsr  r7, r21, 24
-  cmp  r7, 255                # SPECIAL | (MARCH_SKY << 24)
-  bnz  gfx_march.spill
   lwa  r7, [r20, CAM_Y]
   asr  r7, r7, 16
-  cmp  r7, 127
-  ble  gfx_march.spill
   lsr  r8, r21, 3
   and  r8, r8, 127
+  cmp  r7, r8
+  bl   gfx_march.room
+  lsr  r9, r21, 24
+  cmp  r9, 255                # SPECIAL | (MARCH_SKY << 24)
+  bnz  gfx_march.spill
+  cmp  r7, 127
+  ble  gfx_march.spill
   mov  r9, r3
 gfx_march.find_top:
   lba  r10, [r9, 1]
@@ -716,6 +758,78 @@ gfx_march.promote:
   lsl  r8, r8, 10
   or   r21, r21, r8
   jmp  gfx_march.floor
+# One gap at eye height often spans the whole view in a hall. Look
+# at the first two gaps only. A deeper one still takes the full merge.
+# r7 eye block, r9 lower pair, r8 floor height, r12 roof height.
+gfx_march.room:
+  mov  r9, r3
+  lba  r8, [r9, 1]
+  cmp  r8, r7
+  bg   gfx_march.spill
+  lba  r12, [r9, 2]
+  cmp  r12, r7
+  bg   gfx_march.enclosed
+  add  r9, r9, 2
+  lba  r8, [r9, 1]
+  cmp  r8, r7
+  bg   gfx_march.spill
+  lba  r12, [r9, 2]
+  cmp  r12, r7
+  ble  gfx_march.spill
+gfx_march.enclosed:
+  # A rising ray must enter strictly below the roof's upper edge.
+  # A falling one already starts below it. The opposite argument
+  # at the floor includes equality. Since the eye lies in the gap,
+  # no ray can cross both planes, even within a single cell.
+  lba  r13, [r9, 3]
+  cmp  r13, 128
+  bz   gfx_march.spill
+  cmp  r23, r24
+  bge  gfx_march.room_floor
+  lsl  r11, r13, 10
+  add  r11, r11, r23
+  lwa  r11, [r11]
+  cmp  r11, r25
+  bbe  gfx_march.spill
+gfx_march.room_floor:
+  lba  r10, [r9]
+  cmp  r10, r0
+  bz   gfx_march.room_pack
+  cmp  r22, r24
+  ble  gfx_march.room_pack
+  lsl  r11, r10, 10
+  add  r11, r11, r22
+  lwa  r11, [r11, -4]
+  cmp  r11, r25
+  bb   gfx_march.spill
+gfx_march.room_pack:
+  # SPECIAL selects the interior floor only when it does not start
+  # at zero. The ceiling always needs its own material and lighting.
+  lsl  r21, r12, 24
+  lsl  r11, r10, 17
+  or   r21, r21, r11
+  cmp  r10, r0
+  bz   gfx_march.room_primary
+  or   r21, r21, 0x80000000
+gfx_march.room_primary:
+  lsl  r8, r8, 10
+  or   r21, r21, r8
+  lsl  r13, r13, 3
+  or   r21, r21, r13
+  or   r21, r21, ROOM_ROOF
+  jmp  gfx_march.floor
+
+# Tail call with the same strip arguments and clobbers as gfx_own.
+gfx_march.roof_plane:
+  and  r0, r21, ROOM_ROOF
+  bnz  gfx_other
+  jmp  gfx_own
+
+gfx_march.divided:
+  lba  r4, [r3, 17]
+  cmp  r4, r0
+  bnz  gfx_march.complex
+  jmp  gfx_march.project
 gfx_march.spill:
   sub  r1, r22, r27
   sub  r2, r23, r27
@@ -2629,3 +2743,118 @@ gfx_flat_light:
   and  r1, r7, r5
   mov  r3, r16
   jmp  gfx_lamp
+
+# Shade and blend one near water strip in place. Inputs r1 Col, r2 reach
+# at the bottom row, r3 count, r4 light, r5 light step, r6 palette, r7
+# wave offsets, r8 time. Hot.scratch supplies fan, depth, sky, texture,
+# mip and the two alternating thresholds, all starting at the bottom.
+# User-mode leaf. Clobbers r1-r19, saves r20-r25 on the word stack.
+# Like gfx_lay in blend mode this never replaces a solid's depth.
+  .global gfx_water
+gfx_water:
+  push r20
+  push r21
+  push r22
+  push r23
+  push r24
+  push r25
+  lwa  r9, [r1, CAM_X]
+  lwa  r10, [r1, CAM_Z]
+  lwa  r11, [r1, RX]
+  lwa  r12, [r1, RZ]
+  lsl  r11, r11, 12
+  lsl  r12, r12, 12
+  lwa  r13, [r1, MIP_D]
+  add  r1, r1, LEFT
+  lwa  r14, [r1]
+  lwa  r15, [r1, 4]
+  lwa  r16, [r1, 8]
+  lwa  r17, [r1, 12]
+  lwa  r18, [r1, 16]
+  lwa  r19, [r1, 20]
+  lwa  r20, [r1, 24]
+  movi r1, 0xeee
+  movi r25, 0x3e00
+gfx_water.row:
+  lwa  r21, [r2], -4
+  lda  r22, [r15], -2
+  lsr  r23, r21, 10
+  cmp  r23, r22
+  ba   gfx_water.next
+  # x and z in sixteenths of a block. Only the low five bits are
+  # needed, including after adding the signed byte wave offsets.
+  lsl  r22, r21, 4
+  mulh r23, r22, r11
+  mulh r24, r22, r12
+  add  r23, r23, r9
+  add  r24, r24, r10
+  lsr  r23, r23, 12
+  lsr  r24, r24, 12
+  add  r22, r24, r8
+  and  r22, r22, 31
+  add  r22, r22, r7
+  lba  r22, [r22]
+  add  r22, r22, r23
+  add  r23, r23, r8
+  add  r23, r23, r8
+  and  r23, r23, 31
+  add  r23, r23, r7
+  lba  r23, [r23]
+  add  r23, r23, r24
+  # u already contains the horizontal tile bit. Move v's tile bit
+  # above it for either the 16x16 or the 8x8 image.
+  and  r24, r23, 16
+  lsl  r24, r24, 5
+  cmp  r21, r13
+  bge  gfx_water.mip
+  and  r22, r22, 31
+  lsl  r22, r22, 4
+  and  r23, r23, 15
+  add  r22, r22, r24
+  add  r22, r22, r17
+  jmp  gfx_water.sample
+gfx_water.mip:
+  and  r22, r22, 30
+  lsl  r22, r22, 2
+  and  r23, r23, 15
+  lsr  r23, r23, 1
+  lsr  r24, r24, 2
+  add  r22, r22, r24
+  add  r22, r22, r18
+gfx_water.sample:
+  add  r22, r22, r23
+  lba  r22, [r22]
+  add  r23, r4, r19
+  and  r23, r23, r25
+  lsl  r22, r22, 1
+  add  r22, r22, r23
+  add  r22, r22, r6
+  lda  r22, [r22]
+  and  r0, r22, 0x8000
+  bnz  gfx_water.next
+  lda  r23, [r14]
+  and  r0, r23, 0x8000
+  bz   gfx_water.blend
+  lda  r23, [r16]
+gfx_water.blend:
+  and  r22, r22, r1
+  and  r23, r23, r1
+  add  r22, r22, r23
+  lsr  r22, r22, 1
+  sda  r22, [r14]
+gfx_water.next:
+  add  r14, r14, -2
+  add  r16, r16, -8
+  add  r4, r4, r5
+  mov  r21, r19
+  mov  r19, r20
+  mov  r20, r21
+  add  r3, r3, -1
+  bnz  gfx_water.row
+  pop  r25
+  pop  r24
+  pop  r23
+  pop  r22
+  pop  r21
+  pop  r20
+  ret

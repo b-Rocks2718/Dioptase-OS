@@ -26,6 +26,8 @@ static int act;
 static int age;
 static int delay;
 static int count;
+static int throws;                   /* so many of them before it has to breathe: more after the first time */
+static int verse;                    /* blows that come before it can be opened again */
 static int source;
 static int landing;
 static int target;
@@ -165,7 +167,11 @@ static void swim(void){
   z += (goal_z - z) / (100 - age);
   y = -2 * fx_sin(age * 2048 / 99);
   if (age % 3 == 0) spark(x, guard.floor, z, 0, 2300, 0, 0x37F, 20, 6);
-  if (age >= 99) begin(OPEN);
+  if (age < 99) return;
+  if (verse > 0){
+    verse -= 1;
+    begin(TOSS);
+  } else begin(OPEN);
 }
 
 /* Two plates, then a jet and an open mouth. Later the same bricks roll through a lane
@@ -187,12 +193,12 @@ static void attack(void){
     return;
   }
   if (age < delay + 54) return;
-  if (act == BLAST) begin(OPEN);
+  if (act == BLAST) begin(guard.phase == 2 ? REST : OPEN);
   else if (guard.phase == 3) begin(SWIM);
   else if (guard.phase == 2) begin(REST);
   else {
     count += 1;
-    begin(count == 2 ? BLAST : TOSS);
+    begin(count >= throws ? BLAST : TOSS);
   }
 }
 
@@ -215,6 +221,8 @@ void kiln_wakes(void){
   y = -7 * FIX_ONE;
   face = guard_angle(x, z);
   count = 0;
+  throws = 2;
+  verse = 0;
   foot = -1;
   sinking = 0;
   rebuilding = 0;
@@ -233,6 +241,7 @@ static void change(void){
   guard.least = guard.most * (3 - guard.phase) / 3;
   zones_clear();
   rebuilding = 0;
+  verse = 0;
   begin(REST);
   audio_effect(SFX_BREAK_METAL, 240);
   guard_shake(40);
@@ -260,7 +269,12 @@ void kiln_tick(void){
     lay(guard.phase_time - 1, BLOCK_EMBERCRUST);
   if (act == REST){
     face = guard_turn(face, guard_angle(x, z), 26);
-    if (age >= (guard.phase == 2 ? 104 : 64)) begin(guard.phase == 2 ? ROLL : TOSS);
+    if (age >= (guard.phase == 2 ? 104 : 64)) {
+      if (guard.phase == 2 && verse > 0){
+        verse -= 1;
+        begin(BLAST);
+      } else begin(guard.phase == 2 ? ROLL : TOSS);
+    }
   } else if (act == COOL){
     if (age < 36 && !(age & 1)) spark_fly(jar_x(target), guard.floor + FIX_ONE, jar_z(target), x, guard.floor, z, 0xFD6, 22);
     if (age == 36){
@@ -268,13 +282,16 @@ void kiln_tick(void){
       spark_burst(x, guard.floor + 2 * FIX_ONE, z, 0xFFF, 60, 7600, 6);
       hall_light(0x91D5FF);
     }
-    if (age >= 187){
+    if (age >= 300 || guard_full()){
       hall_light(0xFFF5DC);
+      verse = 3;
       begin(REST);
     }
   } else if (act == OPEN){
-    if (age >= (guard.phase == 3 ? 122 : 152)){
+    if (age >= (guard.phase == 3 ? 215 : 260) || guard_full()){
       count = 0;
+      throws = 5;
+      verse = 3;
       begin(guard.phase == 3 ? TOSS : REST);
     }
   } else if (act == SWIM) swim();

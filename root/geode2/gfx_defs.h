@@ -11,6 +11,9 @@ int gfx_row(struct Col* c, int height, int distance);
 /* Blend or cover a nonempty strip starting from the bottom pixel. */
 void gfx_lay(unsigned short* out, unsigned short* depth, unsigned short* layer,
              unsigned short* front, unsigned short* sky, int n, int cut);
+/* Directly composite a textured strip using the pointers and thresholds in Hot.scratch. */
+void gfx_water(struct Col* c, unsigned* reach, int count, int light, int step,
+               unsigned short* shade, signed char* wave, int time);
 /* Use the column's cached material for its primary floor or ceiling. */
 void gfx_own(struct Col* c, int row, int count, int plane, int top);
 /* Pack the four corners of an interior plane and draw it. */

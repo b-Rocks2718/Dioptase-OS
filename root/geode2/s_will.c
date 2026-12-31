@@ -35,6 +35,7 @@
 #define AT_WILD 85
 #define AT_BACK 90
 #define AT_REALM 95
+#define AT_HOME 98
 #define AT_LAND 100
 #define AT_PLACE 120
 #define AT_FIGURE 140
@@ -80,6 +81,12 @@ static struct Goal* lands;
 static int land_count;
 static struct Goal* spots;
 static int spot_count;
+
+int land_sign(int biome){
+  for (int i = 0; i < LAND_COUNT; ++i) if (goals[i].what == biome) return goals[i].sign;
+  for (int i = 0; i < LANDS_DEEP; ++i) if (goals_deep[i].what == biome) return goals_deep[i].sign;
+  return BLOCK_VOIDSTONE;
+}
 
 void will_show(void){
   made = 0;
@@ -183,7 +190,10 @@ static int choose(int id){
   else if (id >= AT_WEATHER && id < AT_WEATHER + 4) sb.weather = id - AT_WEATHER;
   else if (id >= AT_WING && id < AT_WING + 4) sb.wing = (id - AT_WING) ^ (id - AT_WING < 2);
   else if (id == AT_WILD) sb.wild ^= 1;
-  else if (id >= AT_REALM && id < AT_REALM + REALMS){
+  else if (id == AT_HOME){
+    sand_travel(sb.home.realm, sb.home.X, sb.home.y, sb.home.Z);
+    return 1;
+  } else if (id >= AT_REALM && id < AT_REALM + REALMS){
     if (id - AT_REALM == win_realm) return 0;
     cross(id - AT_REALM);
     return 1;
@@ -230,6 +240,7 @@ int will_tick(struct Input* in){
   for (int i = 0; i < land_count; ++i) ui_target(LAND_X + i * 21, LAND_Y - 1, 21, 20, AT_LAND + i);
   for (int i = 0; i < spot_count; ++i) ui_target(LAND_X + 21 + i * 21, PLACE_Y - 1, 21, 20, AT_PLACE + i);
   for (int i = 0; i < REALMS; ++i) ui_target(REALM_X + i * 21, LINE_Y + 1, 21, 20, AT_REALM + i);
+  ui_target(REALM_X - 24, LINE_Y + 1, 21, 20, AT_HOME);
   char* name;
   for (int i = 0; i < FIGURES_SEEN && figure_kind(first_figure + i, &name); ++i) ui_target(FIGURES_X + i % 7 * FIGURE_STEP, FIGURES_Y + i / 7 * 43, 42, 41, AT_FIGURE + first_figure + i);
   ui_target(PANE_X + 4, LINE_Y, 26, 21, AT_BACK);
@@ -249,6 +260,19 @@ int will_tick(struct Input* in){
     return 2;
   }
   return choose(ui.over);
+}
+
+/* What the signs without a picture of their own mean, one word for each; NULL for all else. */
+static char* word_for(int id){
+  static char* weathers[4] = {"AS IT COMES", "CLEAR", "CLOUDS", "RAIN"};
+  if (id >= AT_HOUR && id < AT_HOUR + HOURS) return id < 3 ? "DAWN" : id < 27 ? "DAY" : id < 33 ? "DUSK" : "NIGHT";
+  if (id == AT_STILL) return sb.still ? "THE HOUR STANDS" : "THE HOURS GO ON";
+  if (id >= AT_WEATHER && id < AT_WEATHER + 4) return weathers[id - AT_WEATHER];
+  if (id >= AT_WING && id < AT_WING + 4) return "HOW FAST ONE FLIES";
+  if (id == AT_WILD) return sb.wild ? "MONSTERS COME" : "NO MONSTERS";
+  if (id == AT_HOME) return "HOME";
+  if (id == AT_BACK) return "ALL BLOCKS";
+  return NULL;
 }
 
 void will_draw(struct Frame* f){
@@ -303,6 +327,8 @@ void will_draw(struct Frame* f){
     ui_frame(f, LAND_X + 22 + (id - AT_PLACE) * 21, PLACE_Y - 1, 18, 18, UI_PALE);
     here = spots[id - AT_PLACE].name;
   }
+  ui_sign(f, SICON_HOME, REALM_X - 20, LINE_Y + 5, id == AT_HOME ? 0 : 3);
+  if (!here) here = word_for(id);
   for (int i = 0; i < REALMS; ++i){
     ui_thing(f, worlds[i].sign, 0, REALM_X + 2 + i * 21, LINE_Y + 3, 0);
     if (i == win_realm || id == AT_REALM + i) ui_frame(f, REALM_X + 1 + i * 21, LINE_Y + 2, 18, 18, i == win_realm ? UI_GOLD : UI_PALE);

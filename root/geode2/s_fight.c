@@ -477,7 +477,7 @@ int fight_tick(struct Input* in){
   int armed = s->count && (it->kind == KIND_SWORD || it->kind == KIND_HAMMER || it->kind == KIND_SPEAR);
   if (in->pressed & IN_DIG){
     if (blow >= 0) queued = 1;
-    else if (foe_ahead(294912) || fights || (armed && !pl.aim)) begin(0);
+    else if (foe_ahead(294912) || fights || (armed && (!pl.aim || guard_awake()))) begin(0);
   }
   if ((in->held & IN_DIG) && (blow >= 0 || gathered)){
     gathered += 1;

@@ -801,8 +801,8 @@ static void blow_draw(struct Frame* f, struct Zone* n){
       for (int far = n->r0 + 90000; far < n->r && f->models < DRAWN_MODELS - 10; far += 180000){
         int x = n->x + fx_mul(fx_cos(a), far);
         int z = n->z + fx_mul(fx_sin(a), far);
-        /* Before it comes there are only sparks along the floor. */
-        if (t < 0) mob_spot(f, x, guard.floor + 14000, z, 12 + (g_ticks * 5 + far / 9000 & 15), 0x5DF, 5);
+        /* Before it comes, and far away, there are only sparks along the floor. */
+        if (t < 0 || guard_far(x, z) > BLOCKS(15)) mob_spot(f, x, guard.floor + 14000, z, 12 + (g_ticks * 5 + far / 9000 & 15), 0x5DF, 5);
         else mob_model(f, MODEL_DYNAMO_ARC, g_ticks / 2 + far / 180000 & 3, x, guard.floor - 40000, z, a, HUE_OWN, 255);
       }
     }

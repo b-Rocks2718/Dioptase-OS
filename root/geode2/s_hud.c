@@ -9,6 +9,7 @@
 #include "s_end.h"
 #include "body.h"
 #include "icons.h"
+#include "assets.h"
 
 #define BELT_X 75                    /* of its first place: (VIEW_W - 9 * UI_PITCH + 1) / 2 */
 #define BELT_Y 212
@@ -38,7 +39,10 @@ static int boss_heart;               /* a guardian is fought: which, and what is
 static int boss_life;
 static int boss_most;
 static int boss_time;
-static int boss_shown;               /* the bar follows, slowly, 0 .. BAR_W */
+static int boss_shown;               /* the bar itself, 0 .. BAR_W */
+static int boss_white;               /* and the piece just lost, which is still white: so far it goes, */
+static int boss_wait;                /* and stays for so many ticks */
+#define WHITE_STAYS 34
 #define BAR_W 120
 
 void sand_hud_got(int item, int count){
@@ -64,7 +68,12 @@ void sand_hud_guard(int heart, int life, int most){
   boss_time = 40;
 }
 
+static int steers_for;               /* ticks one has held the helm, */
+static int by_helm_for;              /* and stood beside it without */
+
 void sand_hud_tick(void){
+  steers_for = pl.steers ? steers_for + 1 : 0;
+  by_helm_for = pl.helm >= 0 && !pl.steers ? by_helm_for + 1 : 0;
   for (int i = 0; i < GOTS; ++i) if (gots[i].time > 0) gots[i].time -= 1;
   if (sb.health < was_health){
     shake = SHAKE_TIME;
@@ -82,20 +91,26 @@ void sand_hud_tick(void){
   beat = sb.mode == SB_SURVIVAL && sb.health <= LOW && !pl.lost ? (beat + 1) % BEAT : 0;
   if (beat == 1) audio_effect(SFX_PLATE_DOWN, 60);
   if (beat == 11) audio_effect(SFX_PLATE_UP, 40);
-  if (boss_time > 0 && --boss_time == 0) boss_shown = 0;
+  if (boss_time > 0 && --boss_time == 0) boss_shown = boss_white = 0;
   if (boss_time){
     int to = fx_max(boss_life, 0) * BAR_W / boss_most;
-    boss_shown = to > boss_shown ? fx_min(to, boss_shown + 2) : fx_max(to, boss_shown - 1);
+    if (to < boss_shown) boss_wait = WHITE_STAYS;
+    boss_shown = to > boss_shown ? fx_min(to, boss_shown + 2) : to;
+    if (boss_wait > 0) boss_wait -= 1;
+    else boss_white -= 2;
+    boss_white = fx_max(boss_white, boss_shown);
   }
 }
 
 /* ---- the middle of the picture ---- */
 
+#define AIM_LOWEST 207               /* never behind the belt: there the outline of the block says where */
 static void draw_aim(struct Frame* f){
   /* One can aim further up and down than the view tilts. */
   int beyond = (pl.pitch >> 4) - f->cam.pitch;
   int y = VIEW_H / 2 - (beyond ? fx_mul(fx_div(fx_sin(beyond), fx_max(fx_cos(beyond), 6000)), FOCAL) : 0);
   int x = VIEW_W / 2;
+  y = fx_min(y, AIM_LOWEST);
   int tries = pl.aim == 2 && pl.swing;
   hud_icon(f, tries || pl.refused ? ICON_AIM_NO : pl.helm >= 0 && !pl.steers ? ICON_AIM_USE : ICON_AIM, x, y, 0);
   if (tries && pl.aim_body < 0 && pl.aim_y > 1){
@@ -197,9 +212,52 @@ static void draw_guard(struct Frame* f){
   int x = (VIEW_W - BAR_W) / 2;
   hud_box(f, x - 2, 12, BAR_W + 4, 8, 0x211, 0);
   hud_box(f, x, 14, BAR_W, 4, 0x433, 0);
+  if (boss_white > boss_shown) hud_box(f, x + boss_shown, 14, boss_white - boss_shown, 4, 0xFFF, 0);
   hud_box(f, x, 14, boss_shown, 4, colours[boss_heart & 7], 0);
   hud_box(f, x, 14, boss_shown, 1, 0xFFF, 4);
   ui_sign(f, SICON_HEART_GREEN + (boss_heart & 7), x - 20, 8, 0);
+}
+
+/* ---- flying and steering ---- */
+
+#define HELM_Y 168                   /* over the crystals of health */
+#define HELM_TOLD 480                /* ticks for which all keys of the helm are shown */
+static int key_at(struct Frame* f, int icon, int x){
+  unsigned size = ICON_AT(icon)[0];
+  hud_icon(f, icon, x, HELM_Y + 11 - (int)(size >> 16) / 2, 0);
+  return x + (int)(size & 0xFFFF) + 2;
+}
+static int sign_at(struct Frame* f, int sign, int x){
+  ui_sign(f, sign, x, HELM_Y + 11 - ui_sign_height(sign) / 2, 0);
+  return x + ui_sign_width(sign) + 8;
+}
+
+/* A wing beside the belt says that one flies; a wheel there, that the keys move the ship, and which
+ * one lets go of it. In the first seconds at the helm it is all of them. */
+static void draw_moves(struct Frame* f){
+  if (pl.flying && !pl.steers) ui_sign(f, SICON_BOON_LIGHT, 56, 221, 0);
+  if (by_helm_for > 0 && by_helm_for < HELM_TOLD){
+    ui_pane(f, 138, HELM_Y, 44, 22);
+    key_at(f, ICON_KEY_E, 144);
+    ui_thing(f, BLOCK_HELM, 0, 161, HELM_Y + 3, 0);
+  }
+  if (!steers_for) return;
+  if (steers_for > HELM_TOLD){
+    ui_thing(f, BLOCK_HELM, 0, 40, 217, 0);
+    hud_icon(f, ICON_KEY_E, 57, 218, 0);
+    return;
+  }
+  ui_pane(f, 66, HELM_Y, 190, 22);
+  int x = key_at(f, ICON_KEY_W, 73);
+  x = key_at(f, ICON_KEY_A, x);
+  x = key_at(f, ICON_KEY_S, x);
+  x = key_at(f, ICON_KEY_D, x) + 6;
+  x = key_at(f, ICON_KEY_SPACE, x);
+  x = sign_at(f, SICON_UP, x);
+  x = key_at(f, ICON_KEY_C, x);
+  x = sign_at(f, SICON_DOWN, x);
+  x = key_at(f, ICON_KEY_E, x);
+  sign_at(f, SICON_CROSS, x);
 }
 
 void sand_hud_draw(struct Frame* f){
@@ -207,6 +265,7 @@ void sand_hud_draw(struct Frame* f){
   draw_aim(f);
   kit_draw(f);
   draw_belt(f);
+  draw_moves(f);
   if (sb.mode == SB_SURVIVAL) draw_health(f);
   draw_right(f);
   draw_hearts(f);

@@ -3,8 +3,9 @@
  * What one has to understand, a thing for each phase:
  *
  * 1. What lies there can be cut. An arm rears up, follows one, stands still for a moment and comes
- *    down along a line that glows; then it lies there. Two arms cut off, and she has to drink: the
- *    bud comes down to the floor and opens, and gold is where she can be hurt.
+ *    down along a line that glows; then it lies there with a golden seam. Three clean blows part it,
+ *    light runs from the cut into her, and at once the bud comes down to the floor and opens: gold
+ *    is where she can be hurt. Later that takes two arms.
  * 2. What she throws goes back. Now she keeps the bud high up and spits seeds with a burning seam.
  *    Struck in the air they fly home, and the bud falls out of the air, open.
  * 3. She does not get through crystal. She has let go of the floor and hunts one under the earth,
@@ -76,7 +77,8 @@ static int does_time;
 static int last_does;
 static int rest;                     /* ticks until she does the next thing */
 static int torn;                     /* arms cut off since she has last drunk */
-static int since_drink;
+static int verse;                    /* so many of her blows come before she offers an arm again */
+static int opens;                    /* ticks until the light from the cut has reached the bud and opens it */
 static int lies_for;
 static int bumped;                   /* she has run into crystal */
 static int breaches;                 /* since the last time she threw roots all round */
@@ -239,6 +241,8 @@ static void fan(int n, int gap, int sign, int aside){
   sound_at(SFX_ROOT_GROW, bulb_x, guard.floor, bulb_z, 240);
 }
 
+static void arms_leave(void);
+
 /* ---- arms ----
  *
  * An arm is a row of round pieces that begins at her foot. It is bent in the upright plane over
@@ -272,11 +276,26 @@ struct Arm {
   int high;                          /* a swing: over the heads */
   int flash;                         /* ticks that the place is white where it has been struck */
   int where;                         /* that is this piece */
+  int cut_at;                        /* the tick of the last blow: one that meets it in three places is one */
 };
 static struct Arm arms[ARMS];
-#define ARM_TOUGH 58
+/* What has been cut off lies there for a while; and the light runs from the cut to the bud. */
+struct Stump {
+  struct Arm arm;
+  int time;                          /* ticks it still lies there */
+};
+static struct Stump stumps[ARMS];
+static struct Arm ran;               /* the arm along which it runs */
+static int runs;                     /* ticks since the cut, 0: none */
+static int runs_up;                  /* it goes on to the bud */
+#define RUN_ARM 14                   /* ticks along the arm, and up to the bud */
+#define RUN_UP 14
+#define STUMP_LIES 420
+#define SEAM 80000                   /* so high over the middle of a piece its back is */
+#define ARM_TOUGH 6                  /* a blow takes two, a heavy one three */
+#define ARM_FEW(n) (n == 1 ? 1 : 2)  /* so many arms open her in a phase */
 #define ARM_FROM 118000              /* it begins so far from her middle */
-#define ARM_LIES_FOR 125
+#define ARM_LIES_FOR 180
 #define SWING_FAST 42
 #define SWING_WAY 2350               /* angles: 206 degrees */
 #define SWING_HIGH 131072            /* what goes round so high over the floor misses who stands */
@@ -350,12 +369,35 @@ static void swing(struct Arm* a, int side, int high, int wait){
   a->tough = sign;                                                     /* until then it waits */
 }
 
+/* She lets go of whatever she is doing: what is announced does not come, what stands goes. */
+static void lets_go(void){
+  zones_clear();
+  for (int i = 0; i < LINES; ++i) if (lines[i].time) lines[i].time = lines[i].time < lines[i].sign ? 0 : fx_max(lines[i].time, lines[i].sign + LINE_STANDS - 8);
+}
+
 static void arm_cut(struct Arm* a){
   int x;
   int y;
   int z;
-  arm_state(a, ARM_TORN);
+  struct Stump* s = &stumps[arms == a ? 0 : 1];
   torn += 1;
+  s->arm = *a;
+  s->time = STUMP_LIES;
+  ran = *a;
+  runs = 1;
+  runs_up = torn >= ARM_FEW(guard.phase);
+  if (runs_up){
+    opens = RUN_ARM + RUN_UP;
+    lets_go();
+    arms_leave();
+  }
+  arm_state(a, ARM_TORN);
+  bead_at(a, a->where, &x, &y, &z);
+  y += SEAM - 20000;
+  spark_burst(x, guard.floor + y + 20000, z, 0x5DF, 40, 8000, 8);
+  spark_burst(x, guard.floor + y + 20000, z, 0xFFF, 14, 4000, 8);
+  audio_effect(SFX_COUNTER, 220);
+  fight_stop(7);
   for (int k = 1; k < BEADS; k += 2){
     bead_at(a, k, &x, &y, &z);
     spark_burst(x, guard.floor + y, z, 0x6E8, 9, 5200, 7);
@@ -423,6 +465,7 @@ static void arm_tick(struct Arm* a, int with_parts){
     break;
   case ARM_LIES:
     bare = 1;
+    if (a->time == 6) sound_at(SFX_BRITTLE_SING_2, bulb_x, guard.floor, bulb_z, 200);
     if (a->tough <= 0) arm_cut(a);
     else if (a->time > ARM_LIES_FOR) arm_state(a, ARM_LEAVES);
     break;
@@ -457,7 +500,7 @@ static void arm_tick(struct Arm* a, int with_parts){
     }
     if (a->time % 18 == 0) sound_at(SFX_SWISH_HEAVY, bulb_x, guard.floor, bulb_z, 220);
     if (a->time < SWING_WAY / SWING_FAST) break;
-    if (a->high) arm_state(a, ARM_LEAVES);
+    if (a->high || verse) arm_state(a, ARM_LEAVES);
     else {
       /* It has swung itself out and lies there as well. */
       a->tough = ARM_TOUGH;
@@ -479,12 +522,13 @@ static void arms_leave(void){
 
 static void arm_draw(struct Frame* f, struct Arm* a){
   if (a->state == ARM_GONE) return;
-  int lit = a->state == ARM_SIGN || (a->state == ARM_WAITS && (a->time & 4)) || a->state == ARM_FALLS || a->state == ARM_SWINGS;
+  int lit = (a->state == ARM_LIES && (g_ticks & 31) < 14) || a->state == ARM_SIGN || (a->state == ARM_WAITS && (a->time & 4)) || a->state == ARM_FALLS || a->state == ARM_SWINGS;
   int slim = a->turn != 0;                                             /* what one is to jump over */
   for (int k = BEADS; k >= 0; --k){
     int x;
     int y;
     int z;
+    if (a->state == ARM_TORN && k > a->where) continue;
     bead_at(a, k, &x, &y, &z);
     int size = k == BEADS ? 3 : k > 8 ? 2 : k > 3 || slim ? 1 : 0;
     if (slim && k > 3 && k < BEADS) size = 2;
@@ -492,6 +536,24 @@ static void arm_draw(struct Frame* f, struct Arm* a){
     /* A piece is a block high over its foot. */
     int down = slim && !a->high ? 82000 : 62000;
     guard_model(f, MODEL_ROOT_BEAD, size * 2 + lit, x, guard.floor + y - down + 24000, z, a->yaw + k * 600, a->flash && fx_abs(k - a->where) < 2);
+  }
+  if (a->state == ARM_LIES){
+    /* The seam: gold is where it can be hurt, and wider where it has been. */
+    int cut = (ARM_TOUGH - a->tough) / 2;
+    for (int k = 2; k < BEADS * 2 - 2; ++k){
+      int x;
+      int y;
+      int z;
+      int nx;
+      int ny;
+      int nz;
+      bead_at(a, k / 2, &x, &y, &z);
+      bead_at(a, k / 2 + 1, &nx, &ny, &nz);
+      if (k & 1) x = (x + nx) / 2, y = (y + ny) / 2, z = (z + nz) / 2;
+      int near = cut && fx_abs(k / 2 - a->where) < 2;
+      int beat = fx_sin(g_ticks * 70 + k * 260 & ANGLE_MASK) >> 14;
+      mob_spot(f, x, guard.floor + y + SEAM, z, 7 + beat / 2 + (near ? cut * 5 : 0), near ? 0xBEF : 0x4CF, near ? 7 : 5);
+    }
   }
   if (a->state == ARM_WAITS && !a->high){
     /* Which way it will go: lights that run along the floor before it. */
@@ -501,6 +563,40 @@ static void arm_draw(struct Frame* f, struct Arm* a){
       int at = a->yaw + side * ahead;
       sign_draw(f, MODEL_SIGN_ARROW, POSE_SIGN_ARROW_POINTS + 2 - ahead / 330, bulb_x + fx_cos(at & ANGLE_MASK) * r, bulb_z + fx_sin(at & ANGLE_MASK) * r, at + side * 1024);
     }
+  }
+}
+
+/* What has been cut off, dark, and at the end sinking; and the light on its way. */
+static void cuts_draw(struct Frame* f){
+  int x;
+  int y;
+  int z;
+  for (int i = 0; i < ARMS; ++i) if (stumps[i].time){
+    int bright = guard_bright;
+    int sink = fx_max(40 - stumps[i].time, 0) * 2200;
+    int fallen = fx_min(STUMP_LIES - stumps[i].time, 10);
+    guard_bright = 70;
+    for (int k = stumps[i].arm.where + 1; k <= BEADS; ++k){
+      bead_at(&stumps[i].arm, k, &x, &y, &z);
+      guard_model(f, MODEL_ROOT_BEAD, (k == BEADS ? 3 : k > 8 ? 2 : k > 3 ? 1 : 0) * 2, x + fallen * 2600, guard.floor - 34000 - sink, z + fallen * 2600, stumps[i].arm.yaw + k * 600, 0);
+    }
+    guard_bright = bright;
+  }
+  if (!runs) return;
+  for (int i = 0; i < 9; ++i){
+    int t = runs - i;
+    if (t < 0 || t > RUN_ARM + (runs_up ? RUN_UP : 0)) continue;
+    if (t < RUN_ARM){
+      bead_at(&ran, ran.where * (RUN_ARM - t) / RUN_ARM, &x, &y, &z);
+      y += SEAM;
+    } else {
+      int up = (t - RUN_ARM) * 256 / RUN_UP;
+      x = bulb_x + (bud_x - bulb_x) / 256 * up;
+      z = bulb_z + (bud_z - bulb_z) / 256 * up;
+      y = BLOCKS(1) + (bud_y - BLOCKS(1)) / 256 * up;
+    }
+    mob_spot(f, x, guard.floor + y, z, 90 - i * 8, i < 2 ? 0xFFF : 0x5DF, 8 - i / 2);
+    f->spot[f->spots - 1].over = 1;                                    /* one sees it through her */
   }
 }
 
@@ -619,12 +715,15 @@ int root_hit(int which, int harm, int how){
     return 0;
   }
   if (which >= PART_ARM){
-    for (int i = 0; i < ARMS; ++i) if (arms[i].state == ARM_LIES){
-      arms[i].tough -= harm;
+    int hit = 0;
+    for (int i = 0; i < ARMS; ++i) if (arms[i].state == ARM_LIES && g_ticks - arms[i].cut_at > 5){
+      arms[i].cut_at = g_ticks;
+      arms[i].tough -= how == HOW_HAMMER || harm > 11 ? 3 : 2;
       arms[i].flash = 5;
-      arms[i].where = 3 + (which - PART_ARM) * 4;
+      arms[i].where = fx_min(3 + (which - PART_ARM) * 3, 8);
+      hit = harm;
     }
-    return harm / 2;
+    return hit;
   }
   if (which == PART_BUD && !bud_bare) return -1;
   if (which == PART_BULB && does != DOES_LIES) return -1;
@@ -652,7 +751,8 @@ static void bud_lies(int pace){
 }
 
 #define BUD_HIGH 285000              /* over the floor, when it watches */
-#define LONG_DRINK 290
+#define LONG_DRINK 330
+#define DOWN 22                      /* ticks in which the bud comes down */
 #define SNAP 40                      /* ticks in which the petals tremble before they shut */
 
 /* The last of the time in which the bud is open: it snaps. Returns 1 when that is over. */
@@ -680,7 +780,6 @@ static void drinks(void){
     spark_fly(guard.x + fx_mul(fx_cos(a & ANGLE_MASK), guard.wide + FIX_ONE), guard.floor + 90000, guard.z + fx_mul(fx_sin(a & ANGLE_MASK), guard.wide + FIX_ONE), bulb_x, guard.floor + BLOCKS(3), bulb_z, 0x6E8, 46);
   }
   if (does_time % 50 == 20) sound_at(SFX_QUEEN_DRINK, bulb_x, guard.floor, bulb_z, 220);
-  if (does_time % 7 == 0 && guard.struck > 60) guard.life = fx_min(guard.life + 1, guard.phase == 1 ? guard.most : guard.most * SECOND / 100);
 }
 
 static void part_bud(void){
@@ -692,11 +791,11 @@ static void part_bud(void){
 /* What comes next, in the first two phases. */
 static void choose(void){
   struct Arm* a = arm_free();
-  if (torn >= 2 || since_drink > 2900){
-    torn = 0;
-    since_drink = 0;
-    drink_way = guard_angle(bulb_x, bulb_z);
-    begin(DOES_DRINK);
+  if (verse > 0){
+    /* Between two openings she has her say. */
+    static int says[4] = {DOES_ROOTS, DOES_SWEEP, DOES_ROOTS, DOES_SWEEP};
+    verse -= 1;
+    begin(says[verse] == DOES_SWEEP && !a ? DOES_ROOTS : says[verse]);
     return;
   }
   int n = guard_random(100);
@@ -715,7 +814,15 @@ static void choose(void){
 /* A tick of the first two phases. */
 static void rooted(void){
   int hurry = guard.phase == 2;
-  since_drink += 1;
+  /* The light has reached her: she lets go of whatever she is doing, and drinks. */
+  if (opens && --opens == 0 && does != DOES_DRINK && does != DOES_DROPS){
+    torn = 0;
+    drink_way = guard_angle(bulb_x, bulb_z);
+    lets_go();
+    arms_leave();
+    for (int i = 0; i < SEEDS; ++i) if (!seeds[i].back) seeds[i].time = 0;
+    begin(DOES_DRINK);
+  }
   if (does != DOES_DRINK && does != DOES_DROPS){
     bud_watches(BUD_HIGH + (hurry ? 80000 : 0));
     bud_open_to = 0;
@@ -780,15 +887,17 @@ static void rooted(void){
     }
     break;
   case DOES_DRINK:
-    bud_lies(4);
-    if (does_time < 50) break;
-    if (does_time == 50){
+    bud_lies(3);
+    if (does_time < DOWN) break;
+    if (does_time == DOWN){
       bud_open_to = 256;
       bud_bare = 1;
       sound_at(SFX_LISTENER_GLANCE, bud_x, guard.floor + bud_y, bud_z, 160);
     }
-    if (does_time < 50 + LONG_DRINK - SNAP) drinks();
-    if (bud_snaps(50 + LONG_DRINK - does_time)){
+    if (guard_full()) does_time = fx_max(does_time, DOWN + LONG_DRINK - SNAP - 1);
+    if (does_time < DOWN + LONG_DRINK - SNAP) drinks();
+    if (bud_snaps(DOWN + LONG_DRINK - does_time)){
+      verse = 4;
       begin(DOES_REST);
       rest = 60;
     }
@@ -804,11 +913,12 @@ static void rooted(void){
       bud_open_to = 256;
       bud_bare = 1;
     }
-    if (does_time > 16 && bud_snaps(16 + 300 - does_time)){
+    if (guard_full()) does_time = fx_max(does_time, 16 + LONG_DRINK - SNAP - 1);
+    if (does_time > 16 && bud_snaps(16 + LONG_DRINK - does_time)){
+      verse = 4;
       begin(DOES_REST);
       rest = 60;
       torn = 0;
-      since_drink = 0;
     }
     break;
   }
@@ -853,7 +963,8 @@ static void changes(void){
   if (does_time < CHANGE) return;
   guard_phase(guard.phase + 1);
   torn = 0;
-  since_drink = 0;
+  opens = 0;
+  verse = 0;
   rest = 20;
   breaches = 0;
   begin(guard.phase == 3 ? DOES_HUNT : DOES_REST);
@@ -869,12 +980,12 @@ static void hunts(void){
   case DOES_HUNT: {
     int a = guard_angle(bulb_x, bulb_z);
     int far = guard_far(bulb_x, bulb_z);
-    int fast = 5200 + does_time * 26;
+    int fast = 5200 + fx_min(does_time, HUNTS) * 26;
     bulb_y = -BULB_DEEP;
     bud_bare = 0;
     bud_open_to = 0;
     if (does_time > 10){
-      hunt_yaw = guard_turn(hunt_yaw, a, 60 + does_time);
+      hunt_yaw = guard_turn(hunt_yaw, a, 60 + fx_min(does_time, HUNTS));
       if (far > 16000){
         bulb_x += fx_mul(fx_cos(hunt_yaw), fx_min(fast, far));
         bulb_z += fx_mul(fx_sin(hunt_yaw), fx_min(fast, far));
@@ -883,7 +994,13 @@ static void hunts(void){
     } else hunt_yaw = a;
     if (g_ticks % 3 == 0) guard_dust(bulb_x + guard_random(60000) - 30000, bulb_z + guard_random(60000) - 30000, slab_under(bulb_x, bulb_z) >= 0 ? BLOCK_CRYSTAL_GREEN : BLOCK_LOAM, 4);
     if (does_time % 20 == 0) sound_at(SFX_GNAWER_NEAR, bulb_x, guard.floor, bulb_z, 240);
-    if ((far < 60000 && does_time > 70) || does_time > HUNTS){
+    /* After an opening she stays below for a while, and roots break out before her. */
+    if (verse > 0 && does_time % 70 == 50){
+      verse -= 1;
+      for (int i = -1; i < 2; ++i) line_new(bulb_x, bulb_z, a + i * 420, guard_ticks(52), 60000);
+      sound_at(SFX_ROOT_GROW, bulb_x, guard.floor, bulb_z, 230);
+    }
+    if (verse == 0 && ((far < 60000 && does_time > 70) || does_time > HUNTS)){
       begin(DOES_BREACH);
       bumped = slab_under(bulb_x, bulb_z);
       struct Zone* n = zone_new(ZONE_DISC, BLOW_BREACH, bulb_x, bulb_z, guard_ticks(38), 10, 7, 10000);
@@ -935,7 +1052,7 @@ static void hunts(void){
     sound_at(SFX_CLOD_SLAM, bulb_x, guard.floor, bulb_z, 255);
     breaches += 1;
     if (bumped < 0) ring_time = 1;
-    lies_for = bumped >= 0 ? 260 : 140;
+    lies_for = bumped >= 0 ? 300 : 190;
     bulb_yaw = guard_angle(bulb_x, bulb_z);
     begin(DOES_LIES);
     break;
@@ -947,7 +1064,8 @@ static void hunts(void){
       int a = guard_angle(bulb_x, bulb_z);
       for (int i = 0; i < 7; ++i) line_new(bulb_x, bulb_z, a + i * ANGLE_COUNT / 7, guard_ticks(46), 170000);
     }
-    if (does_time > lies_for) begin(DOES_SINK);
+    if (guard_full()) verse = 5;
+    if (does_time > lies_for || (guard_full() && does_time < lies_for - 46)) begin(DOES_SINK);
     break;
   case DOES_SINK:
     bulb_pose = POSE_ROOT_BULB_BREATHE;
@@ -994,7 +1112,10 @@ void root_wakes(void){
   bud_bare = 0;
   bud_pace = 3;
   torn = 0;
-  since_drink = 0;
+  opens = 0;
+  verse = 0;
+  runs = 0;
+  for (int i = 0; i < ARMS; ++i) stumps[i].time = 0;
   shown_first = 0;
   last_does = 0;
   ring_time = 0;
@@ -1013,6 +1134,8 @@ static void body_tick(void){
   bud_yaw = guard_turn(bud_yaw, guard_angle(bud_x, bud_z), does == DOES_DRINK || does == DOES_DROPS ? 12 : 60);
   bud_open = guard_near(bud_open, bud_open_to, 11);
   if (bulb_shake > 0) bulb_shake -= 1;
+  if (runs && ++runs > RUN_ARM + RUN_UP + 10) runs = 0;
+  for (int i = 0; i < ARMS; ++i) if (stumps[i].time > 0) stumps[i].time -= 1;
   if (ring_time && ++ring_time > 90) ring_time = 0;
   /* Nobody walks through her, nor into the bud. */
   if (bud_y > -FIX_ONE && bud_y < BLOCKS(3) && pl.y < guard.floor + BLOCKS(4)) guard_stands(bud_x, bud_z, 104000);
@@ -1180,9 +1303,10 @@ void root_draw(struct Frame* f){
     int pose = bud_open < 30 ? POSE_ROOT_BUD_SHUT : bud_open < 90 ? POSE_ROOT_BUD_OPENS : bud_open < 160 ? POSE_ROOT_BUD_OPENS + 1 : bud_open < 230 ? POSE_ROOT_BUD_OPENS + 2 : POSE_ROOT_BUD_OPEN + (g_ticks / 12 & 1);
     if (dry) pose = POSE_ROOT_BUD_WILT + (guard.time > 280);
     guard_model(f, MODEL_ROOT_BUD, pose, bud_x, guard.floor + bud_y - 180000, bud_z, bud_yaw, part_flash(PART_BUD) > 2 ? 2 : 0);
-    if (bud_bare && f->spots < SPOTS_MAX - 60) mob_spot(f, bud_x + fx_mul(fx_cos(bud_yaw), 60000), guard.floor + bud_y, bud_z + fx_mul(fx_sin(bud_yaw), 60000), 34 + (g_ticks / 6 & 3), 0x5CF, 3);
+    if (bud_bare && f->spots < SPOTS_MAX - 60) mob_spot(f, bud_x + fx_mul(fx_cos(bud_yaw), 60000), guard.floor + bud_y, bud_z + fx_mul(fx_sin(bud_yaw), 60000), 58 + (fx_sin(g_ticks * 60 & ANGLE_MASK) >> 13), 0x5DF, 5);
   }
   for (int i = 0; i < ARMS; ++i) arm_draw(f, &arms[i]);
+  cuts_draw(f);
   lines_draw(f);
   for (int i = 0; i < SEEDS; ++i) if (seeds[i].time){
     guard_model(f, MODEL_ROOT_POD, g_ticks / 5 % 3, seeds[i].x, guard.floor + seeds[i].y - 56000, seeds[i].z, g_ticks * 90, seeds[i].back);

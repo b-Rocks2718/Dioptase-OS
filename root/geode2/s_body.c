@@ -5,6 +5,7 @@
  * what they carried waits as a light where it happened. */
 #include "game.h"
 #include "sand.h"
+#include "s_lore.h"
 
 #define REST 480                     /* ticks without a blow until health comes back */
 #define REGAIN 120                   /* then ticks for a point */
@@ -185,7 +186,9 @@ void sand_sleep(int x, int y, int z){
   int mx;
   int my;
   int mz;
+  struct Where before = sb.home;
   where_is(&sb.home, x, y, z);
+  if (before.X != sb.home.X || before.y != sb.home.y || before.Z != sb.home.Z || before.realm != sb.home.realm) lore_home();
   if (sky_night() < 90 || mob_near(16, &mx, &my, &mz) >= 0){
     /* By day one only lies down for a moment; from now on one wakes here. */
     audio_effect(SFX_PLACE_SOFT, 120);

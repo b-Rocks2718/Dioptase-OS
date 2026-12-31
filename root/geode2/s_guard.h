@@ -38,6 +38,7 @@ struct Guard {
   int phase_time;                    /* ticks in it */
   int struck;                        /* ticks since it was hurt */
   int away;                          /* ticks the player has been out of the hall */
+  int taken;                         /* what it has lost since it has last opened */
 };
 extern struct Guard guard;
 
@@ -131,6 +132,9 @@ struct Mob* guard_part(int which, int half, int height);
 /* Put it there (the middle of its foot), and say what a blow does to it now. */
 void part_at(int which, int x, int y, int z, int state);
 struct Mob* part_mob(int which);
+/* Has this opening given all that one can give, a seventh of its life? Then it is time to shut: from
+ * now on what is open is only bare. */
+int guard_full(void);
 /* It has just been hit: ticks for which it is still white. */
 int part_flash(int which);
 /* What the crumbs that fly from it are made of, and how it sounds: SFX_*. */

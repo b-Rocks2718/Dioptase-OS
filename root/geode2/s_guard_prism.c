@@ -31,6 +31,9 @@ static int target;
 static int turned[MIRRORS];
 static int broken[COLOURS];
 static int colour[COLOURS] = {0x44F, 0x28F, 0x5FF, 0x9F4, 0xFA3, 0xF6B};
+static int wants;                    /* so often the light has to come back until the eye opens: once, then twice, then three times */
+static int returned;
+static int crossings;                /* of the light that are still to come before the eye rises */
 static int real;
 static int singer;
 static int turn;
@@ -97,12 +100,21 @@ static void lighthouse(void){
   } else if (act == RETURN){
     if (age % 2 == 0) spark_fly(stand_x(target), guard.floor + 140000, stand_z(target), x, guard.floor + 140000, z, 0xFFF, 18);
     if (age >= 22){
-      begin(WAIT);
+      returned += 1;
+      begin(returned < wants ? WATCH : WAIT);
       guard_shake(23);
       guard.life = fx_max(guard.least, guard.life - 28);
       spark_burst(x, guard.floor + 140000, z, 0x6DF, 25, 7800, 6);
     }
-  } else if (age >= 120) begin(WATCH);
+  } else if (age >= 250 || guard_full()){
+    returned = 0;
+    wants = fx_min(wants + 1, 3);
+    begin(WATCH);
+  } else if (returned && age % 3 == 0) spark(x + guard_random(90000) - 45000, guard.floor + 90000, z + guard_random(90000) - 45000, 0, 1500, 0, 0x5DF, 24, 6);
+  if (act != WAIT && returned && age % 4 == 0) spark(x + guard_random(120000) - 60000, guard.floor + 90000 + guard_random(100000), z + guard_random(120000) - 60000, 0, 1500, 0, 0x5DF, 24, 7);
+  /* From a mirror that has been turned a thread of gold leads to the eye until the light has gone
+   * that way: one sees what is going to happen. */
+  for (int i = 0; i < MIRRORS; ++i) if (turned[i] && g_ticks % 5 == 0) spark_fly(stand_x(i), guard.floor + 140000, stand_z(i), x, guard.floor + 140000, z, 0x5DF, 26);
   for (int i = 0; i < MIRRORS; ++i){
     int next = act == SHINE ? target : (target + 1) & 3;
     guard_part(i, 89000, 215000);
@@ -157,7 +169,8 @@ static void light(int i){
 /* A missed or broken decoy cannot take the real one's place until the next split. */
 static void split(void){
   for (int i = 0; i < COLOURS; ++i) broken[i] = 0;
-  real = (real + 1 + guard_random(5)) % COLOURS;
+  /* Three others at least have their turn first. */
+  real = (singer + 4 + guard_random(2)) % COLOURS;
   turn = guard_random(680);
   begin(WATCH);
   audio_effect(SFX_SHARD_CURLS, 184);
@@ -171,7 +184,7 @@ static void colours(void){
     begin(SHINE);
     light(singer);
   } else if (act == SHINE && age >= windup + 24) begin(WAIT);
-  else if (act == WAIT && age >= 122) split();
+  else if (act == WAIT && (age >= 240 || guard_full())) split();
   for (int i = 0; i < COLOURS; ++i){
     guard_part(i, 76000, 212000);
     int state = broken[i] ? PART_GONE : i != real ? PART_BARE : act == WAIT ? PART_OPEN : PART_SHUT;
@@ -193,7 +206,7 @@ static void glass(int dx){
 /* The reflected eye swims to a new point. Light crosses the glass through the place
  * the player occupied at the end of the glide. Its origin is exposed afterwards. */
 static void reflection(void){
-  if (act == WATCH || (act == WAIT && age >= 116)){
+  if (act == WATCH || (act == WAIT && (age >= 220 || guard_full()))){
     from_x = x;
     from_z = z;
     int a = (guard_way(x, z) + 2048 + guard_random(1450) - 725) & ANGLE_MASK;
@@ -214,7 +227,15 @@ static void reflection(void){
       lane(CROSS, pl.x - 5 * fx_cos(b), pl.z - 5 * fx_sin(b), b, 49000);
       audio_effect(SFX_SPINDLE_EYE, 215);
     }
-  } else if (act == SHINE && age >= windup + 16) begin(WAIT);
+  } else if (act == SHINE && age >= windup + 16){
+    if (crossings > 0){
+      crossings -= 1;
+      begin(WATCH);
+    } else {
+      crossings = 4;
+      begin(WAIT);
+    }
+  }
   if (age % 4 == 0) spark(x, guard.floor, z, 0, 2400, 0, act == WAIT ? 0x5DF : 0xFFF, 21, 4);
 }
 
@@ -233,9 +254,10 @@ int prism_hit(int which, int harm, int how){
   }
   if (which == real) return act == WAIT ? harm : -1;
   if (broken[which]) return 0;
+  /* Every false one that is gone brings the turn of the true one nearer. */
   if (which == singer && act == SHINE){
     zones_clear();
-    begin(WAIT);
+    begin(WATCH);
   }
   broken[which] = 1;
   part_at(which, stand_x(which), guard.floor, stand_z(which), PART_GONE);
@@ -253,6 +275,9 @@ void prism_wakes(void){
   real = 0;
   singer = 0;
   turn = 0;
+  wants = 1;
+  returned = 0;
+  crossings = 0;
   for (int i = 0; i < MIRRORS; ++i) turned[i] = 0;
   guard_hue = HUE_WHITE;
   guard_bright = 182;
@@ -263,7 +288,7 @@ void prism_wakes(void){
 /* More of the life goes into the fast returns. Finding the shadow and following the
  * reflection take longer per blow, especially when several false colours are still up. */
 static int remaining(void){
-  return guard.most * (guard.phase == 1 ? 58 : guard.phase == 2 ? 26 : 0) / 100;
+  return guard.most * (guard.phase == 1 ? 60 : guard.phase == 2 ? 24 : 0) / 100;
 }
 
 /* Give the new floor and the new bodies time to settle before aiming the first ray. */

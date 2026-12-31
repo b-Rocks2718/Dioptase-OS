@@ -127,6 +127,30 @@ void blocks_follow(void){ if (*set_wanted != g_block_set) take_set(*set_wanted);
 
 int blocks_there(int set){ return pictures[set].texels != NULL; }
 
+#define ALIKE 420                    /* less than two of the sixteen steps of a channel, times 256 */
+/* A picture in four parts, two by two blocks. Far away each part is one colour, the nearest of the
+ * palette's: parts that hardly differ may get a red one and an orange one, and a wall of bricks
+ * becomes a draughtboard. So where the four are nearly alike they get the same. */
+static void even_out(struct Pictures* p, int first){
+  int part[4][3];
+  int all[3];
+  for (int c = 0; c < 3; ++c) all[c] = 0;
+  for (int k = 0; k < 4; ++k){
+    unsigned char* tile = p->texels + (first + k) * 256;
+    for (int c = 0; c < 3; ++c) part[k][c] = 0;
+    for (int i = 0; i < 256; ++i){
+      int colour = g_palette[tile[i]];
+      part[k][0] += colour & 15;
+      part[k][1] += (colour >> 4) & 15;
+      part[k][2] += (colour >> 8) & 15;
+    }
+    for (int c = 0; c < 3; ++c) all[c] += part[k][c];
+  }
+  for (int c = 0; c < 3; ++c) for (int k = 0; k < 4; ++k) if (fx_abs(part[k][c] * 4 - all[c]) > ALIKE * 4) return;
+  int mean = nearest_colour(all[0] + 512 >> 10 | (all[1] + 512 >> 10) << 4 | (all[2] + 512 >> 10) << 8);
+  for (int k = 0; k < 4; ++k) p->mean[first + k] = (unsigned char)mean;
+}
+
 int textures_load(int set, char* path){
   struct Pictures* p = &pictures[set];
   struct Block* blocks = set == SET_SAND ? sand_blocks : story_blocks;
@@ -169,6 +193,7 @@ int textures_load(int set, char* path){
       unsigned char* tile = p->texels + blocks[b].tile[f] * 256;
       int many = (blocks[b].many >> f) & 1 ? 1024 : 256;
       for (int i = 0; i < many; ++i) if (tile[i] == 0) tile[i] = (unsigned char)dark;
+      if (many > 256) even_out(p, blocks[b].tile[f]);
     }
   }
   make_mips(p->texels, p->mips, tiles);

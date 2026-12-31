@@ -336,6 +336,7 @@ static void press_key(const char* name){
   if (key == 'g') hold = IN_BUILD;
   if (key == 'u') hold = IN_UNDO;
   if (key == 'y') hold = IN_REDO;
+  if (key == 'h') hold = IN_BARE;
   if (key == 'z') hold = IN_ROOT;
   if (key == 'x') hold = IN_BELL;
   if (key == 't') hold = IN_TIME;
