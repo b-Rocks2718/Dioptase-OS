@@ -4,6 +4,7 @@
 
 char* host_root = ".";
 char* host_saves = 0;                /* where files are written, if not there */
+volatile int plat_interrupted;
 
 int main(int argc, char** argv);
 
@@ -90,6 +91,36 @@ int plat_exists(char* name){
   return 1;
 }
 
+int plat_read_part(char* name, int at, void* dst, int bytes){
+  char path[512];
+  host_path(path, name);
+  void* f = fopen(path, "rb");
+  if (!f) return 0;
+  fseek(f, at, 0);
+  int n = fread(dst, 1, bytes, f);
+  fclose(f);
+  return n;
+}
+
+int plat_write_part(char* name, int at, void* src, int bytes){
+  char path[512];
+  host_path(path, name);
+  void* f = fopen(path, "r+b");
+  if (!f) f = fopen(path, "wb");
+  if (!f) return -1;
+  fseek(f, at, 0);
+  int n = fwrite(src, 1, bytes, f);
+  fclose(f);
+  return n == bytes ? 0 : -1;
+}
+
+int unlink(const char* path);
+void plat_remove(char* name){
+  char path[512];
+  host_path(path, name);
+  unlink(path);
+}
+
 int plat_write_file(char* name, void* src, int bytes){
   char path[512];
   host_path(path, name);
@@ -100,6 +131,34 @@ int plat_write_file(char* name, void* src, int bytes){
   return n == bytes ? 0 : -1;
 }
 
+int open(const char* path, int flags, ...);
+int close(int fd);
+int pread(int fd, void* buf, unsigned n, int at);
+int pwrite(int fd, const void* buf, unsigned n, int at);
+int lseek(int fd, int at, int whence);
+int ftruncate(int fd, int bytes);
+int host_full;
+int host_cut_after = -1;             /* for a test: the power fails after so many bytes */
+int plat_file_open(char* name, int make){
+  char path[512];
+  host_path(path, name);
+  return open(path, make ? 0102 : 2, 0644);
+}
+void plat_file_close(int file){ close(file); }
+int plat_file_size(int file){ return lseek(file, 0, 2); }
+int plat_file_cut(int file, int bytes){ return ftruncate(file, bytes); }
+int plat_file_read(int file, int at, void* dst, int bytes){ return pread(file, dst, bytes, at) == bytes ? 0 : -1; }
+int plat_file_write(int file, int at, void* src, int bytes){
+  int whole = bytes;
+  if (host_cut_after >= 0){
+    if (bytes > host_cut_after) bytes = host_cut_after;
+    host_cut_after -= bytes;
+    if (!bytes) return host_full ? -1 : 0;
+  }
+  return pwrite(file, src, bytes, at) == bytes && (bytes == whole || !host_full) ? 0 : -1;
+}
+
+void plat_text_wipe(void){ }
 int plat_clock(void){ return 0; }
 
 void plat_log(char* fmt, int* args){

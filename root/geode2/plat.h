@@ -36,8 +36,25 @@ void* plat_map_file(char* name, int* bytes);
 int plat_read_file(char* name, void* dst, int max);
 /* Whether there is a file of this name. */
 int plat_exists(char* name);
+/* A file to read and write in at any place: a number for it, or -1 if it is not there and is
+ * not to be made. The others return 0, or -1; plat_file_size the bytes in it. */
+int plat_file_open(char* name, int make);
+int plat_file_read(int file, int at, void* dst, int bytes);
+int plat_file_write(int file, int at, void* src, int bytes);
+int plat_file_size(int file);
+int plat_file_cut(int file, int bytes);
+void plat_file_close(int file);
+/* No such file any more. */
+void plat_remove(char* name);
 /* Replace a file's contents. 0, or -1. */
 int plat_write_file(char* name, void* src, int bytes);
+/* A piece of a file, `at` bytes into it: how many bytes could be read. And the same to write,
+ * where the file must reach at least that far: 0, or -1. */
+int plat_read_part(char* name, int at, void* dst, int bytes);
+int plat_write_part(char* name, int at, void* src, int bytes);
+
+/* The system has written something over the picture, about a full disk or such: it goes. */
+void plat_text_wipe(void);
 
 /* The time in jiffies, for measuring only: always 0 on the development machine, so that
  * nothing can depend on it. */

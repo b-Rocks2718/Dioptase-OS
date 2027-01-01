@@ -63,6 +63,11 @@ int body_init(void);
 void body_clear(void);
 /* Take whatever is in a box out of the world: the number of the new body, or -1. */
 int body_take(int x0, int y0, int z0, int w, int h, int d, int kind);
+/* A new one that nobody has cut out of anything: its box is empty, and it is not there yet; when
+ * its blocks have been put in (BODY_AT), body_ready brings it to a place (16.16: the middle of
+ * its floor), or says 0 if something is in the way there. */
+int body_new(int w, int h, int d);
+int body_ready(int which, int x, int y, int z);
 /* What its floats carry more than it weighs, in blocks; less than 0: it sinks. */
 int body_lift(int which);
 /* After a world has been loaded: take the bodies its marks speak of out of it. */
@@ -72,6 +77,15 @@ void body_check(int x, int y, int z);
 /* Somebody touches a helm that is still part of the world: show what holds it there. */
 void body_ask(int x, int y, int z);
 void body_tick(void);
+/* The window of the endless world moves (game.h). A ship that would be left outside waits there as it
+ * is (body_leave), and is back when all the land around it is. What has been built around a helm and
+ * is held by nothing comes loose when its tile comes up. */
+void body_leave(int which);
+int body_goods(int item, int waiting);
+void body_return(void);              /* all that wait where the window is now */
+void body_before_shift(int dx, int dz);
+void body_shift(int dx, int dz);
+void body_tile_in(int slot, int x0, int z0);
 void body_draw(struct Frame* f);
 
 /* Does anything of a body stop a box of that size at a place? Its number + 1, or 0. */

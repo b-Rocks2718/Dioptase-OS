@@ -4,6 +4,7 @@
 #include "game.h"
 #include "air.h"
 #include "models.h"
+#include "sand.h"
 
 struct Thing things[THINGS_MAX];
 int thing_count;
@@ -31,6 +32,13 @@ static int last_call;                /* index of the last sun to send a light */
 static int beyond;                   /* alternate the destinations after completion */
 #define LADDER_TOP 170000            /* its highest rung for a foot, 16.16 */
 #define LADDER_GRASP 45000
+
+void things_shift(int dx, int dz){
+  for (int i = 0; i < thing_count; ++i){
+    things[i].x -= dx << FIX_SHIFT;
+    things[i].z -= dz << FIX_SHIFT;
+  }
+}
 
 void things_clear(void){
   /* The crane can still be humming when a lamp takes us out of the Works. */
@@ -208,6 +216,10 @@ static void gnawer_tick(struct Thing* t){
 }
 
 void noise(int x, int y, int z, int loud){
+  if (sand_on){
+    mob_noise(x, y, z, loud);
+    return;
+  }
   world_noise(x, y, z, loud);
   for (int i = 0; i < thing_count; ++i){
     struct Thing* t = &things[i];

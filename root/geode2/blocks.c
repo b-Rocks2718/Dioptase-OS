@@ -1,7 +1,7 @@
 /* Written by tools/blocks.py from its list. Do not edit. */
 #include "geo.h"
 
-struct Block g_blocks[256] = {
+struct Block story_blocks[256] = {
   {{12, 12, 12}, 0, 0, 0, 0, 0, 0, {0, 0, 0}},   /* air */
   {{0, 0, 0}, 7, 0, 0, 0, 98, 0, {0, 0, 0}},   /* water */
   {{0, 4, 0}, 7, 0, 0, 0, 98, 0, {0, 0, 0}},   /* fall */

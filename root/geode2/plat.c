@@ -5,6 +5,7 @@
 #include "../crt/print.h"
 #include "../crt/string.h"
 #include "plat.h"
+#include "screen.h"
 
 /* One mapping holds everything the processes share. It is backed by a scratch
  * file, because the kernel shares only file mappings; the file is empty, so
@@ -152,19 +153,101 @@ int plat_exists(char* name){
   return 1;
 }
 
-int plat_write_file(char* name, void* src, int bytes){
-  int fd = open(name);
-  if (fd < 0) return -1;
+void plat_remove(char* name){ if (plat_exists(name)) unlink(name); }
+
+/* Write at a place of an open file. write() says that all went well even if the disk is full
+ * and nothing has been written (handle_write in kernel/sys.c does not look at what became of
+ * it), but then the file has not grown. How many bytes are there now, of those wanted. */
+static int write_at(int fd, int at, void* src, int bytes){
   int n = 0;
+  if (seek(fd, at, SEEK_SET) != at) return 0;
   while (n < bytes){
     int k = write(fd, (char*)src + n, bytes - n > 1024 ? 1024 : bytes - n);
-    if (k <= 0) break;
+    if (k <= 0 || seek(fd, 0, SEEK_END) < at + n + k) break;
+    n += k;
+    seek(fd, at + n, SEEK_SET);
+  }
+  return n;
+}
+
+/* Is it there? A file that has been copied here may have gaps where it was all zero, and for
+ * those a full disk has no room either, though the file does not grow. */
+static int stands(int fd, int at, char* src, int bytes){
+  static char back[1024];
+  if (seek(fd, at, SEEK_SET) != at) return 0;
+  while (bytes > 0){
+    int k = read(fd, back, bytes > 1024 ? 1024 : bytes);
+    if (k <= 0) return 0;
+    for (int i = 0; i < k; ++i) if (back[i] != src[i]) return 0;
+    src += k;
+    bytes -= k;
+  }
+  return 1;
+}
+
+/* The system says on the screen, over the picture, that a disk is full. The game has a sign
+ * of its own for that. */
+static int written(int good){
+  if (!good) screen_wipe();
+  return good ? 0 : -1;
+}
+
+int plat_write_file(char* name, void* src, int bytes){
+  int fd = open(name);
+  if (fd < 0) return written(0);
+  int n = write_at(fd, 0, src, bytes);
+  if (n == bytes) truncate(fd, bytes);
+  int good = n == bytes && stands(fd, 0, (char*)src, bytes);
+  close(fd);
+  return written(good);
+}
+
+int plat_read_part(char* name, int at, void* dst, int bytes){
+  int fd = open_existing(name);
+  if (fd < 0) return 0;
+  int n = 0;
+  if (seek(fd, at, SEEK_SET) == at){
+    while (n < bytes){
+      int k = read(fd, (char*)dst + n, bytes - n > 1024 ? 1024 : bytes - n);
+      if (k <= 0) break;
+      n += k;
+    }
+  }
+  close(fd);
+  return n;
+}
+
+int plat_write_part(char* name, int at, void* src, int bytes){
+  int fd = open(name);
+  if (fd < 0) return written(0);
+  int n = write_at(fd, at, src, bytes);
+  int good = n == bytes && stands(fd, at, (char*)src, bytes);
+  close(fd);
+  /* Zeros for a gap are as good as written, but the system may have said something. */
+  screen_wipe();
+  return written(good);
+}
+
+int plat_file_open(char* name, int make){ return make ? open(name) : open_existing(name); }
+void plat_file_close(int file){ close(file); }
+int plat_file_size(int file){ return seek(file, 0, SEEK_END); }
+int plat_file_cut(int file, int bytes){ return truncate(file, bytes) < 0 ? -1 : 0; }
+
+int plat_file_read(int file, int at, void* dst, int bytes){
+  if (seek(file, at, SEEK_SET) < 0) return -1;
+  for (int n = 0; n < bytes;){
+    int k = read(file, (char*)dst + n, bytes - n);
+    if (k <= 0) return -1;
     n += k;
   }
-  if (n == bytes) truncate(fd, bytes);
-  close(fd);
-  return n == bytes ? 0 : -1;
+  return 0;
 }
+
+int plat_file_write(int file, int at, void* src, int bytes){
+  return written(write_at(file, at, src, bytes) == bytes);
+}
+
+void plat_text_wipe(void){ screen_wipe(); }
 
 int plat_clock(void){ return (int)get_current_jiffies(); }
 

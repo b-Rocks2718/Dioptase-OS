@@ -85,7 +85,15 @@ tests/cleave2_guest.dir/cleave2/
 root/geode2/save.dat
 root/geode2/world*.dat
 root/geode2/settings.dat
+root/geode2/sand[0-9].sav
+root/geode2/keep[0-9].dat
+root/geode2/keep[0-9].new
+root/geode2/map[0-9].dat
+root/geode2/shot[0-9].dat
+root/geode2/land*.dat
+root/geode2/free.dat
 tests/geode2_guest.dir/geode2/
+tests/geode2_sand.dir/geode2/
 
 # DELVE 2: two files of the saved game in turn, settings, the game for whoever has seen the
 # end, and what its measuring commands write; what its guest test takes from root/delve2

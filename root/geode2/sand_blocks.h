@@ -1,0 +1,132 @@
+/* Written by tools/sand_blocks.py from its list. Do not edit. */
+#ifndef SAND_BLOCKS_H
+#define SAND_BLOCKS_H
+#include "blocks.h"
+
+#define BLOCK_NEEDLES 4
+#define BLOCK_AMBERGRASS 5
+#define BLOCK_PETALGRASS 6
+#define BLOCK_MUD 7
+#define BLOCK_DUNE 8
+#define BLOCK_SANDSTONE 9
+#define BLOCK_REDROCK 10
+#define BLOCK_OCHRE 11
+#define BLOCK_DEEPSTONE 12
+#define BLOCK_DRIPSTONE 13
+#define BLOCK_BLUE_ICE 14
+#define BLOCK_CLOUD 16
+#define BLOCK_GLOWMOSS 17
+#define BLOCK_CORAL_BLUE 18
+#define BLOCK_CORAL_VIOLET 19
+#define BLOCK_COAL_ORE 29
+#define BLOCK_COPPER_ORE 30
+#define BLOCK_IRON_ORE 31
+#define BLOCK_LUMEN_ORE 46
+#define BLOCK_PINE_LOG 47
+#define BLOCK_BOG_LOG 60
+#define BLOCK_WILLOW 61
+#define BLOCK_AMBER_LOG 62
+#define BLOCK_AMBER_LEAVES 63
+#define BLOCK_RED_LEAVES 69
+#define BLOCK_CHARWOOD 74
+#define BLOCK_PLANKS_PINE 75
+#define BLOCK_PLANKS_PALE 76
+#define BLOCK_PLANKS_CAP 77
+#define BLOCK_PLANKS_BOG 86
+#define BLOCK_PLANKS_AMBER 87
+#define BLOCK_HOLLOWROCK 88
+#define BLOCK_HOLLOWMOSS 89
+#define BLOCK_ROSEMOSS 100
+#define BLOCK_EMBERCRUST 101
+#define BLOCK_BELLSTONE 102
+#define BLOCK_STAR_ORE 103
+#define BLOCK_GLOW_LOG 104
+#define BLOCK_GLOW_LEAVES 105
+#define BLOCK_ROSE_LEAVES 112
+#define BLOCK_PLANKS_GLOW 113
+#define BLOCK_VOIDSTONE 114
+#define BLOCK_STARDUST 115
+#define BLOCK_SANDBRICK 124
+#define BLOCK_REDROCK_BRICK 125
+#define BLOCK_DEEP_BRICK 126
+#define BLOCK_MOSSBRICK 127
+#define BLOCK_HOLLOWBRICK 144
+#define BLOCK_MARBLE 145
+#define BLOCK_COPPER_BLOCK 146
+#define BLOCK_VERDIGRIS 147
+#define BLOCK_STAR_BLOCK 180
+#define BLOCK_THATCH 181
+#define BLOCK_ROOF_RED 182
+#define BLOCK_ROOF_BLUE 183
+#define BLOCK_CHECKER 196
+#define BLOCK_MAT 197
+#define BLOCK_HEDGE 198
+#define BLOCK_LATTICE 199
+#define BLOCK_LAMP_GREEN 200
+#define BLOCK_LAMP_BLUE 201
+#define BLOCK_LAMP_WHITE 202
+#define BLOCK_LAMP_YELLOW 203
+#define BLOCK_LAMP_VIOLET 204
+#define BLOCK_LAMP_RED 205
+#define BLOCK_LAMP_OPAL 206
+#define BLOCK_LAMP_BLACK 207
+#define BLOCK_GLASS_GREEN 208
+#define BLOCK_GLASS_BLUE 209
+#define BLOCK_GLASS_YELLOW 210
+#define BLOCK_GLASS_VIOLET 211
+#define BLOCK_GLASS_RED 212
+#define BLOCK_SPIKEPILLAR 213
+#define BLOCK_WEB 214
+#define BLOCK_VINE 215
+#define BLOCK_GLOWVINE 216
+#define BLOCK_GATESTONE 217
+#define BLOCK_SOCKET 218
+#define BLOCK_SOCKET_LIT 219
+#define BLOCK_VEIL 220
+#define BLOCK_TORCH 221
+#define BLOCK_LAMP_POST 222
+#define BLOCK_BENCH 223
+#define BLOCK_KILN 224
+#define BLOCK_ANVIL 225
+#define BLOCK_CHEST 226
+#define BLOCK_BED 227
+#define BLOCK_BED_HEAD 228
+#define BLOCK_DOOR 229
+#define BLOCK_DOOR_TOP 230
+#define BLOCK_DOOR_OPEN 231
+#define BLOCK_DOOR_OPEN_TOP 232
+#define BLOCK_URN 233
+#define BLOCK_NEST 234
+#define BLOCK_FLOWERS 235
+#define BLOCK_TUFT 236
+#define BLOCK_BUSH 237
+#define BLOCK_BUSH_BARE 238
+#define BLOCK_REEDS 239
+#define BLOCK_LILYPAD 240
+#define BLOCK_TOADSTOOL 241
+#define BLOCK_CROP_YOUNG 242
+#define BLOCK_CROP_RIPE 243
+#define BLOCK_SAPLING_BROAD 244
+#define BLOCK_SAPLING_PINE 245
+#define BLOCK_SAPLING_PALE 246
+#define BLOCK_SAPLING_AMBER 247
+#define BLOCK_SAPLING_CAP 248
+#define BLOCK_DEWSTONE 249
+#define BLOCK_HEARTSTONE 250
+
+/* What a block can be, besides the flags of blocks.h. */
+#define BF_SHAPE 16384
+
+/* What cuts it best: spare[0] of struct Block; spare[1] is the least grade that does,
+ * spare[2] how tough it is, 10 for stone. */
+#define TOOL_NONE 0
+#define TOOL_PICK 1
+#define TOOL_AXE 2
+#define TOOL_SPADE 3
+
+#define SAND_TILES 807
+extern struct Block sand_blocks[256];
+/* What people call them. */
+extern char* sand_names[256];
+
+#endif

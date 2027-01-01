@@ -2,6 +2,7 @@
  * just outside the brass face, so counting never dirties a light column.
  * Only the main game tick owns the machinery and the walkers. */
 #include "game.h"
+#include "plat.h"
 #include "models.h"
 #include "icons.h"
 
@@ -463,8 +464,9 @@ static int scan;
 static int closest;
 static int best;
 /* Original blocks, packed as in edit.c. One entry per changed place,
- * regardless of how often it changes. No scan of the hall is necessary. */
-static unsigned jobs[EDITS_MAX];
+ * regardless of how often it changes. No scan of the hall is necessary. Memory
+ * for EDITS_MAX of them is taken when the first one comes. */
+static unsigned* jobs;
 
 /* Only the inside of the walls belongs to the hand. The doors, roof
  * and external cables are outside, even at the instant a gate opens. */
@@ -488,6 +490,8 @@ void works_changed(int x, int y, int z, int before){
   if (cable(before) != cable(after)) severed = 1;
   if (severed || before == BLOCK_SPARK || after == BLOCK_SPARK) dirty = 1;
   if (fixing) return;
+  if (!jobs) jobs = (unsigned*)plat_alloc(EDITS_MAX * 4);
+  if (!jobs) return;
   unsigned p = (unsigned)(x | z << 8 | y << 16);
   for (int i = 0; i < count; ++i) if ((jobs[i] & CELL_MASK) == p) return;
   if (count < EDITS_MAX) jobs[count++] = p | (unsigned)before << 24;
@@ -1295,6 +1299,7 @@ static void crane(struct Frame* f){
     d->y = wrist - FIX_ONE;
     d->z = z;
     d->yaw = 0;
+    d->flash = 0;
   }
   if (dim || hand->state >= LIFT) return;
   if (hand->state == AIM || (hand->state == FETCH && target != PLAYER_TARGET)){

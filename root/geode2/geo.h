@@ -38,6 +38,30 @@
 #define COLUMN_SHIFT 7
 #define MAP_RECORDS 65536
 
+/* The world of the sandbox has no end, and what is in memory is a window on it that follows
+ * the player (win.h). Its tiles lie in a ring: the world's tile (tx, tz) is always in slot
+ * TILE_SLOT(tx, tz), and only the two tables say which column of the window is which. So
+ * nothing is copied when the window moves. In the story they stand still. */
+#define TILE_OF(X) (((X) >= 0 ? (X) : (X) - (TILE_CELLS - 1)) / TILE_CELLS)
+#define TILE_SLOT(tx, tz) (((tx) & 7) + ((tz) & 7) * 8)
+#define SLOT_SHIFT 10                /* cell >> this is its slot */
+#define TILE_CELL(slot, cx, cz) ((slot) * TILE_RECORDS + (cx) + 1 + ((cz) + 1) * TILE_STRIDE)
+#define SLOTS_X 7168                 /* the bits of a cell's number that say which tile along x, */
+#define SLOTS_Z 57344                /* and which along z */
+/* The number on the other side of a border: x and z each go round. */
+#define JUMP_X(cell, jump) ((cell) ^ (((cell) ^ ((cell) + (jump))) & 8191))
+#define JUMP_Z(cell, jump) (((cell) + (jump)) & 65535)
+/* How far each tile has come, by slot. Only one that is there is seen and can be entered. */
+extern unsigned char* g_there;
+#define TILE_GONE 0
+#define TILE_COMES 1                 /* it is being made; nothing goes into it */
+#define TILE_OPEN 2                  /* light goes in and out */
+#define TILE_LIT 3                   /* its corners and faces are being made */
+#define TILE_THERE 4
+/* The world place of the window's column (0, 0): multiples of TILE_CELLS, 0 in the story. */
+extern int win_x;
+extern int win_z;
+
 extern unsigned char* g_vox;         /* the blocks: [(cell << COLUMN_SHIFT) + y] */
 extern int g_cell_x[WORLD_W];
 extern int g_cell_z[WORLD_W];
@@ -64,9 +88,23 @@ struct Block {
   unsigned char dig;                 /* DIG_* */
   unsigned short flags;              /* BF_* */
   unsigned char gives;               /* what one has in the pocket after digging it */
-  unsigned char spare[3];
+  unsigned char spare[3];            /* of the sandbox: tool, grade, toughness (sand_blocks.h) */
 };
-extern struct Block g_blocks[256];
+/* There are two sets of blocks, each with pictures of its own: that of the story
+ * (tools/blocks.py) and that of the sandbox (tools/sand_blocks.py). A number that both
+ * have means the same in both. g_blocks and all that hangs on it (the pictures below,
+ * g_look) belong to the set in use, in every process for itself. */
+#define SET_STORY 0
+#define SET_SAND 1
+extern struct Block* g_blocks;       /* [256] */
+extern struct Block story_blocks[256];
+extern struct Block sand_blocks[256];
+extern int g_block_set;
+/* Use one of them from now on. The other processes follow with blocks_follow, before they
+ * do anything for a picture or a job. */
+void blocks_use(int set);
+int blocks_there(int set);           /* have its pictures been loaded? */
+void blocks_follow(void);
 
 /* ---- march words ----
  *
@@ -213,6 +251,7 @@ extern unsigned* g_face;
 #define AIR_TEX_DIST 1835008
 #define AIR_FOG_SHIFT 19
 #define AIR_VIEW_DIST 7602176
+#define SAND_SEES 100                /* blocks in the sandbox, at the most: its window ends a little farther out (win.c) */
 #define WATER_TEX_DIST 917504        /* 14 */
 #define WATER_FOG_SHIFT 18           /* 4 blocks a level */
 #define WATER_VIEW_DIST 3801088      /* 58 */
@@ -279,7 +318,13 @@ struct View {
   unsigned short sky[944];           /* VIEW_H * 4: what stands behind everything, four pixels a row */
   unsigned ray[RAY_TABLE_WORDS];
   int sea;                           /* the height of the sea that goes on beyond the world, or 0 */
+  int sky_only;                      /* 1: no far land in this picture (far.h) */
+  unsigned short haze[VIEW_H];       /* else the colours of its nearest layer, by row, */
+  unsigned short haze_too[VIEW_H];   /* for every second pixel these, */
+  unsigned short ridge[16];          /* and of the two behind it: RIDGE_STEPS each, paler */
+                                     /* from the top of a ridge down */
 };
+#define RIDGE_STEPS 8
 #define TAU_SHIFT 29                 /* a slope times d << 3 is then a 16.16 height in the high word */
 extern struct View* g_view;
 
@@ -319,7 +364,9 @@ extern unsigned char g_kind[256];    /* 0 an ordinary colour, 1 shines, 2 + h sh
 extern unsigned char* g_textures;    /* 256 texels a tile, column by column */
 extern unsigned char* g_tile_mean;   /* the palette entry nearest to a tile's mean colour */
 extern unsigned char* g_tile_shine;  /* one that shines, for a tile that does, else 0 */
-int textures_load(char* path);
+extern int g_tiles;                  /* how many tiles there are */
+/* The pictures of a set of blocks: 0, or -1. */
+int textures_load(int set, char* path);
 
 /* The light of a world as the renderer needs it. The game writes it; the renderer
  * takes a copy with every picture. */
@@ -351,13 +398,29 @@ extern struct Lighting* g_lighting;
 /* ---- world.c ---- */
 /* Find memory for the world. 0, or -1. */
 int world_init(void);
+/* The set of blocks is another one: what is worked out from it. */
+void world_blocks(void);
 /* The block at a place: beyond the world's sides and under it rind, over it air. */
 int world_get(int x, int y, int z);
 /* Put a block there and bring the column's march word and runs up to date. Light
  * is not (light_change). */
 void world_put(int x, int y, int z, int type);
-/* March word and runs of a column from its blocks. */
+/* March word and runs of a column from its blocks; the same by its number. */
 void world_column(int x, int z);
+void world_cell(int cell);
+/* Let the window begin at this place of the world: the tables of cells, in this process. */
+void world_place(int X, int Z);
+/* All 64 tiles are there and none moves, as in the story. */
+void world_whole(void);
+/* The borders of all tiles from what is there. */
+void world_borders(void);
+/* All columns of the rows [from, to) of a tile, a multiple of TILE_FOUND_ROWS. What
+ * world_rows looks for is noted in a list for each part of the tile: cx | cz << 8 | y << 16. */
+#define TILE_FOUND_ROWS 5
+#define TILE_FOUND_PARTS 6
+#define TILE_FOUND_MAX 640
+#define TILE_FOUND(slot, part) (g_found + ((slot) * TILE_FOUND_PARTS + (part)) * TILE_FOUND_MAX)
+void world_tile_rows(int slot, int from, int to);
 /* The same for all columns of rows [z0, z1) of a world that comes up, both multiples of
  * FOUND_ROWS. The blocks that shine, belong to a circuit or do something by themselves
  * (seeds, embers, springs) are noted on the way, x | z << 8 | y << 16, in the order z, x,
@@ -444,7 +507,16 @@ void tables_air(int below, int level, int above, int water);
 /* From the edge of the world to the horizon there is sea: the height of its surface in
  * blocks, and its colour close by, 0xRRGGBB. A height of 0 takes it away. */
 void tables_sea(int height, int colour);
+/* The sky just over the horizon has a colour of its own, 0xRRGGBB, paler than what far things
+ * fade into, so that far land stands out against it (far.h). -1: it has not. */
+void tables_glow(int colour);
 void tables_fog(int from, int to);
+/* After how many eighths of a fog level there is nothing but air, and how many blocks away: 11
+ * levels in the story; in the sandbox the last that one sees is all but the colour of what lies
+ * beyond. */
+void tables_fog_full(int eighths, int blocks);
+#define STORY_FOG_FULL 88
+#define SAND_FOG_LESS 33             /* in the sandbox: so many eighths less than blocks one sees */
 void tables_sky(struct View* v);
 
 /* ---- render.c, gfx.s ---- */
@@ -454,6 +526,8 @@ extern unsigned short* g_depth;
 #define DEPTH_SHIFT 10
 #define DEPTH_FAR 0xFFFF
 int render_init(void);
+/* The set of blocks is another one. */
+void render_blocks(void);
 /* Begin a picture seen by a camera, with g_view the view for its height and tilt.
  * Every process that draws calls it. */
 void render_begin(struct Camera* cam);

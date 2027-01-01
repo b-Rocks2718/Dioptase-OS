@@ -3,8 +3,11 @@
 #include "geo.h"
 #include "assets.h"
 #include "frame.h"
+#include "models.h"
 #include "crew.h"
 #include "bench.h"
+#include "sand.h"
+#include "win.h"
 #include "air.h"
 #include "game.h"
 #include "plat.h"
@@ -216,6 +219,69 @@ static int difference(int n, char* what, unsigned short* ref, unsigned short* go
   return 0;
 }
 
+int bench_land(int seed){
+  sand_on = 1;
+  blocks_use(SET_SAND);
+  air_world(WORLD_ISLAND);
+  for (int k = 0; k < 4; ++k) g_lighting->awake[k] = 256;
+  while (air_day(256));
+  return win_open(SB_SURFACE, (unsigned)seed, 175 + seed * 1000, -91 - seed * 700);
+}
+
+/* Draw two overlapping figures on an empty fan so a nearby wall cannot
+ * mask a missed voxel. Angles include axis-aligned rays and both signs of
+ * pitch. The second view also tests the flash palette and a different pose.
+ * The fourth adds submerged terrain to exercise paired model columns. */
+static int test_figures(int n, unsigned short* fan, unsigned short* deep, unsigned short* ref, unsigned short* pic){
+  static struct Frame f;
+  f.cam.x = WORLD_W / 2 * FIX_ONE;
+  f.cam.y = WORLD_H / 2 * FIX_ONE;
+  f.cam.z = WORLD_W / 2 * FIX_ONE;
+  f.cam.yaw = 0;
+  f.cam.pitch = n == 0 ? 0 : n == 1 ? -125 : 103;
+  f.models = 2;
+  for (int i = 0; i < f.models; ++i){
+    struct ModelDraw* m = &f.model[i];
+    m->model = i ? MODEL_WYRM_HEAD : MODEL_ROOT_BULB;
+    m->pose = i ? (n == 1 ? POSE_WYRM_HEAD_SHUT : POSE_WYRM_HEAD_OPEN) : POSE_ROOT_BULB_SPLIT;
+    m->x = f.cam.x + (i ? 6 : 10) * FIX_ONE;
+    m->y = f.cam.y - (i ? 2 : 3) * FIX_ONE;
+    m->z = f.cam.z + (i ? -FIX_ONE : FIX_ONE);
+    m->yaw = (n * 773 + i * ANGLE_QUARTER) & ANGLE_MASK;
+    m->hue = n == 1 && i ? HUE_FLASH : HUE_OWN;
+    m->bright = 170;
+  }
+  if (n == 3) air_water(1);
+  g_view = tables_view(f.cam.y, f.cam.pitch);
+  f.view = g_view;
+  tables_sky(g_view);
+  for (int plain = 1; plain >= 0; --plain){
+    g_render_plain = plain;
+    fill_words((unsigned*)g_fan, SKY_BIT * 0x00010001u, FAN_BYTES / 4);
+    fill_words((unsigned*)g_depth, DEPTH_FAR * 0x00010001u, FAN_BYTES / 4);
+    render_begin(&f.cam);
+    models_begin(&f);
+    for (int i = 0; i < g_view->item_count; ++i){
+      if (n == 3) render_item(i);
+      models_item(i);
+    }
+    render_present(plain ? ref : pic, 0, VIEW_H);
+    if (plain){
+      copy_words((unsigned*)fan, (unsigned*)g_fan, FAN_BYTES / 4);
+      copy_words((unsigned*)deep, (unsigned*)g_depth, FAN_BYTES / 4);
+    }
+  }
+  int used = 0;
+  while (used < FAN_BYTES / 2 && deep[used] == DEPTH_FAR) used += 1;
+  if (used == FAN_BYTES / 2){
+    plat_log("geode2 selftest figure view %d: no reference voxels, check model poses and camera\n", &n);
+    return 1;
+  }
+  return difference(n, "figure fan", fan, g_fan, FAN_BYTES / 2) ||
+    difference(n, "figure depth", deep, g_depth, FAN_BYTES / 2) ||
+    difference(n, "figure picture", ref, pic, VIEW_W * VIEW_H);
+}
+
 /* Run alone after loading and lighting the world. Both passes own the complete
  * fan. Change the day once between views so the cached faces stay consistent. */
 int bench_selftest(char* count){
@@ -285,6 +351,7 @@ int bench_selftest(char* count){
   }
   int args[6] = {0};
   g_render_step = 0;
+  for (int n = 0; n < 4; ++n) if (test_figures(n, fan, deep, ref, pic)) return 1;
   args[0] = views;
   plat_log("geode2 selftest passed %d views\n", args);
   return 0;

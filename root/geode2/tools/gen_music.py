@@ -35,6 +35,14 @@ def collect():
     except ImportError:
         pass
     moments = {m.number: m for m in music_moments.all_moments()}
+    try:
+        import music_sand
+        for p in music_sand.all_sandbox_pieces():
+            pieces[p.number] = p
+        for m in music_sand.all_sandbox_moments():
+            moments[m.number] = m
+    except ImportError:
+        pass
     return pieces, moments
 
 

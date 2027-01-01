@@ -138,7 +138,7 @@ int main(int argc, char** argv){
   fx_init();
   if (world_init() || light_init() || tables_init() || render_init()) return 1;
   sprintf(path, "%s/textures.dat", data);
-  if (textures_load(path) || world_read(rest[0])) return 1;
+  if (textures_load(SET_STORY, path) || world_read(rest[0])) return 1;
   sprintf(path, "%s/models.dat", data);
   if (models_load(path)) return 1;
   sprintf(path, "%s/icons.dat", data);

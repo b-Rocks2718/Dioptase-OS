@@ -76,6 +76,15 @@ static int next_group;
 static int still_ticks;              /* ticks the player has stood still */
 static int spawn_step;               /* rotating species selector for spawn checks */
 
+void life_shift(int dx, int dz){
+  for (int i = 0; i < LIFE_MAX; ++i){
+    lives[i].x -= dx << FIX_SHIFT;
+    lives[i].z -= dz << FIX_SHIFT;
+    lives[i].hx -= dx << FIX_SHIFT;
+    lives[i].hz -= dz << FIX_SHIFT;
+  }
+}
+
 /* Check whether a block cell is solid to bodies. */
 static int solid_at(int bx, int by, int bz){
   return g_blocks[world_get(bx, by, bz)].flags & BF_SOLID;
@@ -1036,7 +1045,7 @@ static void firefly_leads(struct Life* a){
   sound_at(SFX_DROP_RISE, a->x, a->y, a->z, 125);
   spark_burst(a->x, a->y, a->z, 0x5EE, 12, 2600, 5);
   pl.lamp = fx_min(pl.lamp + FIX_HALF, lamp_full());
-  if (st.world != WORLD_UNDERWOOD || st.free) return;
+  if (st.world != WORLD_UNDERWOOD) return;
   for (int i = 0; i < thing_count; ++i){
     struct Thing* t = &things[i];
     if (t->state || (t->kind != THING_LAMP && t->kind != THING_SUN)) continue;
@@ -1392,24 +1401,6 @@ static void tick_lantern_moth(struct Life* a, int slot){
 static void life_spawn_step(void){
   int w = st.world;
   spawn_step += 1;
-  if (st.free){
-    int bright = day_at(pl.x >> FIX_SHIFT, pl.z >> FIX_SHIFT);
-    if (bright >= 140){
-      int k = spawn_step % 6;
-      if (k == 0) try_spawn_deer(2, 3);
-      else if (k == 1) try_spawn_perch_bird(4);
-      else if (k == 2) try_spawn_drift_v();
-      else if (k == 3) try_spawn_frog();
-      else if (k == 4) try_spawn_fish(6, 0, 0);
-      else try_spawn_crab(3);
-    } else {
-      int k = spawn_step % 3;
-      if (k == 0) try_spawn_moth(4);
-      else if (k == 1) try_spawn_firefly();
-      else try_spawn_lantern_moth(3);
-    }
-    return;
-  }
   if (w == WORLD_UNDERWOOD || w == WORLD_SAMPLER){
     int k = spawn_step % 5;
     if (k == 0) try_spawn_deer(3, 6);
@@ -1454,15 +1445,13 @@ void life_clear(void){
 /* Advance spawning, despawning, and staggered movement for all ambient creatures. */
 void life_tick(void){
   /* Quiet worlds (unlit Island, dark Hush, hidden geodes) exit immediately. */
-  if (!st.free){
-    if (st.world == WORLD_HUSH && !(HERE->suns & 1)) return;
-    if (st.world == WORLD_ISLAND){
-      int any = (st.worlds[WORLD_UNDERWOOD].suns | st.worlds[WORLD_STILL_SEA].suns
-        | st.worlds[WORLD_DRIFT].suns | st.worlds[WORLD_WORKS].suns | st.worlds[WORLD_HUSH].suns) & 1;
-      if (!any) return;
-    }
-    if (st.world >= WORLD_EMBER) return;
+  if (st.world == WORLD_HUSH && !(HERE->suns & 1)) return;
+  if (st.world == WORLD_ISLAND){
+    int any = (st.worlds[WORLD_UNDERWOOD].suns | st.worlds[WORLD_STILL_SEA].suns
+      | st.worlds[WORLD_DRIFT].suns | st.worlds[WORLD_WORKS].suns | st.worlds[WORLD_HUSH].suns) & 1;
+    if (!any) return;
   }
+  if (st.world >= WORLD_EMBER) return;
 
   /* Track player stillness for Underwood leaf-deer glowcap approach (12 s). */
   if (pl.ground && fx_abs(pl.vx) + fx_abs(pl.vz) + fx_abs(pl.vy) < 400 && pl.swing == 0){

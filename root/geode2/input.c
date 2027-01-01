@@ -5,12 +5,15 @@
 #include "../crt/mouse.h"
 #include "fx.h"
 #include "input.h"
+#include "game.h"
+#include "sand.h"
 
 #define PRESSES 32
 
 int input_speed = 5;
 int input_invert;
 int input_edge = 1;
+int input_pages;
 
 /* By key: 1 while it is held, 2 if that began too long ago to mean anything
  * now; see input_calm. */
@@ -70,8 +73,27 @@ static int key_time;                 /* ticks an arrow key has been held */
 /* Angle units (65536 to the turn) per pixel of slow motion. */
 static int speeds[10] = {50, 14, 20, 28, 38, 50, 66, 86, 110, 140};
 
+/* What a key does in the sandbox, which has more to do with fewer hands. */
+static int sand_control(int key){
+  if (key == KEY_TAB || key == 'b') return IN_PALETTE;
+  if (key == KEY_CLICK_MIDDLE || key == 'v') return IN_PICK;
+  if (key == 'm') return IN_MAP;
+  if (key == 'n') return IN_BOOK;
+  if (key == 'z') return IN_ROOT;
+  if (key == 'x') return IN_BELL;
+  if (key == 'g') return IN_BUILD;
+  if (key == 'u') return IN_UNDO;
+  if (key == 'y') return IN_REDO;
+  if (key == 'h') return IN_BARE;
+  return 0;
+}
+
 /* What a key does while playing. */
 static int control_of(int key){
+  if (sand_on){
+    int own = sand_control(key);
+    if (own) return own;
+  }
   if (key == 'w') return IN_FORWARD;
   if (key == 's') return IN_BACK;
   if (key == 'a') return IN_LEFT;
@@ -95,7 +117,7 @@ static int control_of(int key){
 static void press(int key){
   latched |= control_of(key);
   if (key >= '1' && key <= '9') chosen = key - '0';
-  if (key == KEY_TAB) wheel += 1;
+  if (key == KEY_TAB && !sand_on) wheel += 1;
   if ((press_in + 1) % PRESSES == press_out) return;
   presses[press_in] = key;
   press_in = (press_in + 1) % PRESSES;
@@ -232,6 +254,7 @@ void input_poll(void){
     wheel += MOUSE_WHEEL(event);
     if (held & ~buttons & MOUSE_BUTTON_LEFT) press(KEY_CLICK_LEFT);
     if (held & ~buttons & MOUSE_BUTTON_RIGHT) press(KEY_CLICK_RIGHT);
+    if (held & ~buttons & MOUSE_BUTTON_MIDDLE) press(KEY_CLICK_MIDDLE);
     down[KEY_CLICK_LEFT] = (unsigned char)(!(held & MOUSE_BUTTON_LEFT) ? 0 : down[KEY_CLICK_LEFT] == 2 ? 2 : 1);
     down[KEY_CLICK_RIGHT] = (unsigned char)(!(held & MOUSE_BUTTON_RIGHT) ? 0 : down[KEY_CLICK_RIGHT] == 2 ? 2 : 1);
     buttons = held;
@@ -276,6 +299,10 @@ void input_tick(struct Input* in){
   in->pressed = latched;
   in->slot = chosen;
   in->scroll = wheel;
+  in->key = sand_on || input_pages ? input_key() : 0;
+  in->cross = (down[KEY_RIGHT] != 0) | (down[KEY_LEFT] != 0) << 1 | (down[KEY_DOWN] != 0) << 2 | (down[KEY_UP] != 0) << 3;
+  in->point_x = px.at >> 1;
+  in->point_y = py.at >> 1;
   latched = 0;
   chosen = 0;
   wheel = 0;

@@ -56,6 +56,13 @@ static struct Ring* ring_new(int reach){
   return r;
 }
 
+void rings_shift(int dx, int dz){
+  for (int i = 0; i < RINGS_MAX; ++i){
+    rings[i].x -= dx;
+    rings[i].z -= dz;
+  }
+}
+
 void ring_here(int reach){
   if (!on) return;
   /* Who is weak is not heard far. */

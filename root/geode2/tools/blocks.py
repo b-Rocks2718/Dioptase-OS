@@ -312,7 +312,7 @@ def write_header(path):
 def write_table(path):
     """blocks.c: struct Block for each (geo.h)."""
     at = tiles()[0]
-    out = [HEAD, '#include "geo.h"', "", "struct Block g_blocks[256] = {"]
+    out = [HEAD, '#include "geo.h"', "", "struct Block story_blocks[256] = {"]
     for b in BLOCKS:
         names = [n or "=missing" for n in (b.top, b.side, b.bottom)]
         many = sum(1 << i for i, n in enumerate(names) if n[0] != "=")
