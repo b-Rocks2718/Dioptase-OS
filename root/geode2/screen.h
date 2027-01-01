@@ -8,4 +8,7 @@
 void screen_open(void);
 void screen_close(void);
 
+/* Text that the system has written over the picture goes away. */
+void screen_wipe(void);
+
 #endif

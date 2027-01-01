@@ -153,9 +153,9 @@ void audio_levels(int music, int effects);
 #define SFX_CLAP 94                  /* dry handclap in a vast hall */
 #define SFX_CHOIR_FAIL 95            /* soft falling chord on a wrong choir bell */
 
-/* Transitions and free play. */
+/* Ways between worlds, and the hours. */
 #define SFX_TRAVEL 96                /* falling through a hole into another world */
-#define SFX_TIME_TURN 97             /* hours flying by in free play time-lapse */
+#define SFX_TIME_TURN 97             /* hours that fly by; nothing plays it any more */
 
 /* Drops of light, great calls, lamp travel, Listener, Works hand, and bodies. */
 #define SFX_DROP_0 98                /* gentle drop of light landing on glass (4 variants) */
@@ -183,7 +183,91 @@ void audio_levels(int music, int effects);
 #define SFX_FLOAT_CARRIES 120        /* final float: buoyant chord that says it carries */
 #define SFX_QUEEN_DRINK 121          /* the queen of the moths: long, deep draughts of light */
 
-#define SFX_COUNT 122
+/* Fights in the sandbox: weapons first, then who one fights: the signs last as long as the signs
+ * themselves. */
+#define SFX_SWISH 122                /* a blade through the air */
+#define SFX_SWISH_HEAVY 123          /* a hammer, a great turn */
+#define SFX_HIT 124                  /* a blow lands on something soft */
+#define SFX_HIT_HARD 125             /* on something that is stone or shell */
+#define SFX_GLANCE 126               /* it does nothing: a hard, high ring */
+#define SFX_COUNTER 127              /* in the last moment of a sign: a bell of steel */
+#define SFX_DODGE 128                /* a dash aside */
+#define SFX_GATHERED 129             /* a heavy blow is ready */
+#define SFX_BOW_DRAW 130             /* the string goes back */
+#define SFX_BOW_LOOSE 131            /* and lets go */
+#define SFX_ARROW_HIT 132            /* an arrow sticks */
+#define SFX_THUMP 133                /* a hammer on the ground */
+#define SFX_SKITTER_SIGN 134         /* dry clicks, faster and higher */
+#define SFX_SKITTER_LEAP 135         /* a hiss and a click */
+#define SFX_GLOOM_SIGN 136           /* a hum that is drawn long */
+#define SFX_GLOOM_DART 137           /* a gust */
+#define SFX_PUFF_CROSS 138           /* a small angry huff */
+#define SFX_PUFF_AIR 139             /* it fills with a squeak */
+#define SFX_PUFF_BURST 140           /* and bursts */
+#define SFX_WING_CRY 141             /* a cry that climbs */
+#define SFX_WING_DIVE 142            /* wind in the skin of its wings */
+#define SFX_SPINDLE_EYE 143          /* glass that is rubbed, higher and higher */
+#define SFX_SPINDLE_BOLT 144         /* a bolt of light leaves it */
+#define SFX_CLOD_RISE 145            /* blocks grind out of the ground */
+#define SFX_CLOD_ARMS 146            /* a groan of stone, upwards */
+#define SFX_CLOD_SLAM 147            /* both arms on the ground */
+#define SFX_THORN_SNORT 148          /* a deep snort */
+#define SFX_THORN_CRASH 149          /* shell against a wall */
+#define SFX_GNAW_LAUGH 150           /* a thief is pleased with itself */
+#define SFX_MOB_BURSTS 151           /* somebody small is gone */
+#define SFX_NEST 152                 /* a nest throbs: somebody is about to come out */
+#define SFX_WHISTLE 153              /* two notes on two fingers */
+#define SFX_STILL_RAISE 154          /* a stone arm goes up, right behind one */
+#define SFX_FURROW_RUNS 155          /* something runs under the sand */
+#define SFX_FURROW_TURNS 156         /* the sand turns */
+#define SFX_FURROW_BREAKS 157        /* it breaks out */
+#define SFX_SHARD_CURLS 158          /* crystal grinds on crystal, upwards */
+#define SFX_SHARD_SHOTS 159          /* eight spines at once */
+#define SFX_ICE_SNORT 160            /* breath through glass */
+#define SFX_ICE_RUN 161              /* hooves on ice */
+#define SFX_ICE_STAMP 162            /* both hooves, and the ground breaks */
+#define SFX_BOG_CURLS 163            /* a wet leaf curls */
+#define SFX_BOG_SNAP 164             /* and shuts */
+#define SFX_HOUND_BARK 165           /* coal that barks */
+#define SFX_HOUND_SIGN 166           /* a growl that climbs */
+#define SFX_HOUND_BITE 167           /* it leaps */
+#define SFX_SLAG_LADLE 168           /* iron is filled */
+#define SFX_SLAG_THROWS 169          /* and emptied */
+#define SFX_SLAG_LIFTS 170           /* a foot of iron goes up */
+#define SFX_WISP_TOLL 171            /* the mother draws breath */
+#define SFX_WISP_BORN 172            /* new lights */
+#define SFX_WISP_DIMS 173            /* she goes dark */
+#define SFX_WISP_SIGN 174            /* a small light makes up its mind */
+#define SFX_CHOIR_LOW 175            /* a low note: over it */
+#define SFX_CHOIR_HIGH 176           /* a high one: under it */
+#define SFX_SAIL_CREAKS 177          /* cloth and hooks overhead */
+#define SFX_ECHO_FORMS 178           /* somebody has your steps */
+#define SFX_ECHO_LIFTS 179           /* and your blade */
+/* Additional sandbox combat, body, and creature voices. */
+#define SFX_SPEAR_THRUST 180         /* a spear lunging straight through the air */
+#define SFX_HIT_STONE 181            /* a weapon striking solid stone or crystal armour */
+#define SFX_PLAYER_HURT 182          /* one's own body taking a blow */
+#define SFX_HEARTBEAT 183            /* low-health double pulse (below two crystals) */
+#define SFX_LANTERN_SIGN 184         /* lanternjaw: flickering underwater lure and intake */
+/* Sandbox fixtures, crafting, food, and weather. */
+#define SFX_DOOR_OPEN 185            /* wooden door creaking open and unlatching */
+#define SFX_DOOR_CLOSE 186           /* wooden door swinging shut with a solid latch */
+#define SFX_CHEST_OPEN 187           /* strongbox lid lifting with an iron clasp */
+#define SFX_CHEST_CLOSE 188          /* strongbox lid shutting */
+#define SFX_KILN_USE 189             /* kiln draft whooshing over hot coals */
+#define SFX_CRAFT 190                /* working wood or stone at a bench or by hand */
+#define SFX_CRAFT_FORGE 191          /* ringing metal strike at an anvil or kiln */
+#define SFX_EAT 192                  /* biting and chewing food */
+#define SFX_DRINK 193                /* drinking dew or a draught */
+#define SFX_THUNDER 194              /* distant rolling thunderclap */
+/* Dedicated sandbox creature and Dynamo voices (distinct from story effects). */
+#define SFX_WING_VOICE 195           /* nightwing: soft low nocturnal bird call overhead */
+#define SFX_SKITTER_VOICE 196        /* skitter: dry plated clicks and carapace rasp */
+#define SFX_DYNAMO_DOWN 197          /* Dynamo running down: hum sinking in steps, settling metal */
+#define SFX_DYNAMO_SHIFT 198         /* Dynamo changing phase: heavy stepped gear and brass lock */
+#define SFX_DYNAMO_CHARGE 199        /* Dynamo charging coils: stepped brass buzz and arc */
+
+#define SFX_COUNT 200
 
 void audio_effect(int sound, int loud);
 
@@ -204,7 +288,14 @@ void audio_effect(int sound, int loud);
 #define MOMENT_PICK 8                /* a new pick is gained */
 #define MOMENT_HURT 9                /* player hurt: lamp shrinks */
 #define MOMENT_LAMP_OUT 10           /* player's lamp goes out */
-#define MOMENT_COUNT 11
+/* Sandbox milestone figures. */
+#define MOMENT_SAND_HEART 11         /* a guardian's heart is won (5.2 s) */
+#define MOMENT_SAND_GATE 12          /* a world gate opens (4.6 s) */
+#define MOMENT_SAND_STAR 13          /* the first star metal is found (3.8 s) */
+#define MOMENT_SAND_RECIPE 14        /* something new can be made (1.3 s) */
+#define MOMENT_SAND_SLEEP 15         /* falling asleep in a bed (2.5 s) */
+#define MOMENT_SAND_WAKE 16          /* waking to morning (2.6 s) */
+#define MOMENT_COUNT 17
 
 void audio_moment(int moment, int world);
 
@@ -241,7 +332,25 @@ void audio_moment(int moment, int world);
 #define MUSIC_MEETING 17             /* 2 layers: final meeting */
 #define MUSIC_END_ONE 18             /* 1 layer: solo ending, plays once (60 s) */
 #define MUSIC_END_ALL 19             /* 1 layer: eight-voice ending, plays once (90 s) */
-#define MUSIC_COUNT 20
+/* Sandbox world music (one-shot pieces separated by long silences). */
+#define MUSIC_SAND_MORNING 20        /* surface sunrise and early morning */
+#define MUSIC_SAND_DAY 21            /* surface open day */
+#define MUSIC_SAND_EVENING 22        /* surface golden dusk */
+#define MUSIC_SAND_NIGHT 23          /* surface starlit night */
+#define MUSIC_SAND_CAVE 24           /* upper caves and halls */
+#define MUSIC_SAND_DEEP 25           /* deep rock below y 24 */
+#define MUSIC_SAND_WATER 26          /* sea and underwater drift */
+#define MUSIC_SAND_HIGH 27           /* high rocks, drifts, white crown */
+#define MUSIC_SAND_HOLLOW_GLOW 28    /* Hollow: glow forest and frost grotto */
+#define MUSIC_SAND_HOLLOW_EMBER 29   /* Hollow: ember coast and bone plain */
+#define MUSIC_SAND_HOLLOW_BELL 30    /* Hollow: bell canyon and old city */
+#define MUSIC_SAND_EDGE 31           /* the Edge: floating fragments around the dark star */
+/* Sandbox combat and guardian music (layered, loops cleanly during fights). */
+#define MUSIC_SAND_FIGHT 32          /* 2 layers: 0 danger near, 1 active fight */
+#define MUSIC_SAND_GUARD_SURFACE 33  /* 3 layers: Surface guardians, phases 1..3 */
+#define MUSIC_SAND_GUARD_HOLLOW 34   /* 3 layers: Hollow guardians, phases 1..3 */
+#define MUSIC_SAND_ECLIPSE 35        /* 3 layers: the Edge final fight, phases 1..3 */
+#define MUSIC_COUNT 36
 
 void audio_music(int piece);
 
@@ -278,7 +387,10 @@ int audio_dry(void);
 #define HUM_BELL_6 14
 #define HUM_BELL_7 15
 #define HUM_MOTE 16                  /* faint crystalline hum of a nearby mote */
-#define HUMS 17
+#define HUM_RAIN 17                  /* steady falling rain pattering overhead */
+#define HUM_EMBER_SEA 18             /* deep molten rumble of lava and ember seas */
+#define HUM_GLOW_VINE 19             /* soft luminous shimmer of Hollow glow vines */
+#define HUMS 20
 
 void audio_hum(int which, int near);
 

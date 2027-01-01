@@ -2,14 +2,17 @@
  * have passed, a picture; the title and the menu (menu.c) around it. */
 #include "../crt/sys.h"
 #include "game.h"
+#include "sand.h"
+#include "s_mob.h"
 #include "plat.h"
 #include "crew.h"
 #include "menu.h"
+#include "s_lore.h"
 
 #define TICKS_MOST 4                 /* ticks for one picture: below 15 a second time goes slower */
 
 static int last_refresh;
-int game_rate;
+int game_rate;                       /* 1: show pictures a second; 2: and what the window does */
 
 /* Last second's rate and busy time, then the last submitted sharing step. */
 static void show_rate(struct Frame* f){
@@ -37,6 +40,7 @@ static void show_rate(struct Frame* f){
   text[7] = (char)('0' + crew_detail());
   text[8] = 0;
   hud_text(f, 238, 4, text, 0);
+  if (sand_on && game_rate > 1) for (int i = 0; i < 3; ++i) hud_text(f, 4, 16 + i * 10, win_news(i), 0);
 }
 
 /* Refreshes since the last call, at least one. */
@@ -61,18 +65,20 @@ static void play(void){
     input_poll();
     for (int i = 0; i < n; ++i){
       input_tick(&in);
-      if ((in.pressed & IN_MENU) && !free_palette_open() && !book_open() && !home_spy_open()){
-        if (menu_pause()) return;
+      if ((in.pressed & IN_MENU) && !book_open() && !home_spy_open() && !pack_open() && !map_open() && !lore_open()){
+        if (menu_pause() && sand_may_leave()) return;
         input_calm();
         last_refresh = get_vga_frame_counter();
         break;
       }
       game_tick(&in);
+      if (game_rate && in.key == 'o') test_syscall(0);                 /* a profile can begin here */
     }
     struct Frame* f = crew_frame();
     game_draw(f);
     if (game_rate) show_rate(f);
     crew_draw();
+    if (sand_on && lore_wants()) lore_shot(crew_before());
     audio_turn();
   }
 }
@@ -179,14 +185,61 @@ void game_end(int which){
   play();
 }
 
+void game_sand(int seed, int X, int Z, int foes, int realm){
+  if (sand_new(SAND_SLOTS, "TEST", (unsigned)seed, foes ? SB_SURVIVAL : SB_CREATIVE, SB_NORMAL)) return;
+  if (foes >= 100){
+    game_rate = 1;
+    guard_try((foes - 100) / 10, foes % 10);
+  } else if (foes) mob_many(foes, X || Z || realm ? 100 : 0);
+  if (X || Z || realm) sand_travel(realm, X, 0, Z);
+  play();
+  crew_wait();
+  sand_leave();
+}
+
+/* The picture that the test of the endless world draws in every tick. */
+static void wander_draw(void){
+  struct Frame* f = crew_frame();
+  elapsed();
+  game_draw(f);
+  if (game_rate) show_rate(f);
+  crew_draw();
+}
+
+/* For tests: s_wander.c, with the workers and pictures of a real game. */
+int game_wander(int shifts, int seed){
+  if (sand_new(SAND_SLOTS, "TEST", (unsigned)seed, SB_CREATIVE, SB_NORMAL)) return -1;
+  wander_picture = wander_draw;
+  int bad = wander(shifts, (unsigned)seed, 0);
+  crew_wait();
+  sand_leave();
+  return bad;
+}
+
+void game_stroll(int seed, int X, int Z, int realm, int* out){
+  if (sand_new(SAND_SLOTS, "TEST", (unsigned)seed, SB_CREATIVE, SB_NORMAL)) return;
+  sand_travel(realm, X, 0, Z);
+  wander_picture = wander_draw;
+  static struct Input none;
+  for (int i = 0; i < 60; ++i) game_tick(&none);
+  stroll(600, out);
+  /* So that somebody can read it. */
+  for (int i = 0; i < 90 && !plat_interrupted; ++i) wander_draw();
+  crew_wait();
+  sand_leave();
+}
+
 void game_run(void){
   while (!plat_interrupted){
     int what = menu_title();
     if (what == MENU_QUIT) break;
-    if (what == MENU_FREE_NEW) free_new(menu_free_seed);
-    else if (what == MENU_FREE_GO_ON){
-      if (free_load()) free_new(menu_free_seed);
-    } else if (what == MENU_NEW) game_new(0);
+    if (what == MENU_SAND){
+      play();
+      crew_wait();
+      sand_leave();
+      continue;
+    }
+    if (what == MENU_NEW) game_new(0);
     else if (what == MENU_FIRST) game_new(1);
     else if (save_read() == 0){
       int x = st.x;

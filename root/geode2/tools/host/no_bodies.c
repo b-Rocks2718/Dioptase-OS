@@ -14,3 +14,8 @@ void crew_job(int job, int step, int pieces){
     else if (job == JOB_SHADE) tables_shade(i * 4, i * 4 + 4, step);
   }
 }
+
+/* Nor is there any far land. */
+void far_column(struct View* v, int heading, int length, unsigned short* out, unsigned short* deep, int row0, int row1, int deep_as){
+  if (v && heading == length && out && deep && row0 == row1 && deep_as) return;
+}

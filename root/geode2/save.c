@@ -7,8 +7,6 @@
 
 #define SAVE_MAGIC 0x32564547        /* "GEV2" */
 #define SAVE_NAME "/geode2/save.dat"
-#define FREE_SAVE_NAME "/geode2/free.dat"
-#define FREE_EDITS_NAME "/geode2/free_world.dat"
 
 struct State st;
 
@@ -47,10 +45,6 @@ void save_edits_write(int world){
   for (int i = 0; i < g_edit_count; ++i) buffer[3 + i] = list[i];
   int words = 3 + g_edit_count + seeds + loose;
   buffer[words] = sum_of(buffer, words);
-  if (st.free){
-    plat_write_file(FREE_EDITS_NAME, buffer, (words + 1) * 4);
-    return;
-  }
   name_for(world);
   plat_write_file(edits_name, buffer, (words + 1) * 4);
 }
@@ -60,10 +54,8 @@ void save_edits_read(int world){
   bodies_words = 0;
   sim_seeds_in(NULL, 0);
   if (get_buffer()) return;
-  char* path = edits_name;
-  if (st.free) path = FREE_EDITS_NAME;
-  else name_for(world);
-  int bytes = plat_read_file(path, buffer, BUFFER_WORDS * 4);
+  name_for(world);
+  int bytes = plat_read_file(edits_name, buffer, BUFFER_WORDS * 4);
   int words = bytes / 4 - 1;
   if (words < 3 || buffer[0] > EDITS_MAX || buffer[1] > SEEDS_MAX || buffer[2] > BODY_SAVE_WORDS || words != (int)(buffer[0] + buffer[1] + buffer[2]) + 3) return;
   if (sum_of(buffer, words) != buffer[words]) return;
@@ -89,7 +81,7 @@ int save_write(void){
   st.yaw = pl.yaw;
   st.pitch = pl.pitch;
   save_edits_write(st.world);
-  return plat_write_file(st.free ? FREE_SAVE_NAME : SAVE_NAME, &st, sizeof(struct State));
+  return plat_write_file(SAVE_NAME, &st, sizeof(struct State));
 }
 
 int save_exists(void){
@@ -100,26 +92,6 @@ int save_exists(void){
 int save_read(void){
   if (!save_exists()) return -1;
   return plat_read_file(SAVE_NAME, &st, sizeof(struct State)) == sizeof(struct State) ? 0 : -1;
-}
-
-int save_free_exists(void){
-  static struct State other;
-  return plat_read_file(FREE_SAVE_NAME, &other, sizeof(struct State)) == sizeof(struct State) && other.magic == SAVE_MAGIC && other.bytes == sizeof(struct State) && other.free;
-}
-
-int save_free_read(void){
-  if (!save_free_exists()) return -1;
-  return plat_read_file(FREE_SAVE_NAME, &st, sizeof(struct State)) == sizeof(struct State) ? 0 : -1;
-}
-
-void save_free_new(int seed){
-  unsigned none[1];
-  none[0] = 0;
-  if (plat_exists(FREE_EDITS_NAME)) plat_write_file(FREE_EDITS_NAME, none, 4);
-  unsigned char* p = (unsigned char*)&st;
-  for (int i = 0; i < (int)sizeof(struct State); ++i) p[i] = 0;
-  st.free = 1;
-  st.free_seed = seed;
 }
 
 void save_new(void){

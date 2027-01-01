@@ -57,6 +57,26 @@ MODULE_ORDER = [
     "props_more",
     "ending_figures",
     "home_props",
+    # The sandbox's; new ones at the end.
+    "sand_shells",
+    "sand_dark",
+    "sand_wild",
+    "sand_table",
+    "sand_beasts",
+    "sand_fixtures",
+    "sand_root",
+    "sand_signs",
+    "sand_wyrm",
+    "sand_gale",
+    "sand_dynamo",
+    "sand_lands",
+    "sand_hollow",
+    "sand_bells",
+    "sand_kiln",
+    "sand_prism",
+    "sand_umbra",
+    "sand_eclipse",
+    "sand_heart",
 ]
 
 

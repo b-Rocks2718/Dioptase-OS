@@ -7,6 +7,7 @@
  * answered by every bell of its pitch near enough, and brittle crystal of its pitch
  * breaks. */
 #include "game.h"
+#include "sand.h"
 #include "plat.h"
 
 /* ---- embers and steam ---- */
@@ -179,7 +180,7 @@ static void explode(int cx, int cy, int cz){
   noise(x0, y0, z0, 255);
   g_quake = 50;
   int far = fx_near_hypot(fx_near_hypot(pl.x - x0, pl.z - z0), pl.y + FIX_ONE - y0);
-  if (far < 6 << FIX_SHIFT) player_hurt((6 << FIX_SHIFT) - far, x0, z0, 15000);
+  if (far < 6 << FIX_SHIFT && !(sand_on && power(HEART_RED))) player_hurt((6 << FIX_SHIFT) - far, x0, z0, 15000);
 }
 
 /* Count down lit blast charges with sparks and detonate each once its fuse expires. */
@@ -291,6 +292,53 @@ void heat_clear(void){
   fire_count = 0;
   charge_count = 0;
   for (int i = 0; i < RINGS_MAX; ++i) rings[i].state = 0;
+}
+
+/* Fires and charges, when a tile goes or the window moves. */
+static int fires_out(struct Fire* list, int count, int x0, int z0){
+  for (int i = 0; i < count; ++i){
+    if (list[i].x < x0 || list[i].z < z0 || list[i].x >= x0 + TILE_CELLS || list[i].z >= z0 + TILE_CELLS) continue;
+    count -= 1;
+    list[i] = list[count];
+    i -= 1;
+  }
+  return count;
+}
+
+static void fires_shift(struct Fire* list, int count, int dx, int dz){
+  for (int i = 0; i < count; ++i){
+    list[i].x = (unsigned char)(list[i].x - dx);
+    list[i].z = (unsigned char)(list[i].z - dz);
+  }
+}
+
+void heat_tile_out(int x0, int z0){
+  for (int i = 0; i < ember_count; ++i){
+    struct Ember* e = &embers[i];
+    if (e->x < x0 || e->z < z0 || e->x >= x0 + TILE_CELLS || e->z >= z0 + TILE_CELLS) continue;
+    ember_count -= 1;
+    embers[i] = embers[ember_count];
+    i -= 1;
+  }
+  fire_count = fires_out(fires, fire_count, x0, z0);
+  charge_count = fires_out(charges, charge_count, x0, z0);
+  for (int i = 0; i < RINGS_MAX; ++i){
+    struct Ring* r = &rings[i];
+    if (r->x >= x0 && r->z >= z0 && r->x < x0 + TILE_CELLS && r->z < z0 + TILE_CELLS) r->state = 0;
+  }
+}
+
+void heat_shift(int dx, int dz){
+  for (int i = 0; i < ember_count; ++i){
+    embers[i].x = (unsigned char)(embers[i].x - dx);
+    embers[i].z = (unsigned char)(embers[i].z - dz);
+  }
+  fires_shift(fires, fire_count, dx, dz);
+  fires_shift(charges, charge_count, dx, dz);
+  for (int i = 0; i < RINGS_MAX; ++i){
+    rings[i].x = (unsigned char)(rings[i].x - dx);
+    rings[i].z = (unsigned char)(rings[i].z - dz);
+  }
 }
 
 void heat_changed(int x, int y, int z, int type){

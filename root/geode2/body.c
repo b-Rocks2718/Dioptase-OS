@@ -5,8 +5,11 @@
  * is a float for every eight other blocks, hangs if that is just so, and sinks if there
  * are fewer. Fans on it push it. It stops at whatever is solid. */
 #include "game.h"
+#include "sand.h"
 #include "body.h"
 #include "plat.h"
+
+static int body_meets(struct Body* b, int px, int py, int pz);
 
 struct Body* bodies;
 #define LOOSE_MOST 1200
@@ -20,6 +23,9 @@ struct Body* bodies;
 #define FLOAT_LIGHT 0xFAC            /* their sparks when they carry, and when they do not */
 #define FLOAT_WEAK 0x66C
 #define HOLD_LIGHT 0x6BF             /* and what a ship that is being built is held by */
+#define WAITING_MOST 64              /* ships that wait outside the window in one realm; what is more becomes blocks */
+#define WAITING_HEAD 2               /* words before one of them: where the window was */
+#define NEARER (24 << FIX_SHIFT)     /* one that comes back takes the room of one that is farther away than this */
 
 int body_ray_x;
 int body_ray_y;
@@ -394,6 +400,38 @@ void body_from_marks(void){
   }
 }
 
+int body_new(int w, int h, int d){
+  int which = body_free();
+  if (which < 0 || w > BODY_W || h > BODY_H || d > BODY_D) return -1;
+  struct Body* b = &bodies[which];
+  for (int i = 0; i < BODY_CELLS; ++i) b->vox[i] = 0;
+  b->kind = BODY_LOOSE;
+  b->w = w;
+  b->d = d;
+  b->h = h;
+  b->yaw = 0;
+  b->vx = 0;
+  b->vy = 0;
+  b->vz = 0;
+  b->turn = 0;
+  b->a = 0;
+  b->b = 0;
+  b->deck = 0;
+  b->from = 0;
+  return which;
+}
+
+int body_ready(int which, int x, int y, int z){
+  struct Body* b = &bodies[which];
+  if (body_meets(b, x, y, z)) return 0;
+  b->x = x;
+  b->y = y;
+  b->z = z;
+  weigh(b);
+  b->used = 1;
+  return 1;
+}
+
 /* ---- from the world into a body's axes, and back ---- */
 
 /* A point in the body's own blocks, 16.16: (0, 0, 0) is the corner of its box. */
@@ -707,6 +745,21 @@ static int waits(struct Body* b){
   return fx_clamp(off >> 4, -WAIT_PACE, WAIT_PACE);
 }
 
+/* What has a helm and no floats swims, in the sandbox: how fast it has to go up or down to lie
+ * in the water as deep as half a block; without water it falls. */
+#define DRAUGHT 40000                /* so much of it is under water */
+#define ROWS 4                       /* it is as fast as a ship with this for its fans */
+static int swims(struct Body* b){
+  int x = b->x >> FIX_SHIFT;
+  int z = b->z >> FIX_SHIFT;
+  int y = (b->y + DRAUGHT) >> FIX_SHIFT;
+  int over = 0;
+  while (over < 4 && world_get(x, y + over, z) == BLOCK_WATER) over += 1;
+  if (!over && world_get(x, y - 1, z) != BLOCK_WATER) return -2600;
+  int off = ((y + over) << FIX_SHIFT) - DRAUGHT - b->y;
+  return fx_clamp(off >> 4, -2600, 2600) + (fx_sin(g_ticks * 14 & ANGLE_MASK) >> 8);
+}
+
 /* Float, sink and sail. */
 static void loose_tick(struct Body* b){
   int lift = lift_of(b);
@@ -716,11 +769,13 @@ static void loose_tick(struct Body* b){
   /* A ship lies still until somebody at its helm wants to go somewhere; each fan
    * with a free outlet adds speed (0 -> 1, 1 -> 3, 2 -> 5, 3+ -> 7). */
   if (b->helm){
-    int fans = b->fans ? fx_min(b->fans * 2 + 1, 7) : 1;
+    int raft = sand_on && !b->floats;
+    int fans = raft ? ROWS : b->fans ? fx_min(b->fans * 2 + 1, 7) : 1;
     want_x = b->go_x * fans >> 1;
     want_z = b->go_z * fans >> 1;
     if (!b->go_x && !b->go_y && !b->go_z) b->go_y = waits(b);
     if (lift >= -4) want_y = b->go_y ? b->go_y : fx_sin(g_ticks * 12) >> 9;
+    if (raft) want_y = swims(b);
     b->go_x = 0;
     b->go_y = 0;
     b->go_z = 0;
@@ -741,8 +796,93 @@ static void loose_tick(struct Body* b){
   if (b->y < -(BODY_H << FIX_SHIFT)) b->used = 0;
 }
 
+/* ---- the endless world ---- */
+
+/* Floats and helms that have come up with their tile and may belong to something loose. */
+#define WAKING_MAX 48
+static int waking_x[WAKING_MAX];
+static int waking_y[WAKING_MAX];
+static int waking_z[WAKING_MAX];
+static int waking;
+
+void body_before_shift(int dx, int dz){
+  /* The columns that stay, in the window as it is. */
+  int lo_x = fx_max(dx, 0) << FIX_SHIFT;
+  int hi_x = (WORLD_W + fx_min(dx, 0)) << FIX_SHIFT;
+  int lo_z = fx_max(dz, 0) << FIX_SHIFT;
+  int hi_z = (WORLD_W + fx_min(dz, 0)) << FIX_SHIFT;
+  for (int i = 0; i < BODIES_MAX; ++i){
+    struct Body* b = &bodies[i];
+    int half_x = (b->w << FIX_SHIFT) / 2;
+    int half_z = (b->d << FIX_SHIFT) / 2;
+    if (!b->used || pl.on_body == i) continue;
+    if (b->x - half_x < lo_x || b->x + half_x > hi_x || b->z - half_z < lo_z || b->z + half_z > hi_z) body_leave(i);
+  }
+}
+
+void body_shift(int dx, int dz){
+  for (int i = 0; i < BODIES_MAX; ++i){
+    bodies[i].x -= dx << FIX_SHIFT;
+    bodies[i].z -= dz << FIX_SHIFT;
+  }
+  for (int i = 0; i < held_count; ++i){
+    held_x[i] -= dx << FIX_SHIFT;
+    held_z[i] -= dz << FIX_SHIFT;
+  }
+  held_by[0] -= dx;
+  held_by[2] -= dz;
+  for (int i = 0; i < waking; ++i){
+    waking_x[i] -= dx;
+    waking_z[i] -= dz;
+  }
+}
+
+void body_tile_in(int slot, int x0, int z0){
+  int count;
+  unsigned* list = keep_tile(TILE_OF(win_x + x0), TILE_OF(win_z + z0), &count);
+  if (slot < 0) return;
+  for (int i = 0; i < count; ++i){
+    int type = KEPT_TYPE(list[i]);
+    if ((type != BLOCK_HELM && type != BLOCK_FLOAT) || waking == WAKING_MAX) continue;
+    waking_x[waking] = x0 + KEPT_CX(list[i]);
+    waking_y[waking] = KEPT_Y(list[i]);
+    waking_z[waking] = z0 + KEPT_CZ(list[i]);
+    waking += 1;
+  }
+}
+
+/* Are all tiles there that something at a place could reach into? */
+static int all_there(int x, int z){
+  for (int dz = -TILE_CELLS; dz <= TILE_CELLS; dz += TILE_CELLS){
+    for (int dx = -TILE_CELLS; dx <= TILE_CELLS; dx += TILE_CELLS) if (!win_ready(x + dx, z + dz)) return 0;
+  }
+  return 1;
+}
+
+static void come_back(int n);
+
+/* One of those that are waking in each tick. */
+static void wake_one(void){
+  int i = g_ticks % fx_max(waking, 1);
+  if (i >= waking) return;
+  int x = waking_x[i];
+  int y = waking_y[i];
+  int z = waking_z[i];
+  int out = x < 0 || z < 0 || x >= WORLD_W || z >= WORLD_W;
+  if (!out && !all_there(x, z)) return;
+  waking -= 1;
+  waking_x[i] = waking_x[waking];
+  waking_y[i] = waking_y[waking];
+  waking_z[i] = waking_z[waking];
+  if (out) return;
+  int type = world_get(x, y, z);
+  if ((type == BLOCK_HELM || type == BLOCK_FLOAT) && collect(x, y, z)) cut_out(BODY_LOOSE);
+}
+
 void body_tick(void){
   if (held_time > 0) held_time -= 1;
+  if (waking) wake_one();
+  if (sand_on) come_back(g_ticks % WAITING_MOST);
   for (int i = 0; i < BODIES_MAX; ++i){
     struct Body* b = &bodies[i];
     moved_x[i] = 0;
@@ -793,6 +933,27 @@ void body_land(int which){
 
 /* A body in the file: these words, then its box four blocks to a word. */
 #define SAVED_HEAD 12
+static int words_for(struct Body* b){ return SAVED_HEAD + b->w * b->d * b->h / 4 + 1; }
+
+static void words_of(struct Body* b, unsigned* out){
+  int cells = b->w * b->d * b->h;
+  unsigned char* to = (unsigned char*)(out + SAVED_HEAD);
+  int n = 0;
+  out[0] = (unsigned)(b->used | b->kind << 8 | b->from << 16);
+  out[1] = (unsigned)b->w;
+  out[2] = (unsigned)b->d;
+  out[3] = (unsigned)b->h;
+  out[4] = (unsigned)b->x;
+  out[5] = (unsigned)b->y;
+  out[6] = (unsigned)b->z;
+  out[7] = (unsigned)b->yaw;
+  out[8] = (unsigned)b->b;
+  out[9] = (unsigned)cells;
+  out[10] = (unsigned)b->deck;
+  out[11] = 0;
+  for (int z = 0; z < b->d && cells; ++z) for (int x = 0; x < b->w; ++x) for (int y = 0; y < b->h; ++y) to[n++] = BODY_AT(b, x, y, z);
+}
+
 int body_save(unsigned* out, int most){
   int at = 0;
   /* The slot of a landed body can already hold another one. Record
@@ -809,24 +970,9 @@ int body_save(unsigned* out, int most){
   for (int i = 0; i < BODIES_MAX; ++i){
     struct Body* b = &bodies[i];
     if (!b->used) continue;
-    int cells = b->w * b->d * b->h;
-    if (at + SAVED_HEAD + cells / 4 + 1 > most) break;
-    out[at] = (unsigned)(b->used | b->kind << 8 | b->from << 16);
-    out[at + 1] = (unsigned)b->w;
-    out[at + 2] = (unsigned)b->d;
-    out[at + 3] = (unsigned)b->h;
-    out[at + 4] = (unsigned)b->x;
-    out[at + 5] = (unsigned)b->y;
-    out[at + 6] = (unsigned)b->z;
-    out[at + 7] = (unsigned)b->yaw;
-    out[at + 8] = (unsigned)b->b;
-    out[at + 9] = (unsigned)cells;
-    out[at + 10] = (unsigned)b->deck;
-    out[at + 11] = 0;
-    unsigned char* to = (unsigned char*)(out + at + SAVED_HEAD);
-    int n = 0;
-    for (int z = 0; z < b->d && cells; ++z) for (int x = 0; x < b->w; ++x) for (int y = 0; y < b->h; ++y) to[n++] = BODY_AT(b, x, y, z);
-    at += SAVED_HEAD + cells / 4 + 1;
+    if (at + words_for(b) > most) break;
+    words_of(b, out + at);
+    at += words_for(b);
   }
   return at;
 }
@@ -870,6 +1016,83 @@ void body_load(unsigned* in, int words){
   }
 }
 
+/* ---- ships that wait ----
+ *
+ * A ship outside the window is a list of words (keep.h), just as it lay there: in front of a body in
+ * the file stands where the window was. With its place it comes back. Turned into blocks of the
+ * world it would lose what stands in the water, and hang fast at the shore. */
+
+void body_leave(int which){
+  struct Body* b = &bodies[which];
+  int count = 0;
+  int n = 0;
+  while (n < WAITING_MOST && keep_list(LIST_SHIPS + n, &count) && count) n += 1;
+  unsigned* to = n < WAITING_MOST && b->kind == BODY_LOOSE ? keep_list_new(LIST_SHIPS + n, WAITING_HEAD + words_for(b)) : NULL;
+  if (!to){
+    body_land(which);
+    return;
+  }
+  to[0] = (unsigned)win_x;
+  to[1] = (unsigned)win_z;
+  words_of(b, to + WAITING_HEAD);
+  b->used = 0;
+}
+
+/* The one that is farthest from the player, if a nearer one needs its room: it waits instead. */
+static void make_room(int near){
+  int far = -1;
+  int most = near + NEARER;
+  for (int i = 0; i < BODIES_MAX; ++i){
+    struct Body* b = &bodies[i];
+    int d = fx_near_hypot(b->x - pl.x, b->z - pl.z);
+    if (!b->used) return;
+    if (pl.on_body == i || b->kind != BODY_LOOSE || d < most) continue;
+    far = i;
+    most = d;
+  }
+  if (far >= 0) body_leave(far);
+}
+
+/* A list whose ship is in the window again gives it back. */
+static void come_back(int n){
+  int count;
+  unsigned* list = keep_list(LIST_SHIPS + n, &count);
+  if (!list || count <= WAITING_HEAD + SAVED_HEAD) return;
+  unsigned* h = list + WAITING_HEAD;
+  int x = (int)list[0] + ((int)h[4] >> FIX_SHIFT) - win_x;
+  int z = (int)list[1] + ((int)h[6] >> FIX_SHIFT) - win_z;
+  int half = fx_max((int)h[1], (int)h[2]) / 2 + 1;
+  if (x < half || z < half || x >= WORLD_W - half || z >= WORLD_W - half || !all_there(x, z)) return;
+  make_room(fx_near_hypot((x << FIX_SHIFT) - pl.x, (z << FIX_SHIFT) - pl.z));
+  int which = body_free();
+  if (which < 0) return;
+  /* (make_room may have moved the list.) */
+  list = keep_list(LIST_SHIPS + n, &count);
+  body_load(list + WAITING_HEAD, count - WAITING_HEAD);
+  bodies[which].x += ((int)list[0] - win_x) << FIX_SHIFT;
+  bodies[which].z += ((int)list[1] - win_z) << FIX_SHIFT;
+  keep_list_new(LIST_SHIPS + n, 0);
+}
+
+void body_return(void){ for (int n = 0; n < WAITING_MOST; ++n) come_back(n); }
+
+/* For tests: so many blocks of a kind are built into the ships here; or `waiting`: into those that wait
+ * in the realm (keep_realm). */
+int body_goods(int item, int waiting){
+  int n = 0;
+  for (int i = 0; i < BODIES_MAX && !waiting; ++i){
+    struct Body* b = &bodies[i];
+    for (int k = 0; k < BODY_CELLS && b->used; ++k) n += b->vox[k] == item;
+  }
+  for (int i = 0; i < WAITING_MOST && waiting; ++i){
+    int count;
+    unsigned* list = keep_list(LIST_SHIPS + i, &count);
+    unsigned char* box = (unsigned char*)(list + WAITING_HEAD + SAVED_HEAD);
+    for (int k = 0; count && k < (int)list[WAITING_HEAD + 9]; ++k) n += box[k] == item;
+  }
+  return n;
+}
+
 void body_steer(int which, int x, int y, int z){
   struct Body* b = &bodies[which];
   b->go_x = x;
@@ -902,6 +1125,7 @@ void body_draw(struct Frame* f){
     d->y = b->y;
     d->z = b->z;
     d->yaw = (b->yaw >> 4) & ANGLE_MASK;
+    d->flash = 0;
   }
   for (int i = 0; i < held_count && held_time > 0 && f->spots < SPOTS_MAX; ++i){
     struct Spot* p = &f->spot[f->spots++];

@@ -7,8 +7,8 @@
  * binary works identically on Dioptase (bcc) and x86/x86_64 host tools. */
 
 #define MUSIC_MAGIC 0x3247554D       /* "MUG2" */
-#define PIECES 24                    /* MUSIC_NONE..MUSIC_END_ALL plus spares */
-#define MOMENTS 12                   /* MOMENT_LAMP..MOMENT_LAMP_OUT plus spares */
+#define PIECES 40                    /* story pieces + sandbox world and combat pieces */
+#define MOMENTS 20                   /* story moments + sandbox milestone figures */
 #define TRACKS 9                     /* max synced layers per piece (Island uses 9) */
 #define NOTE_MAX 65536               /* ceiling on notes in music.dat */
 

@@ -475,6 +475,253 @@ static struct Part parts[] = {
   {SFX_FLOAT_CARRIES, 16, 205, 73, 73, 256, 22, 4, 170, 8},
   {SFX_FLOAT_CARRIES, 24, 220, 78, 78, 256, 20, 4, 175, 10},
 
+  /* Fights in the sandbox. A blow is a gust and then a thud with a crack on it; a glance only
+   * rings. */
+  {SFX_SWISH, 0, 24, 70, 92, 0, 50, 70, 430, 9},
+  {SFX_SWISH, 14, 18, 90, 74, 0, 60, 80, 290, 2},
+  {SFX_SWISH_HEAVY, 0, 46, 54, 78, 0, 60, 80, 380, 20},
+  {SFX_SWISH_HEAVY, 0, 44, 38, 46, 256, 50, 20, 200, 18},
+  {SFX_HIT, 0, 14, 52, 32, 256, 170, 15, 560, 1},
+  {SFX_HIT, 0, 10, 88, 66, 0, 90, 110, 420, 1},
+  {SFX_HIT, 3, 16, 64, 48, 0, 80, 90, 240, 1},
+  {SFX_HIT_HARD, 0, 13, 60, 40, 361, 230, 25, 480, 1},
+  {SFX_HIT_HARD, 0, 9, 98, 80, 0, 70, 90, 440, 1},
+  {SFX_HIT_HARD, 0, 18, 40, 30, 256, 130, 10, 420, 1},
+  {SFX_GLANCE, 0, 60, 96, 95, 706, 260, 20, 300, 1},
+  {SFX_GLANCE, 0, 44, 101, 101, 896, 180, 10, 190, 1},
+  {SFX_GLANCE, 0, 8, 106, 90, 0, 40, 60, 330, 1},
+  {SFX_COUNTER, 0, 150, 85, 85, 706, 240, 14, 330, 1},
+  {SFX_COUNTER, 3, 130, 92, 92, 706, 200, 12, 250, 1},
+  {SFX_COUNTER, 0, 20, 46, 28, 256, 190, 10, 560, 1},
+  {SFX_DODGE, 0, 34, 86, 62, 0, 60, 90, 470, 6},
+  {SFX_GATHERED, 0, 50, 85, 85, 896, 100, 8, 200, 1},
+  {SFX_GATHERED, 9, 60, 90, 90, 896, 90, 6, 200, 1},
+  {SFX_BOW_DRAW, 0, 72, 48, 61, 181, 260, 190, 230, 14},
+  {SFX_BOW_DRAW, 0, 66, 78, 89, 0, 42, 44, 140, 20},
+  {SFX_BOW_LOOSE, 0, 22, 55, 51, 256, 210, 30, 430, 1},
+  {SFX_BOW_LOOSE, 1, 26, 94, 76, 0, 60, 80, 260, 2},
+  {SFX_ARROW_HIT, 0, 11, 62, 52, 361, 170, 20, 380, 1},
+  {SFX_ARROW_HIT, 3, 26, 74, 74, 361, 90, 10, 130, 1},
+  {SFX_THUMP, 0, 60, 40, 22, 128, 260, 40, 640, 1},
+  {SFX_THUMP, 0, 50, 72, 46, 0, 110, 130, 460, 1},
+  {SFX_THUMP, 12, 60, 60, 50, 0, 90, 110, 240, 6},
+
+  /* Skitter: clicks that come faster until it leaps. */
+  {SFX_SKITTER_SIGN, 0, 7, 84, 82, 361, 170, 30, 260, 1},
+  {SFX_SKITTER_SIGN, 34, 7, 87, 85, 361, 170, 30, 280, 1},
+  {SFX_SKITTER_SIGN, 60, 7, 90, 88, 361, 180, 30, 300, 1},
+  {SFX_SKITTER_SIGN, 80, 7, 93, 91, 361, 190, 30, 320, 1},
+  {SFX_SKITTER_SIGN, 95, 24, 96, 103, 361, 210, 90, 320, 2},
+  {SFX_SKITTER_LEAP, 0, 26, 100, 84, 0, 60, 90, 330, 2},
+  {SFX_SKITTER_LEAP, 0, 10, 90, 78, 361, 180, 20, 260, 1},
+  /* Gloomling: like a finger on a glass that is empty. */
+  {SFX_GLOOM_SIGN, 0, 134, 50, 69, 256, 60, 20, 330, 40},
+  {SFX_GLOOM_SIGN, 20, 114, 57, 76, 512, 40, 60, 180, 60},
+  {SFX_GLOOM_DART, 0, 52, 60, 88, 0, 70, 90, 420, 6},
+  {SFX_GLOOM_DART, 0, 44, 69, 45, 256, 80, 20, 260, 3},
+  /* Puffcap: small, round and offended. */
+  {SFX_PUFF_CROSS, 0, 20, 62, 55, 256, 130, 60, 330, 2},
+  {SFX_PUFF_CROSS, 30, 26, 64, 52, 256, 150, 60, 350, 2},
+  {SFX_PUFF_CROSS, 0, 16, 84, 76, 0, 60, 70, 150, 3},
+  {SFX_PUFF_AIR, 0, 40, 60, 88, 256, 50, 10, 360, 3},
+  {SFX_PUFF_AIR, 10, 90, 92, 80, 0, 40, 60, 210, 8},
+  {SFX_PUFF_BURST, 0, 14, 80, 40, 256, 160, 10, 520, 1},
+  {SFX_PUFF_BURST, 0, 60, 88, 60, 0, 110, 130, 520, 1},
+  {SFX_PUFF_BURST, 10, 50, 74, 58, 0, 80, 100, 250, 5},
+  /* Nightwing: lower, rounder rising cry one looks up for, without piercing highs. */
+  {SFX_WING_CRY, 0, 175, 57, 69, 256, 38, 12, 310, 34},
+  {SFX_WING_CRY, 8, 165, 64, 76, 256, 18, 6, 150, 48},
+  {SFX_WING_CRY, 90, 85, 72, 79, 0, 55, 65, 110, 35},
+  {SFX_WING_DIVE, 0, 200, 62, 92, 0, 60, 60, 400, 120},
+  {SFX_WING_DIVE, 0, 190, 57, 74, 256, 40, 80, 170, 110},
+  /* Spindle: glass. */
+  {SFX_SPINDLE_EYE, 0, 156, 74, 98, 896, 14, 34, 260, 60},
+  {SFX_SPINDLE_EYE, 0, 156, 62, 86, 256, 20, 10, 200, 70},
+  {SFX_SPINDLE_BOLT, 0, 60, 98, 74, 896, 120, 20, 330, 1},
+  {SFX_SPINDLE_BOLT, 0, 30, 100, 78, 0, 50, 70, 200, 2},
+  /* Clodder: heavy felt subterranean rumble and shifting earth/stone as it rises. */
+  {SFX_CLOD_RISE, 0, 310, 28, 34, 256, 85, 50, 640, 48},
+  {SFX_CLOD_RISE, 0, 300, 42, 48, 0, 95, 110, 580, 44},
+  {SFX_CLOD_RISE, 80, 75, 38, 30, 181, 210, 50, 480, 6},
+  {SFX_CLOD_RISE, 175, 95, 35, 26, 181, 230, 45, 520, 6},
+  {SFX_CLOD_RISE, 140, 130, 56, 46, 0, 85, 105, 360, 18},
+  {SFX_CLOD_ARMS, 0, 150, 38, 55, 181, 330, 260, 400, 30},
+  {SFX_CLOD_ARMS, 0, 150, 58, 76, 0, 50, 60, 260, 40},
+  {SFX_CLOD_SLAM, 0, 110, 38, 20, 128, 340, 60, 590, 1},
+  {SFX_CLOD_SLAM, 0, 90, 76, 46, 0, 110, 130, 480, 1},
+  {SFX_CLOD_SLAM, 20, 160, 62, 72, 0, 80, 90, 240, 30},
+  /* Thornback. */
+  {SFX_THORN_SNORT, 0, 60, 44, 33, 128, 300, 160, 440, 5},
+  {SFX_THORN_SNORT, 0, 56, 72, 60, 0, 90, 110, 360, 5},
+  {SFX_THORN_SNORT, 84, 80, 47, 32, 128, 340, 160, 480, 5},
+  {SFX_THORN_SNORT, 84, 74, 76, 60, 0, 90, 110, 400, 5},
+  {SFX_THORN_CRASH, 0, 100, 42, 22, 128, 360, 60, 600, 1},
+  {SFX_THORN_CRASH, 0, 40, 74, 60, 361, 240, 40, 410, 1},
+  {SFX_THORN_CRASH, 0, 90, 86, 56, 0, 100, 130, 480, 1},
+  {SFX_THORN_CRASH, 30, 40, 66, 58, 361, 210, 40, 280, 1},
+  /* Gnawer: three short notes behind its teeth. */
+  {SFX_GNAW_LAUGH, 0, 14, 74, 78, 256, 160, 60, 260, 2},
+  {SFX_GNAW_LAUGH, 20, 14, 77, 81, 256, 160, 60, 260, 2},
+  {SFX_GNAW_LAUGH, 40, 24, 81, 74, 256, 170, 60, 270, 2},
+  {SFX_MOB_BURSTS, 0, 14, 58, 82, 256, 90, 5, 330, 1},
+  {SFX_MOB_BURSTS, 0, 40, 92, 66, 0, 90, 120, 380, 1},
+  {SFX_MOB_BURSTS, 8, 60, 90, 78, 896, 70, 6, 120, 2},
+  /* A nest: something turns over in something wet, twice. */
+  {SFX_NEST, 0, 60, 40, 50, 128, 200, 90, 380, 16},
+  {SFX_NEST, 0, 60, 62, 54, 0, 80, 100, 260, 18},
+  {SFX_NEST, 88, 80, 43, 56, 128, 230, 90, 440, 18},
+  {SFX_NEST, 88, 80, 66, 52, 0, 80, 100, 300, 20},
+  {SFX_WHISTLE, 0, 46, 88, 95, 256, 12, 4, 330, 5},
+  {SFX_WHISTLE, 0, 46, 100, 104, 0, 24, 24, 110, 5},
+  {SFX_WHISTLE, 56, 96, 95, 90, 256, 12, 4, 330, 5},
+  {SFX_WHISTLE, 56, 90, 104, 102, 0, 24, 24, 100, 5},
+  /* Those of one land each. */
+  {SFX_STILL_RAISE, 0, 200, 40, 59, 181, 330, 320, 420, 20},
+  {SFX_STILL_RAISE, 0, 200, 66, 80, 0, 50, 60, 330, 30},
+  {SFX_FURROW_RUNS, 0, 190, 52, 58, 0, 90, 110, 430, 50},
+  {SFX_FURROW_RUNS, 0, 180, 31, 35, 128, 260, 200, 280, 50},
+  {SFX_FURROW_TURNS, 0, 190, 58, 84, 0, 90, 110, 430, 70},
+  {SFX_FURROW_TURNS, 0, 190, 32, 45, 128, 280, 220, 380, 60},
+  {SFX_FURROW_BREAKS, 0, 110, 88, 60, 0, 110, 130, 600, 2},
+  {SFX_FURROW_BREAKS, 0, 100, 42, 26, 128, 340, 120, 560, 2},
+  {SFX_FURROW_BREAKS, 6, 110, 58, 47, 256, 210, 90, 300, 14},
+  {SFX_SHARD_CURLS, 0, 170, 74, 91, 896, 90, 180, 240, 40},
+  {SFX_SHARD_CURLS, 0, 170, 46, 58, 181, 300, 240, 300, 30},
+  {SFX_SHARD_SHOTS, 0, 60, 98, 88, 896, 180, 20, 400, 1},
+  {SFX_SHARD_SHOTS, 3, 60, 91, 82, 896, 160, 20, 330, 1},
+  {SFX_SHARD_SHOTS, 0, 40, 104, 84, 0, 60, 90, 430, 1},
+  {SFX_ICE_SNORT, 0, 80, 96, 80, 0, 70, 100, 420, 6},
+  {SFX_ICE_SNORT, 0, 90, 62, 50, 256, 150, 60, 320, 8},
+  {SFX_ICE_SNORT, 20, 90, 90, 86, 896, 60, 10, 140, 8},
+  {SFX_ICE_RUN, 0, 14, 74, 60, 361, 170, 30, 380, 1},
+  {SFX_ICE_RUN, 26, 14, 76, 62, 361, 170, 30, 380, 1},
+  {SFX_ICE_RUN, 52, 14, 75, 61, 361, 170, 30, 380, 1},
+  {SFX_ICE_RUN, 78, 14, 77, 63, 361, 170, 30, 380, 1},
+  {SFX_ICE_STAMP, 0, 70, 44, 26, 128, 300, 60, 640, 1},
+  {SFX_ICE_STAMP, 0, 110, 102, 80, 0, 60, 90, 430, 2},
+  {SFX_ICE_STAMP, 14, 130, 93, 84, 896, 170, 20, 300, 2},
+  {SFX_BOG_CURLS, 0, 120, 48, 60, 256, 180, 120, 340, 24},
+  {SFX_BOG_CURLS, 0, 120, 74, 86, 0, 80, 100, 220, 40},
+  {SFX_BOG_SNAP, 0, 24, 56, 34, 256, 200, 20, 600, 1},
+  {SFX_BOG_SNAP, 0, 50, 82, 56, 0, 110, 130, 460, 1},
+  /* Those of the Hollow. */
+  {SFX_HOUND_BARK, 0, 20, 62, 48, 256, 260, 90, 460, 1},
+  {SFX_HOUND_BARK, 0, 18, 80, 62, 0, 90, 110, 320, 1},
+  {SFX_HOUND_BARK, 30, 22, 60, 46, 256, 260, 90, 430, 1},
+  {SFX_HOUND_SIGN, 0, 126, 36, 58, 256, 300, 260, 400, 14},
+  {SFX_HOUND_SIGN, 0, 126, 62, 84, 0, 50, 60, 230, 30},
+  {SFX_HOUND_BITE, 0, 40, 66, 50, 256, 280, 60, 460, 2},
+  {SFX_HOUND_BITE, 0, 40, 92, 70, 0, 80, 100, 380, 3},
+  {SFX_SLAG_LADLE, 0, 60, 70, 82, 706, 230, 90, 300, 12},
+  {SFX_SLAG_LADLE, 0, 180, 40, 52, 128, 280, 220, 360, 40},
+  {SFX_SLAG_LADLE, 60, 120, 76, 92, 0, 60, 80, 260, 30},
+  {SFX_SLAG_THROWS, 0, 90, 60, 44, 706, 260, 30, 460, 1},
+  {SFX_SLAG_THROWS, 0, 100, 66, 88, 0, 80, 100, 430, 14},
+  {SFX_SLAG_LIFTS, 0, 160, 42, 58, 706, 200, 120, 400, 24},
+  {SFX_SLAG_LIFTS, 0, 160, 34, 40, 128, 320, 260, 380, 24},
+  /* Wisp-mother and wisps: slow, low, breathy luminous presence without sweeping warbles. */
+  {SFX_WISP_TOLL, 0, 290, 47, 48, 256, 22, 8, 240, 110},
+  {SFX_WISP_TOLL, 20, 270, 54, 54, 256, 14, 5, 185, 120},
+  {SFX_WISP_TOLL, 10, 280, 62, 65, 0, 65, 75, 175, 120},
+  {SFX_WISP_BORN, 0, 110, 61, 61, 896, 42, 6, 190, 16},
+  {SFX_WISP_BORN, 30, 120, 66, 66, 896, 38, 6, 185, 18},
+  {SFX_WISP_BORN, 62, 140, 69, 69, 896, 34, 6, 180, 20},
+  {SFX_WISP_BORN, 0, 150, 60, 56, 0, 65, 75, 140, 45},
+  {SFX_WISP_DIMS, 0, 280, 52, 49, 256, 24, 6, 235, 36},
+  {SFX_WISP_DIMS, 16, 280, 45, 42, 256, 20, 5, 220, 48},
+  {SFX_WISP_DIMS, 0, 260, 62, 50, 0, 70, 85, 170, 40},
+  {SFX_WISP_SIGN, 0, 115, 73, 74, 896, 36, 14, 210, 34},
+  {SFX_WISP_SIGN, 10, 105, 66, 66, 256, 18, 8, 150, 38},
+  {SFX_CHOIR_LOW, 0, 260, 45, 45, 256, 60, 90, 380, 60},
+  {SFX_CHOIR_LOW, 0, 260, 52, 52, 256, 50, 80, 300, 70},
+  {SFX_CHOIR_LOW, 0, 260, 33, 33, 128, 90, 60, 300, 60},
+  {SFX_CHOIR_HIGH, 0, 260, 76, 76, 256, 30, 50, 330, 60},
+  {SFX_CHOIR_HIGH, 0, 260, 81, 81, 256, 26, 44, 280, 70},
+  {SFX_CHOIR_HIGH, 0, 260, 88, 88, 256, 16, 24, 190, 80},
+  {SFX_SAIL_CREAKS, 0, 70, 56, 68, 181, 300, 220, 330, 8},
+  {SFX_SAIL_CREAKS, 72, 60, 60, 73, 181, 300, 220, 350, 8},
+  {SFX_SAIL_CREAKS, 0, 150, 78, 92, 0, 70, 90, 260, 60},
+  {SFX_ECHO_FORMS, 0, 220, 74, 50, 256, 40, 120, 300, 90},
+  {SFX_ECHO_FORMS, 0, 220, 92, 70, 0, 40, 50, 170, 100},
+  {SFX_ECHO_LIFTS, 0, 116, 57, 74, 256, 50, 120, 330, 70},
+  {SFX_ECHO_LIFTS, 0, 116, 64, 80, 0, 40, 40, 200, 80},
+  /* Additional sandbox combat, body, and creature voices. */
+  {SFX_SPEAR_THRUST, 0, 16, 86, 104, 0, 34, 48, 390, 3},
+  {SFX_SPEAR_THRUST, 2, 14, 72, 60, 361, 130, 20, 280, 1},
+  {SFX_HIT_STONE, 0, 12, 42, 32, 256, 160, 15, 480, 1},
+  {SFX_HIT_STONE, 0, 14, 90, 72, 0, 60, 85, 470, 1},
+  {SFX_HIT_STONE, 2, 24, 76, 72, 706, 210, 25, 280, 1},
+  {SFX_PLAYER_HURT, 0, 24, 48, 28, 256, 200, 20, 560, 1},
+  {SFX_PLAYER_HURT, 0, 18, 82, 58, 0, 95, 115, 420, 1},
+  {SFX_PLAYER_HURT, 4, 26, 62, 50, 181, 140, 30, 240, 2},
+  {SFX_HEARTBEAT, 0, 36, 36, 28, 256, 65, 12, 420, 4},
+  {SFX_HEARTBEAT, 2, 28, 52, 44, 0, 85, 100, 140, 6},
+  {SFX_HEARTBEAT, 46, 40, 34, 26, 256, 55, 10, 320, 5},
+  {SFX_HEARTBEAT, 48, 28, 48, 42, 0, 85, 100, 110, 6},
+  {SFX_LANTERN_SIGN, 0, 55, 86, 78, 896, 80, 15, 240, 8},
+  {SFX_LANTERN_SIGN, 42, 65, 80, 92, 896, 95, 20, 270, 12},
+  {SFX_LANTERN_SIGN, 10, 120, 52, 76, 0, 65, 85, 310, 70},
+  /* Sandbox fixtures, crafting, food, and weather. */
+  {SFX_DOOR_OPEN, 0, 48, 52, 61, 181, 300, 220, 250, 8},
+  {SFX_DOOR_OPEN, 0, 14, 78, 72, 361, 140, 20, 240, 1},
+  {SFX_DOOR_OPEN, 12, 32, 70, 78, 0, 60, 75, 130, 8},
+  {SFX_DOOR_CLOSE, 0, 34, 60, 50, 181, 260, 180, 200, 6},
+  {SFX_DOOR_CLOSE, 22, 18, 46, 34, 256, 150, 15, 420, 1},
+  {SFX_DOOR_CLOSE, 24, 14, 76, 64, 0, 75, 90, 260, 1},
+  {SFX_CHEST_OPEN, 0, 12, 82, 86, 706, 200, 30, 220, 1},
+  {SFX_CHEST_OPEN, 6, 46, 50, 62, 181, 280, 190, 270, 10},
+  {SFX_CHEST_OPEN, 14, 24, 68, 76, 0, 65, 80, 140, 6},
+  {SFX_CHEST_CLOSE, 0, 26, 58, 46, 361, 170, 25, 340, 2},
+  {SFX_CHEST_CLOSE, 14, 18, 42, 32, 256, 160, 15, 440, 1},
+  {SFX_CHEST_CLOSE, 18, 16, 80, 72, 706, 190, 25, 220, 1},
+  {SFX_KILN_USE, 0, 95, 58, 76, 0, 80, 105, 320, 18},
+  {SFX_KILN_USE, 10, 70, 42, 34, 256, 120, 30, 240, 12},
+  {SFX_KILN_USE, 36, 40, 92, 84, 0, 50, 70, 190, 4},
+  {SFX_CRAFT, 0, 14, 58, 50, 361, 150, 20, 320, 1},
+  {SFX_CRAFT, 18, 16, 64, 58, 361, 140, 18, 340, 1},
+  {SFX_CRAFT, 20, 28, 76, 76, 1024, 80, 8, 180, 1},
+  {SFX_CRAFT_FORGE, 0, 95, 81, 80, 706, 240, 18, 310, 1},
+  {SFX_CRAFT_FORGE, 0, 18, 48, 36, 256, 140, 15, 340, 1},
+  {SFX_CRAFT_FORGE, 16, 75, 96, 82, 0, 55, 75, 220, 4},
+  {SFX_EAT, 0, 18, 86, 74, 0, 75, 100, 310, 2},
+  {SFX_EAT, 0, 12, 54, 46, 361, 130, 20, 210, 1},
+  {SFX_EAT, 34, 20, 84, 70, 0, 80, 105, 320, 2},
+  {SFX_EAT, 34, 12, 52, 44, 361, 120, 20, 200, 1},
+  {SFX_EAT, 66, 22, 48, 36, 256, 45, 5, 190, 4},
+  {SFX_DRINK, 0, 30, 62, 74, 256, 30, 8, 220, 6},
+  {SFX_DRINK, 26, 34, 65, 79, 256, 28, 6, 230, 6},
+  {SFX_DRINK, 44, 95, 81, 86, 896, 65, 6, 175, 10},
+  {SFX_DRINK, 10, 55, 84, 94, 0, 55, 70, 140, 12},
+  {SFX_THUNDER, 0, 90, 72, 46, 0, 90, 120, 440, 6},
+  {SFX_THUNDER, 12, 340, 38, 22, 128, 320, 110, 540, 24},
+  {SFX_THUNDER, 40, 460, 52, 34, 0, 95, 125, 420, 45},
+  {SFX_THUNDER, 210, 480, 34, 20, 128, 260, 90, 380, 60},
+  /* Dedicated sandbox voices: nightwing idle, skitter clicks/rasp, Dynamo stepped machine. */
+  {SFX_WING_VOICE, 0, 95, 62, 67, 256, 24, 8, 250, 26},
+  {SFX_WING_VOICE, 68, 110, 67, 60, 256, 20, 6, 210, 24},
+  {SFX_WING_VOICE, 0, 115, 72, 68, 0, 50, 60, 85, 35},
+  {SFX_SKITTER_VOICE, 0, 7, 74, 70, 361, 160, 25, 250, 1},
+  {SFX_SKITTER_VOICE, 16, 6, 71, 68, 361, 150, 25, 210, 1},
+  {SFX_SKITTER_VOICE, 28, 8, 73, 69, 361, 165, 25, 230, 1},
+  {SFX_SKITTER_VOICE, 4, 34, 82, 74, 0, 70, 85, 195, 4},
+  {SFX_DYNAMO_DOWN, 0, 105, 45, 44, 128, 140, 90, 320, 12},
+  {SFX_DYNAMO_DOWN, 0, 16, 64, 58, 706, 180, 25, 220, 1},
+  {SFX_DYNAMO_DOWN, 96, 114, 40, 39, 128, 130, 85, 300, 10},
+  {SFX_DYNAMO_DOWN, 96, 18, 60, 54, 706, 190, 25, 240, 1},
+  {SFX_DYNAMO_DOWN, 200, 130, 35, 34, 128, 120, 70, 280, 10},
+  {SFX_DYNAMO_DOWN, 200, 24, 54, 46, 706, 200, 30, 260, 1},
+  {SFX_DYNAMO_DOWN, 316, 145, 30, 29, 128, 90, 30, 250, 14},
+  {SFX_DYNAMO_DOWN, 316, 36, 48, 40, 706, 210, 30, 280, 1},
+  {SFX_DYNAMO_DOWN, 320, 120, 68, 52, 0, 65, 85, 170, 12},
+  {SFX_DYNAMO_SHIFT, 0, 85, 38, 38, 128, 160, 100, 320, 8},
+  {SFX_DYNAMO_SHIFT, 0, 20, 58, 52, 706, 220, 30, 280, 1},
+  {SFX_DYNAMO_SHIFT, 78, 110, 43, 43, 128, 170, 90, 340, 8},
+  {SFX_DYNAMO_SHIFT, 78, 24, 65, 62, 706, 210, 30, 270, 1},
+  {SFX_DYNAMO_SHIFT, 120, 70, 60, 50, 0, 70, 90, 190, 10},
+  {SFX_DYNAMO_CHARGE, 0, 64, 50, 50, 128, 150, 110, 250, 10},
+  {SFX_DYNAMO_CHARGE, 56, 72, 57, 57, 128, 160, 120, 270, 8},
+  {SFX_DYNAMO_CHARGE, 18, 95, 76, 80, 0, 45, 55, 160, 20},
+
   /* Ambient room events. */
   {AMB_CRICKET, 0, 8, 105, 105, 256, 30, 10, 75, 1},
   {AMB_CRICKET, 14, 8, 105, 105, 256, 30, 10, 75, 1},
@@ -879,7 +1126,9 @@ void synth_moment(int moment, int world){
   if (!music || moment < 1 || moment >= MOMENTS) return;
   struct MomentScore* ms = &music->moment[moment];
   if (ms->blocks <= 0) return;
-  struct MomentCursor* mc = (moment == MOMENT_SUN || moment == MOMENT_HEART) ? &moment_long : &moment_short;
+  int is_long = moment == MOMENT_SUN || moment == MOMENT_HEART ||
+    moment == MOMENT_SAND_HEART || moment == MOMENT_SAND_GATE || moment == MOMENT_SAND_STAR;
+  struct MomentCursor* mc = is_long ? &moment_long : &moment_short;
   mc->score = ms;
   mc->next = music->note + ms->first;
   mc->left = ms->count;
@@ -1067,8 +1316,9 @@ static short bell_hum_midi[8] = {69, 73, 78, 76, 71, 54, 66, 50};
 static void render_hums(int* out){
   for (int i = 0; i < HUMS; i++){
     int goal = (hum_near[i] * hum_near[i]) >> 4;
-    if (goal > hum_level[i] + 14) hum_level[i] += 14;
-    else if (goal < hum_level[i] - 14) hum_level[i] -= 14;
+    int step = i == HUM_FAN ? 30 : 14;
+    if (goal > hum_level[i] + step) hum_level[i] += step;
+    else if (goal < hum_level[i] - step) hum_level[i] -= step;
     else hum_level[i] = goal;
     if (!hum_level[i] && !hum_tone[i][0].level && !hum_tone[i][1].level) continue;
     /* Gentle slow modulation using geode2's 4096-angle Q16 fx_sin(). */
@@ -1085,7 +1335,12 @@ static void render_hums(int* out){
       int crack = fx_sin((tick * 19) & ANGLE_MASK) >> 7;
       hum_noise(out, i, 320 + crack, 420, (level * fx_clamp(2400 + crack, 1200, 3600) >> 12) << 8);
     } else if (i == HUM_FAN){
-      hum_noise(out, i, 440 + drift / 10, 320, (level * 2200 >> 12) << 8);
+      /* HUM_FAN: soft, low, slowly-beating ship whirr with negligible energy
+       * above 2 kHz; rises gently in pitch and fullness with ship speed. */
+      int beat = fx_sin((tick * 11 + 210) & ANGLE_MASK) >> 6;     /* +-1024, ~4.2 Hz */
+      int base = 35 * 256 + (level >> 2);                         /* ~62..78 Hz by speed */
+      int amp = ((level * (3400 + (beat >> 1))) >> 12) * 14 << 3;
+      hum_pair(out, i, base, base + 12 * 256 + 22, 256, 22 * INDEX_ONE / 100, amp);
     } else if (i == HUM_WHEEL){
       int turn = fx_sin((tick * 5) & ANGLE_MASK) >> 4;            /* +-4096, ~3.3 s */
       int swell = (level * (5400 + turn)) >> 13;
@@ -1108,9 +1363,29 @@ static void render_hums(int* out){
       t->slope = (((level * (3600 + drift / 4) >> 12) * weight << 3) - t->level) / HALF_BLOCK;
       mix_wave(out, HALF_BLOCK, t, wave_hum);
       if (!level && !t->slope) t->level = 0;
-    } else {
+    } else if (i == HUM_MOTE){
       /* HUM_MOTE: delicate high crystalline shimmer when standing near a mote. */
       hum_pair(out, i, 81 * 256, 88 * 256 + 3, 256, INDEX_ONE / 36, level * 13 << 3);
+    } else if (i == HUM_RAIN){
+      /* HUM_RAIN: crisp high pattering rain overhead, distinct from deep waterfall. */
+      int patter = fx_sin((tick * 23 + 310) & ANGLE_MASK) >> 7;
+      hum_noise(out, i, 1650 + patter, 1100, (level * fx_clamp(2500 + patter * 2, 1400, 3600) >> 12) << 8);
+    } else if (i == HUM_EMBER_SEA){
+      /* HUM_EMBER_SEA: deep slow molten rumble (noise on slot 0, low pulse on slot 1). */
+      int boil = fx_sin((tick * 7 + 190) & ANGLE_MASK) >> 6;
+      hum_noise(out, i, 185 + boil / 6, 160, (level * fx_clamp(3000 + boil, 1600, 4096) >> 12) << 8);
+      struct Tone* t = &hum_tone[i][1];
+      int goal1 = ((level * (2600 + boil / 2)) >> 12) * 24 << 3;
+      t->step = pitch_step(33 * 256 + (boil >> 5));
+      t->mstep = fx_mul(t->step, 128 << 8);
+      t->depth = 110 * INDEX_ONE / 100;
+      t->slope = (goal1 - t->level) / HALF_BLOCK;
+      mix_tone(out, HALF_BLOCK, t, sine);
+      if (!goal1 && !t->slope) t->level = 0;
+    } else {
+      /* HUM_GLOW_VINE: quiet luminous harmonic shimmer in Hollow glow forests. */
+      int sway = 2800 + (drift >> 1);
+      hum_pair(out, i, 76 * 256, 83 * 256 + 4, 256, INDEX_ONE / 28, ((level * sway) >> 12) * 14 << 3);
     }
   }
 }

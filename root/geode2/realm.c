@@ -171,54 +171,6 @@ int realm_enter(int world, int entry, int number){
   return 0;
 }
 
-/* Generate a procedural free-play island from `seed`, apply any saved free edits,
- * light it, settle its springs/brooks, and place the player at the scenic start. */
-int realm_enter_free(int seed){
-  audio_music(MUSIC_NONE);
-  crew_settle();
-  st.world = WORLD_ISLAND;
-  edit_clear();
-  land_make(seed);
-  save_edits_read(WORLD_ISLAND);
-  edit_apply();
-  if (!g_edit_count) land_stocks();
-  for (int r = 0; r < 4; ++r) g_lighting->awake[r] = 240;
-  island_day = 240;
-  raise(WORLD_ISLAND);
-  int x = 120 << FIX_SHIFT;
-  int y = 60 << FIX_SHIFT;
-  int z = 120 << FIX_SHIFT;
-  int yaw = 0;
-  for (int i = 0; i < g_mark_count; ++i){
-    if (g_marks[i].kind != MARK_START) continue;
-    x = g_marks[i].x;
-    y = g_marks[i].y;
-    z = g_marks[i].z;
-    yaw = g_marks[i].yaw << 4;
-    break;
-  }
-  player_place(x, y, z, yaw);
-  sparks_clear();
-  sim_find();
-  body_clear();
-  body_from_marks();
-  save_bodies_back();
-  things_from_marks();
-  life_clear();
-  rising = -1;
-  HERE->seen += 1;
-  water_settle();
-  light_world();
-  shown_day = day_at(x >> FIX_SHIFT, z >> FIX_SHIFT);
-  for (int i = 0; i < 8; ++i) air_crystal(i, 220);
-  air_settle();
-  while (air_day(shown_day & ~7));
-  audio_room(ROOM_ISLAND);
-  audio_music(MUSIC_ISLAND);
-  audio_layers(0x1FF);
-  return 0;
-}
-
 void realm_start(void){
   struct Mark* m = mark_find(MARK_START, 0);
   if (m) player_place(m->x, m->y, m->z, m->yaw << 4);
@@ -322,9 +274,8 @@ static void grow(void){
 static void dawn(void){
   if (st.world == WORLD_ISLAND){
     int now = g_lighting->awake[0];
-    int gap = !st.free ? 30 : free_hurries() ? 0 : 180;
-    int step = free_hurries() ? 28 : 12;
-    if (now == island_day || crew_later_left() || g_ticks - stepped < gap) return;
+    int step = 12;
+    if (now == island_day || crew_later_left() || g_ticks - stepped < 30) return;
     stepped = g_ticks;
     g_lighting->awake[0] = now < island_day ? fx_min(now + step, island_day) : fx_max(now - step, island_day);
     crew_later(JOB_FACES, 0, WORLD_W / 2);

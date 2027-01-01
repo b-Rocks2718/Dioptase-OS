@@ -91,10 +91,20 @@ int air_day(int day){
   return fog_next < FOG_ALL;
 }
 
+static int sees_far = AIR_VIEW_DIST;
+
+void air_far(int blocks){
+  sees_far = blocks ? blocks << FIX_SHIFT : AIR_VIEW_DIST;
+  tables_fog_full(blocks ? blocks - SAND_FOG_LESS : STORY_FOG_FULL, air_sees());
+  fog_next = 0;
+}
+
+int air_sees(void){ return sees_far >> FIX_SHIFT; }
+
 void air_water(int under){
   struct Lighting* l = g_lighting;
   l->under = under;
-  l->view_dist = under ? WATER_VIEW_DIST : AIR_VIEW_DIST;
+  l->view_dist = under ? WATER_VIEW_DIST : sees_far;
   l->tex_dist = under ? WATER_TEX_DIST : AIR_TEX_DIST;
   l->fog_shift = under ? WATER_FOG_SHIFT : AIR_FOG_SHIFT;
 }
@@ -121,7 +131,42 @@ void air_settle(void){
   shade_next = SHADE_ALL;
 }
 
+/* The slots of the shade tables that have the sun's hue: four mixtures with the lamp, in air
+ * and under water. */
+#define SUN_SLOTS 8
+static int sun_next = SUN_SLOTS;     /* the next one to do */
+static int hue_next = SUN_SLOTS;     /* the same for the hue that air_hue has changed */
+static int hue_now;
+void air_hue(int hue, int red, int green, int blue){
+  int* h = &g_lighting->hue[hue * 3];
+  if (h[0] == red && h[1] == green && h[2] == blue) return;
+  h[0] = red;
+  h[1] = green;
+  h[2] = blue;
+  hue_now = hue;
+  hue_next = 0;
+}
+void air_hue_own(int hue){ air_hue(hue, light_hues[hue * 3], light_hues[hue * 3 + 1], light_hues[hue * 3 + 2]); }
+
+void air_sun(int rgb){
+  int* hue = &g_lighting->hue[HUE_SUN * 3];
+  for (int i = 0; i < 3; ++i) hue[i] = (rgb >> (16 - i * 8) & 255) * 257 >> 8;
+  sun_next = 0;
+}
+
 int air_step(void){
+  if (sun_next < SUN_SLOTS){
+    int slot = (sun_next & 3) * HUES + HUE_SUN + (sun_next >> 2) * SHADE_SLOTS;
+    tables_shade(slot, slot + 1, ALL_COLOURS | lift << 1);
+    sun_next += 1;
+    return 1;
+  }
+  if (hue_next < SUN_SLOTS){
+    int slot = (hue_next & 3) * HUES + hue_now + (hue_next >> 2) * SHADE_SLOTS;
+    tables_shade(slot, slot + 1, ALL_COLOURS | lift << 1);
+    hue_next += 1;
+    return 1;
+  }
   if (shade_next >= SHADE_ALL) return 0;
   tables_shade(shade_next, shade_next + 4, ONLY_SHINING | lift << 1);
   shade_next += 4;
